@@ -19,10 +19,12 @@ for p in ["gradle.properties", "TMessagesProj_App/gradle.properties", "TMessages
 if not done:
     print("WARNING zz-zzzzpkg: APP_PACKAGE не найден в gradle.properties")
 
+SKIP = (".git", "build", "node_modules", ".gradle")
+
 # 2) google-services.json: добавляем клиентов с новым именем
 found = False
 for root, dirs, files in os.walk("."):
-    dirs[:] = [d for d in dirs if d not in (".git", "build", "node_modules", ".gradle")]
+    dirs[:] = [d for d in dirs if d not in SKIP]
     if "google-services.json" not in files:
         continue
     p = os.path.join(root, "google-services.json")
@@ -52,4 +54,26 @@ for root, dirs, files in os.walk("."):
         print("WARNING zz-zzzzpkg: не удалось обработать", p, e)
 if not found:
     print("WARNING zz-zzzzpkg: google-services.json не найден")
+
+# 3) agconnect-services.json (Huawei): меняем имя пакета
+found = False
+for root, dirs, files in os.walk("."):
+    dirs[:] = [d for d in dirs if d not in SKIP]
+    if "agconnect-services.json" not in files:
+        continue
+    p = os.path.join(root, "agconnect-services.json")
+    found = True
+    try:
+        data = json.load(open(p, encoding="utf-8"))
+        cl = data.get("client")
+        if isinstance(cl, dict):
+            cl["package_name"] = NEW
+            json.dump(data, open(p, "w", encoding="utf-8"), indent=2)
+            print("zz-zzzzpkg: agconnect-services.json обновлён:", p)
+        else:
+            print("WARNING zz-zzzzpkg: в", p, "нет блока client")
+    except Exception as e:
+        print("WARNING zz-zzzzpkg: не удалось обработать", p, e)
+if not found:
+    print("WARNING zz-zzzzpkg: agconnect-services.json не найден")
 PY
