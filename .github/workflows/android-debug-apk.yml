@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - ci/android-apk-workflow
+      - demo/offline-telegram
   workflow_dispatch:
 
 permissions:
