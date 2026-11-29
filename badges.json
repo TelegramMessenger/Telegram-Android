@@ -3,7 +3,7 @@
     "owner": {
       "label": "owner",
       "icon": "👑",
-      "image": "badges/owner.svg",
+      "image": "badges/owner.png",
       "info": "Этот пользователь владелец мода"
     },
     "tester": {
