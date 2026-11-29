@@ -583,3 +583,138 @@ grep -n "extends " "$F" | head -3 || true
 grep -n "R.string.Language\|R.string.NotificationsAndSounds\|R.string.PrivacySettings" "$F" | head -20 || true
 grep -n "fillItems\|void onClick" "$F" | head -10 || true
 echo "=== ПРОВЕРКА 2 КОНЕЦ ==="
+
+# 13) Как в AyuGram: после отправки сообщения сразу "не в сети"
+python3 - <<'PY'
+p = "TMessagesProj/src/main/java/org/telegram/messenger/GhostMode.java"
+s = open(p, encoding="ascii").read()
+if "afterSend" in s:
+    print("afterSend: уже есть")
+else:
+    method = """
+    public static void afterSend(TLObject request, final int account) {
+        try {
+            if (request == null || !get("no_online")) {
+                return;
+            }
+            String n = request.getClass().getName().toLowerCase();
+            if (n.contains("sendmessage") || n.contains("sendmedia")
+                    || n.contains("sendmultimedia") || n.contains("forwardmessages")) {
+                AndroidUtilities.runOnUIThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            org.telegram.tgnet.TLRPC.TL_account_updateStatus r = new org.telegram.tgnet.TLRPC.TL_account_updateStatus();
+                            r.offline = true;
+                            org.telegram.tgnet.ConnectionsManager.getInstance(account).sendRequest(r, null);
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }, 1500);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+"""
+    i = s.rindex("}")
+    s = s[:i] + method + "}\n"
+    open(p, "w", encoding="ascii").write(s)
+    print("afterSend: добавлен")
+
+p2 = "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
+t = open(p2, encoding="utf-8").read()
+mark = "if (org.telegram.messenger.GhostMode.shouldBlock(object)) {\n            return;\n        }"
+if "GhostMode.afterSend" in t:
+    print("ConnectionsManager: afterSend уже подключён")
+elif mark not in t:
+    print("WARNING: место в ConnectionsManager не найдено")
+else:
+    t = t.replace(mark, mark + "\n        org.telegram.messenger.GhostMode.afterSend(object, currentAccount);", 1)
+    open(p2, "w", encoding="utf-8").write(t)
+    print("ConnectionsManager: afterSend подключён")
+PY
+# 14) ПРОВЕРКА 3 (временно)
+F="TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java"
+echo "=== ПРОВЕРКА 3 НАЧАЛО ==="
+sed -n '717,745p' "$F" || true
+echo "--- onClick ---"
+sed -n '880,900p' "$F" || true
+echo "--- Language ---"
+grep -n "Language" "$F" | head -8 || true
+echo "=== ПРОВЕРКА 3 КОНЕЦ ==="
+# 15) Вкладка Telegyou в настройках Telegram (первая в списке)
+python3 - <<'PY'
+p = "TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java"
+s = open(p, encoding="utf-8").read()
+if "TelegyouSettingsActivity" in s:
+    print("Вкладка: уже есть")
+else:
+    fill = "private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {"
+    sig = "private void onClick(UItem item, View view, int position, float x, float y) {"
+    i = s.find(fill)
+    j = s.find("items.add(SettingCell.Factory.of(", i) if i >= 0 else -1
+    k = s.find(sig)
+    if i < 0 or j < 0 or k < 0 or j > k:
+        print("WARNING: вкладка не добавлена", i, j, k)
+    else:
+        click = ("\n        if (item.id == 7777) {\n"
+                 "            getParentActivity().startActivity(new android.content.Intent(getParentActivity(), org.telegram.messenger.TelegyouSettingsActivity.class));\n"
+                 "            return;\n"
+                 "        }")
+        s = s[:k + len(sig)] + click + s[k + len(sig):]
+        new_item = ("items.add(SettingCell.Factory.of(7777, IconBackgroundColors.PURPLE.top, "
+                    "IconBackgroundColors.PURPLE.bottom, R.drawable.settings_language, "
+                    "\"Telegyou\", \"\\u0420\\u0435\\u0436\\u0438\\u043c \\u043f\\u0440\\u0438\\u0437\\u0440\\u0430\\u043a\\u0430, \\u0437\\u043d\\u0430\\u0447\\u043a\\u0438\"));\n        ")
+        s = s[:j] + new_item + s[j:]
+        open(p, "w", encoding="utf-8").write(s)
+        print("Вкладка Telegyou: добавлена")
+PY
+# 16) Исправление ошибки сборки в GhostMode (afterSend)
+python3 - <<'PY'
+p = "TMessagesProj/src/main/java/org/telegram/messenger/GhostMode.java"
+s = open(p, encoding="ascii").read()
+out = []
+fixed = 0
+for ln in s.split("\n"):
+    t = ln.strip()
+    if t.startswith("org.telegram.tgnet.TLRPC.TL_account_updateStatus r ="):
+        out.append('Class<?> cls; try { cls = Class.forName("org.telegram.tgnet.tl.TL_account$updateStatus"); } catch (Throwable e1) { cls = Class.forName("org.telegram.tgnet.TLRPC$TL_account_updateStatus"); }')
+        out.append('TLObject r = (TLObject) cls.newInstance();')
+        fixed += 1
+    elif t == "r.offline = true;":
+        out.append('cls.getField("offline").setBoolean(r, true);')
+        fixed += 1
+    elif t.startswith("org.telegram.tgnet.ConnectionsManager.getInstance(account).sendRequest(r, null);"):
+        out.append('org.telegram.tgnet.ConnectionsManager.getInstance(account).sendRequest(r, (org.telegram.tgnet.RequestDelegate) null);')
+        fixed += 1
+    else:
+        out.append(ln)
+open(p, "w", encoding="ascii").write("\n".join(out))
+print("GhostMode исправлен, строк заменено =", fixed)
+PY
+# 17) Быстрее скрывать статус после отправки
+python3 - <<'PY'
+p = "TMessagesProj/src/main/java/org/telegram/messenger/GhostMode.java"
+s = open(p, encoding="ascii").read()
+if "}, 1500);" in s:
+    s = s.replace("}, 1500);", "}, 300);")
+    open(p, "w", encoding="ascii").write(s)
+    print("Пауза статуса: 0.3 сек")
+else:
+    print("Пауза статуса: не найдена")
+PY
+
+# 18) ПРОВЕРКА 4 (временно): где вкладка
+F="TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java"
+echo "=== ПРОВЕРКА 4 НАЧАЛО ==="
+N=$(grep -n "7777" "$F" | head -1 | cut -d: -f1)
+echo "строка с 7777: $N"
+sed -n "$((N-8)),$((N+3))p" "$F" || true
+echo "=== ПРОВЕРКА 4 КОНЕЦ ==="
+# Запуск всех модулей из папки mod/
+for f in mod/*.sh; do
+  if [ -e "$f" ]; then
+    echo ">>> модуль $f"
+    bash "$f" || echo "WARNING: модуль $f завершился с ошибкой"
+  fi
+done
