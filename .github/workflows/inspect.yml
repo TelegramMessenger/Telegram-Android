@@ -7,12 +7,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Search
         run: |
-          echo "=== telegyoumod ==="
-          grep -rn "telegyoumod" TMessagesProj/src/main/java mod telegyou-mod.sh 2>/dev/null | head -30
-          echo "=== DialogCell ==="
-          grep -n "drawVerified" TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java | head -30
-          echo "=== ChatAvatarContainer ==="
-          grep -n -i "verified" TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java | head -30
-          echo "=== badge в моде ==="
-          grep -n -i "badge" telegyou-mod.sh | head -40
-          ls mod 2>/dev/null
+          echo "=== GhostMode в скриптах ==="
+          grep -n "GhostMode" telegyou-mod.sh mod/*.sh | head -60
+          echo "=== код GhostMode ==="
+          awk '/GhostMode.java" <</{f=1} f{print; n++} n>200{exit}' telegyou-mod.sh
+          echo "=== замена сообщений в чате ==="
+          grep -n "replaceMessagesObjects" TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java | head -10
+          echo "=== правки от сервера ==="
+          grep -n "TL_updateEditMessage\|TL_updateEditChannelMessage" TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java | head -10
+          echo "=== меню сообщения ==="
+          grep -n "R.string.Copy" TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java | head -10
