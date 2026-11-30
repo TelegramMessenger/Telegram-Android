@@ -7,13 +7,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Search
         run: |
-          echo "=== GhostMode в скриптах ==="
-          grep -n "GhostMode" telegyou-mod.sh mod/*.sh | head -60
-          echo "=== код GhostMode ==="
-          awk '/GhostMode.java" <</{f=1} f{print; n++} n>200{exit}' telegyou-mod.sh
-          echo "=== замена сообщений в чате ==="
-          grep -n "replaceMessagesObjects" TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java | head -10
-          echo "=== правки от сервера ==="
-          grep -n "TL_updateEditMessage\|TL_updateEditChannelMessage" TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java | head -10
-          echo "=== меню сообщения ==="
-          grep -n "R.string.Copy" TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java | head -10
+          echo "=== правки в MessagesController ==="
+          grep -n "TL_updateEditMessage\|TL_updateEditChannelMessage" TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+          echo "=== сохранение удалённых ==="
+          sed -n 495,535p telegyou-mod.sh
+          echo "=== getMessage в хранилище ==="
+          grep -n "public .*getMessage(" TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java | head -10
