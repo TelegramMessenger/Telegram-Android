@@ -7,9 +7,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Search
         run: |
-          echo "=== файлы со словом badge ==="
-          grep -rIil badge . --exclude-dir=.git | head -30
-          echo "=== telegyou-mod.sh ==="
-          grep -n -i badge telegyou-mod.sh | head -40
-          echo "=== папка mod ==="
-          ls mod || true
+          echo "=== telegyoumod ==="
+          grep -rn "telegyoumod" TMessagesProj/src/main/java mod telegyou-mod.sh 2>/dev/null | head -30
+          echo "=== DialogCell ==="
+          grep -n "drawVerified" TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java | head -30
+          echo "=== ChatAvatarContainer ==="
+          grep -n -i "verified" TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAvatarContainer.java | head -30
+          echo "=== badge в моде ==="
+          grep -n -i "badge" telegyou-mod.sh | head -40
+          ls mod 2>/dev/null
