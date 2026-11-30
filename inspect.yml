@@ -1,2 +1,15 @@
-grep -rn "badges.json" TMessagesProj/src/main/java | head -20
-grep -rln "TelegyouBadge\|telegyou" TMessagesProj/src/main/java | head -30
+name: inspect
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Search
+        run: |
+          echo "=== файлы со словом badge ==="
+          grep -rIil badge . --exclude-dir=.git | head -30
+          echo "=== telegyou-mod.sh ==="
+          grep -n -i badge telegyou-mod.sh | head -40
+          echo "=== папка mod ==="
+          ls mod || true
