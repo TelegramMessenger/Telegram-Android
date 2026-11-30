@@ -1,0 +1,2 @@
+grep -rn "badges.json" TMessagesProj/src/main/java | head -20
+grep -rln "TelegyouBadge\|telegyou" TMessagesProj/src/main/java | head -30
