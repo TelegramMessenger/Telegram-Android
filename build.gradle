@@ -6,11 +6,11 @@ buildscript {
         maven { url 'https://developer.huawei.com/repo/' }
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:8.13.2'
+        classpath 'com.android.tools.build:gradle:9.5.2'
         classpath 'com.google.gms:google-services:4.5.0'
-        classpath 'com.huawei.agconnect:agcp:1.9.1.301'
+        classpath 'com.huawei.agconnect:agcp:1.9.6.301'
         classpath 'com.google.firebase:firebase-crashlytics-gradle:3.0.8'
-        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.0"
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.10"
     }
 }
 repositories {
@@ -33,12 +33,10 @@ subprojects {
             }
         }
     }
-
-    // Every library module gets a "standalone" build type (a copy of release),
-    // so that :TMessagesProj_App:assembleAfatStandalone can resolve libraries
-    // like :jlatexmath that only define debug/release. This callback fires when
-    // the plugin is applied, i.e. BEFORE the module's own android {} block, so a
-    // module that declares its own standalone {} still overrides these defaults.
+}
+// PikmiGram compatibility: retain the standalone fallback used by legacy
+// library modules and infer namespaces for Android library modules without one.
+subprojects {
     plugins.withId('com.android.library') {
         android {
             buildTypes {
@@ -55,11 +53,9 @@ subprojects {
             project.android {
                 if (namespace == null) {
                     def manifestFile = file("${project.projectDir}/src/main/AndroidManifest.xml")
-
                     if (manifestFile.exists()) {
                         def manifest = new XmlSlurper().parse(manifestFile)
                         def manifestPackage = manifest.@package.text()
-
                         if (manifestPackage) {
                             namespace manifestPackage
                         }
