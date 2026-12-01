@@ -67,40 +67,40 @@ jobs:
             echo "Совмещаю Gradle-конфликты: базовые версии и свойства беру из Telegram 13.4.0."
             git checkout --theirs -- build.gradle gradle.properties
             cat >> build.gradle <<'GRADLE'
-
-// PikmiGram compatibility: retain the standalone fallback used by legacy
-// library modules and infer namespaces for Android library modules without one.
-subprojects {
-    plugins.withId('com.android.library') {
-        android {
-            buildTypes {
-                standalone {
-                    initWith release
-                    matchingFallbacks = ['release']
-                }
-            }
-        }
-    }
-
-    if (project.projectDir.absolutePath.contains('/TMessagesProj_Modules/media/')) {
-        project.plugins.withId('com.android.library') {
-            project.android {
-                if (namespace == null) {
-                    def manifestFile = file("${project.projectDir}/src/main/AndroidManifest.xml")
-                    if (manifestFile.exists()) {
-                        def manifest = new XmlSlurper().parse(manifestFile)
-                        def manifestPackage = manifest.@package.text()
-                        if (manifestPackage) {
-                            namespace manifestPackage
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-GRADLE
-            git add build.gradle gradle.properties
+          
+          // PikmiGram compatibility: retain the standalone fallback used by legacy
+          // library modules and infer namespaces for Android library modules without one.
+          subprojects {
+              plugins.withId('com.android.library') {
+                  android {
+                      buildTypes {
+                          standalone {
+                              initWith release
+                              matchingFallbacks = ['release']
+                          }
+                      }
+                  }
+              }
+          
+              if (project.projectDir.absolutePath.contains('/TMessagesProj_Modules/media/')) {
+                  project.plugins.withId('com.android.library') {
+                      project.android {
+                          if (namespace == null) {
+                              def manifestFile = file("${project.projectDir}/src/main/AndroidManifest.xml")
+                              if (manifestFile.exists()) {
+                                  def manifest = new XmlSlurper().parse(manifestFile)
+                                  def manifestPackage = manifest.@package.text()
+                                  if (manifestPackage) {
+                                      namespace manifestPackage
+                                  }
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+          GRADLE
+                      git add build.gradle gradle.properties
           else
             echo "Конфликты затронули неожиданные файлы; автоматическое разрешение запрещено:"
             echo "$CONFLICTS"
