@@ -223,7 +223,11 @@ import org.telegram.ui.web.HistoryFragment;
 import org.telegram.ui.web.SearchEngine;
 import org.telegram.ui.web.WebActionBar;
 import org.telegram.ui.web.WebBrowserSettings;
+import org.telegram.messenger.xpost.XPostModels;
+import org.telegram.messenger.xpost.XPostSyndicationClient;
+import org.telegram.messenger.xpost.XPostUrlParser;
 import org.telegram.ui.web.WebInstantView;
+import org.telegram.ui.web.XInstantViewBuilder;
 
 import java.io.File;
 import java.net.URLDecoder;
@@ -3953,6 +3957,34 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
         };
 
         final int reqId = ++lastReqId;
+        final XPostModels.XPostReference xRef = XPostUrlParser.parse(url);
+        if (xRef != null) {
+            final XPostModels.XPost cachedPost = XPostSyndicationClient.getInstance().getCached(xRef.tweetId);
+            if (cachedPost != null) {
+                if (progress != null) progress.end();
+                if (isVisible) addPageToStack(XInstantViewBuilder.build(cachedPost, url), anchor, 1);
+                return;
+            }
+            showProgressView(true, true);
+            final String lang = LocaleController.getInstance().getCurrentLocale() != null ? LocaleController.getInstance().getCurrentLocale().getLanguage() : "en";
+            XPostSyndicationClient.getInstance().fetch(xRef.tweetId, lang, post -> AndroidUtilities.runOnUIThread(() -> {
+                if (reqId != lastReqId) return;
+                if (progress != null) progress.end();
+                showProgressView(true, false);
+                if (isVisible) {
+                    if (post != null) addPageToStack(XInstantViewBuilder.build(post, url), anchor, 1);
+                    else if (!checkInternal.run()) {
+                        if (MessagesController.getInstance(currentAccount).isWebBrowserOpenInApp(url)) addPageToStack(url, 1);
+                        else Browser.openUrl(parentActivity, url);
+                    }
+                }
+            }));
+            if (progress != null) {
+                progress.onCancel(() -> { if (lastReqId == reqId) lastReqId++; if (loadingProgress == progress) loadingProgress = null; });
+                progress.init();
+            }
+            return;
+        }
         showProgressView(true, true);
         final TLRPC.TL_messages_getWebPage req = new TLRPC.TL_messages_getWebPage();
         req.url = url;
@@ -5558,7 +5590,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
             if (webpage == null) {
                 webpage = messageObject.messageOwner.media.webpage;
             }
-            if (webpage != null && webpage.cached_page != null && webpage.cached_page.local != null) {
+            if (webpage != null && webpage.cached_page != null && (webpage.cached_page.local != null || webpage.cached_page.web)) {
                 localWebpage = true;
             }
             int index;
@@ -5589,6 +5621,9 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
             if ((index = url.lastIndexOf('#')) != -1) {
                 anchor = url.substring(index + 1);
             }
+        }
+        if (webpage != null && webpage.cached_page != null && (webpage.cached_page.local != null || webpage.cached_page.web)) {
+            localWebpage = true;
         }
 
         final boolean openingAbove = sheet != null && !pagesStack.isEmpty();
