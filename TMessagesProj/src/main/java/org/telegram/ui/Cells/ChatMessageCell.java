@@ -151,6 +151,10 @@ import org.telegram.messenger.utils.DrawableUtils;
 import org.telegram.messenger.utils.tlutils.TLKeyboardHelper;
 import org.telegram.messenger.utils.tlutils.TlUtils;
 import org.telegram.messenger.video.OldVideoPlayerRewinder;
+import org.telegram.messenger.xpost.XPostModels;
+import org.telegram.messenger.xpost.XPostSyndicationClient;
+import org.telegram.messenger.xpost.XPostUrlParser;
+import org.telegram.messenger.xpost.XVideoVariantSelector;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
@@ -1288,7 +1292,29 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     private boolean addedForTest;
 
-    private boolean hasEmbed;
+    boolean hasEmbed;
+
+    public boolean hasEmbed() {
+        return hasEmbed;
+    }
+
+    private static boolean hasPlayableXVideoPreview(TLRPC.WebPage webpage) {
+        if (!(webpage instanceof TLRPC.TL_webPage) || TextUtils.isEmpty(webpage.url)) {
+            return false;
+        }
+        if (webpage.document != null && (MessageObject.isVideoDocument(webpage.document) || MessageObject.isGifDocument(webpage.document))) {
+            return false;
+        }
+        XPostModels.XPostReference ref = XPostUrlParser.parse(webpage.url);
+        if (ref == null) {
+            return false;
+        }
+        XPostModels.XPost cached = XPostSyndicationClient.getInstance().getCached(ref.tweetId);
+        if (cached != null) {
+            return XVideoVariantSelector.selectPrimaryVideo(cached, ref.mediaIndex, true) != null;
+        }
+        return ref.mediaTypeHint == XPostModels.MediaTypeHint.VIDEO;
+    }
 
     private boolean wasSending;
     boolean checkOnlyButtonPressed;
@@ -6963,7 +6989,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
                 drawInstantView = hasLinkPreview && webpage.cached_page != null;
                 String siteName = hasLinkPreview ? webpage.site_name : null;
-                hasEmbed = hasLinkPreview && !TextUtils.isEmpty(webpage.embed_url) && !messageObject.isGif() && !"instagram".equalsIgnoreCase(siteName);
+                hasEmbed = hasLinkPreview && !messageObject.isGif() && (
+                        (!TextUtils.isEmpty(webpage.embed_url) && !"instagram".equalsIgnoreCase(siteName))
+                        || hasPlayableXVideoPreview(webpage)
+                );
                 boolean slideshow = false;
                 String webpageType = webpage != null ? webpage.type : null;
                 TLRPC.Document androidThemeDocument = null;
@@ -7463,7 +7492,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                             linkPreviewMaxWidth = Math.max(AndroidUtilities.displaySize.y / 3, currentMessageObject.textWidth);
                         }
                         final boolean isSmallImageType = isSmallImageLinkPreviewType(type);
-                        smallImage = !slideshow && (!drawInstantView || drawInstantViewType == 1 || drawInstantViewType == 29 || drawInstantViewType == 2 || drawInstantViewType == 9 || drawInstantViewType == 11 || drawInstantViewType == 25 || drawInstantViewType == 13 || drawInstantViewType == 18 || drawInstantViewType == 20 || drawInstantViewType == 22 || drawInstantViewType == INSTANT_BUTTON_TYPE_PROFILE || drawInstantViewType == INSTANT_BUTTON_TYPE_AI_STYLE) && document == null && isSmallImageType || (drawInstantViewType == 23 || drawInstantViewType == 24 || drawInstantViewType == 28) && stickers != null && !stickers.isEmpty();
+                        smallImage = !slideshow && !hasEmbed && (!drawInstantView || drawInstantViewType == 1 || drawInstantViewType == 29 || drawInstantViewType == 2 || drawInstantViewType == 9 || drawInstantViewType == 11 || drawInstantViewType == 25 || drawInstantViewType == 13 || drawInstantViewType == 18 || drawInstantViewType == 20 || drawInstantViewType == 22 || drawInstantViewType == INSTANT_BUTTON_TYPE_PROFILE || drawInstantViewType == INSTANT_BUTTON_TYPE_AI_STYLE) && document == null && isSmallImageType || (drawInstantViewType == 23 || drawInstantViewType == 24 || drawInstantViewType == 28) && stickers != null && !stickers.isEmpty();
                         TLRPC.MessageMedia media = MessageObject.getMedia(messageObject.messageOwner);
                         if (media != null && !(drawInstantViewType == 23 || drawInstantViewType == 24 || drawInstantViewType == 28 || drawInstantViewType == 25)) {
                             if (media.force_large_media) {
@@ -23464,7 +23493,17 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
         if (action == AccessibilityNodeInfo.ACTION_CLICK) {
             int icon = getIconForCurrentState();
-            if (icon != MediaActionDrawable.ICON_NONE && icon != MediaActionDrawable.ICON_FILE) {
+            if (icon == MediaActionDrawable.ICON_PLAY && buttonState == -1 && hasEmbed && hasLinkPreview && currentMessageObject != null && delegate != null) {
+                TLRPC.MessageMedia media = MessageObject.getMedia(currentMessageObject.messageOwner);
+                TLRPC.WebPage webPage = media != null ? media.webpage : null;
+                if (webPage != null) {
+                    if (!TextUtils.isEmpty(webPage.embed_url)) {
+                        delegate.needOpenWebView(currentMessageObject, webPage.embed_url, webPage.site_name, webPage.title, webPage.url, webPage.embed_width, webPage.embed_height);
+                    } else {
+                        delegate.didPressWebPage(this, webPage, webPage.url, media.safe);
+                    }
+                }
+            } else if (icon != MediaActionDrawable.ICON_NONE && icon != MediaActionDrawable.ICON_FILE) {
                 didPressButton(true, false);
             } else if (currentMessageObject.type == MessageObject.TYPE_PHONE_CALL) {
                 delegate.didPressOther(this, otherX, otherY);
