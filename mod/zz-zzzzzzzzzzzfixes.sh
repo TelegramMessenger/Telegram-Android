@@ -18,7 +18,6 @@ def to_ascii(s):
 B = "TMessagesProj/src/main/java/org/telegram/"
 SCALE = "0.9f"
 
-# ===== 1) Значки: по центру строки, без увеличения высоты =====
 span = r'''package org.telegram.messenger;
 
 import android.graphics.Canvas;
@@ -77,12 +76,11 @@ else:
         open(p, "w", encoding="utf-8").write(s)
     print("zz-fixes: значки: span заменён =", n1, ", размер =", n2)
 
-# ===== 2) Tor на странице «Прокси» =====
 f = B + "ui/TelegyouProxyFragment.java"
 try:
     t = open(f, encoding="utf-8").read()
 except FileNotFoundError:
-    print("WARNING zz-fixes: TelegyouProxyFragment.java не найден (нужен zz-zzzzzzzzzzproxy.sh)")
+    print("WARNING zz-fixes: TelegyouProxyFragment.java не найден")
     raise SystemExit(0)
 
 if "showTorWarning" in t:
