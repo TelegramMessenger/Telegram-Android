@@ -8,13 +8,22 @@ jobs:
       - name: Search
         run: |
           F=TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
-          echo "=== поле ввода ==="
-          grep -n "messageEditText = new\|messageEditText.setBackground\|textFieldContainer = new\|composeBackground" $F | head -20
-          echo "=== кнопка отправить ==="
-          grep -n "sendButton = new\|sendButtonContainer = new\|class SendButton\|sendButton.setBackground\|sendButton.setImageDrawable" $F | head -20
-          echo "=== микрофон и кружок ==="
-          grep -n "audioSendButton = new\|videoSendButton = new\|audioVideoButtonContainer = new\|class RecordCircle\|isSendButtonVisible()" $F | head -20
-          echo "=== кнопки слева и справа ==="
-          grep -n "emojiButton = new\|attachButton = new\|botButton = new\|scheduledButton = new" $F | head -20
-          echo "=== размеры ==="
-          grep -n "dp(48)\|dp(50)\|dp(40)" $F | head -30
+          echo "=== A: поле и контейнер ==="
+          sed -n 2677,2733p $F
+          echo "=== B: класс SendButton ==="
+          sed -n 15115,15215p $F
+          echo "=== C: создание кнопки отправки ==="
+          sed -n 3539,3575p $F
+          echo "=== D: кнопка микрофона и кружка ==="
+          sed -n 3037,3052p $F
+          grep -n "audioVideoSendButton = \|audioSendButton = \|videoSendButton = " $F | head
+          echo "=== E: фон поля ==="
+          grep -n "drawRoundRect\|BlurredBackgroundDrawable\|fieldBackground\|chat_composeBackgroundPaint\|setBackgroundDrawable" $F | head -30
+          echo "=========== ПРОВЕРКА МОДА ==========="
+          bash telegyou-mod.sh > modlog.txt 2>&1 || true
+          echo "--- WARNING ---"
+          grep -n "WARNING" modlog.txt || echo "WARNING нет"
+          echo "--- строки наших скриптов ---"
+          grep -n "zz-edits\|zz-fix\|zz-bubbles\|zz-proxy\|zz-zchannel2" modlog.txt || echo "строк нет"
+          echo "--- хвост лога ---"
+          tail -5 modlog.txt
