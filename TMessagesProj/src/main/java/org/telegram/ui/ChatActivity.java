@@ -211,6 +211,7 @@ import org.telegram.messenger.xpost.XPostModels;
 import org.telegram.messenger.xpost.XPostSyndicationClient;
 import org.telegram.messenger.xpost.XPostUrlParser;
 import org.telegram.messenger.xpost.XVideoVariantSelector;
+import org.telegram.ui.web.XInstantViewBuilder;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
@@ -38281,6 +38282,16 @@ public class ChatActivity extends BaseFragment implements
         }, fallback);
     }
 
+    private boolean tryOpenXPostInstantView(ChatMessageCell cell, MessageObject msg, TLRPC.WebPage wp, String url, Runnable fallback) {
+        return resolveXPost(cell, msg, url, null, (post, ref) -> {
+            if (messageMetricsView != null && msg != null) messageMetricsView.feedInstantView(msg, url);
+            TLRPC.TL_webPage built = XInstantViewBuilder.build(post, url);
+            if (msg != null) createArticleViewer(false).open(msg, built);
+            else createArticleViewer(false).open(built, url);
+            return true;
+        }, fallback);
+    }
+
     private void processExternalUrl(int type, String url, CharacterStyle span, ChatMessageCell cell, boolean forceAlert, boolean forceNoIV) {
         try {
             String host = AndroidUtilities.getHostAuthority(url);
@@ -43534,12 +43545,16 @@ public class ChatActivity extends BaseFragment implements
             } else if (type == ChatMessageCell.INSTANT_BUTTON_TYPE_VIEW_VOTES_PUBLIC_LIST) {
                 PollVotesAlert.showForPoll(ChatActivity.this, messageObject);
             } else if (type == 0) {
-                if (messageObject.messageOwner.media != null && messageObject.messageOwner.media.webpage != null && messageObject.messageOwner.media.webpage.cached_page != null) {
-                    if (messageMetricsView != null) messageMetricsView.feedInstantView(messageObject, messageObject.messageOwner.media.webpage.url);
-                    if (LaunchActivity.instance != null && LaunchActivity.instance.getBottomSheetTabs() != null && LaunchActivity.instance.getBottomSheetTabs().tryReopenTab(messageObject) != null) {
-                        return;
+                if (messageObject.messageOwner.media != null && messageObject.messageOwner.media.webpage != null) {
+                    final TLRPC.WebPage wp = messageObject.messageOwner.media.webpage;
+                    if (wp.cached_page != null) {
+                        if (messageMetricsView != null) messageMetricsView.feedInstantView(messageObject, wp.url);
+                        if (LaunchActivity.instance != null && LaunchActivity.instance.getBottomSheetTabs() != null && LaunchActivity.instance.getBottomSheetTabs().tryReopenTab(messageObject) != null) return;
+                        ChatActivity.this.createArticleViewer(false).open(messageObject);
+                    } else if (XPostUrlParser.isXStatusUrl(wp.url)) {
+                        if (LaunchActivity.instance != null && LaunchActivity.instance.getBottomSheetTabs() != null && LaunchActivity.instance.getBottomSheetTabs().tryReopenTab(messageObject) != null) return;
+                        tryOpenXPostInstantView(cell, messageObject, wp, wp.url, () -> { if (getParentActivity() != null && !isFinished && !isFinishing()) Browser.openUrl(getParentActivity(), wp.url); });
                     }
-                    ChatActivity.this.createArticleViewer(false).open(messageObject);
                 }
             } else if (type == ChatMessageCell.INSTANT_BUTTON_TYPE_CONTACT_VIEW) {
                 long uid = messageObject.messageOwner.media.user_id;
@@ -46076,14 +46091,16 @@ public class ChatActivity extends BaseFragment implements
         }
 
         TLRPC.MessageMedia media = MessageObject.getMedia(messageObject);
-        if (media instanceof TLRPC.TL_messageMediaWebPage && media.webpage != null && media.webpage.cached_page != null && TextUtils.equals(media.webpage.url, str)) {
+        boolean hasCachedPage = media instanceof TLRPC.TL_messageMediaWebPage && media.webpage != null && media.webpage.cached_page != null && TextUtils.equals(media.webpage.url, str);
+        if (hasCachedPage || XPostUrlParser.isXStatusUrl(str)) {
             options.add(R.drawable.menu_instant_view, getString(R.string.OpenInstantView), () -> {
-                if (messageObject.messageOwner.media != null && messageObject.messageOwner.media.webpage != null && messageObject.messageOwner.media.webpage.cached_page != null) {
+                if (hasCachedPage) {
                     if (messageMetricsView != null) messageMetricsView.feedInstantView(messageObject, messageObject.messageOwner.media.webpage.url);
-                    if (LaunchActivity.instance != null && LaunchActivity.instance.getBottomSheetTabs() != null && LaunchActivity.instance.getBottomSheetTabs().tryReopenTab(messageObject) != null) {
-                        return;
-                    }
+                    if (LaunchActivity.instance != null && LaunchActivity.instance.getBottomSheetTabs() != null && LaunchActivity.instance.getBottomSheetTabs().tryReopenTab(messageObject) != null) return;
                     ChatActivity.this.createArticleViewer(false).open(messageObject);
+                } else {
+                    TLRPC.WebPage wp = media instanceof TLRPC.TL_messageMediaWebPage ? media.webpage : null;
+                    tryOpenXPostInstantView(null, messageObject, wp, str, () -> { if (getParentActivity() != null && !isFinished && !isFinishing()) Browser.openUrl(getParentActivity(), str); });
                 }
             });
         }

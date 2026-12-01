@@ -6987,7 +6987,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     webpage = messageObject.getStoryMentionWebpage();
                 }
 
-                drawInstantView = hasLinkPreview && webpage.cached_page != null;
+                boolean isXStatusWebpage = hasLinkPreview && webpage != null && XPostUrlParser.isXStatusUrl(webpage.url);
+                drawInstantView = hasLinkPreview && (webpage.cached_page != null || isXStatusWebpage);
                 String siteName = hasLinkPreview ? webpage.site_name : null;
                 hasEmbed = hasLinkPreview && !messageObject.isGif() && (
                         (!TextUtils.isEmpty(webpage.embed_url) && !"instagram".equalsIgnoreCase(siteName))
@@ -7244,7 +7245,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     }
                 } else if (siteName != null) {
                     siteName = siteName.toLowerCase();
-                    if ((siteName.equals("instagram") || siteName.equals("twitter") || "telegram_album".equals(webpageType) || "telegram_story_album".equals(webpageType)) && webpage.cached_page instanceof TL_iv.TL_page &&
+                    if ((siteName.equals("instagram") || (siteName.equals("twitter") && !isXStatusWebpage) || "telegram_album".equals(webpageType) || "telegram_story_album".equals(webpageType)) && webpage.cached_page instanceof TL_iv.TL_page &&
                             (webpage.photo instanceof TLRPC.TL_photo || MessageObject.isVideoDocument(webpage.document))) {
                         drawInstantView = false;
                         slideshow = true;
