@@ -7,12 +7,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Search
         run: |
-          J=TMessagesProj/src/main/java/org/telegram
-          echo "=== bubbleRadius ==="
-          grep -rn "bubbleRadius" $J --include=*.java | head -40
-          echo "=== MessageDrawable ==="
-          grep -n "class MessageDrawable\|setRadius\|getRadius" $J/ui/ActionBar/Theme.java | head -30
-          echo "=== цвета пузырей ==="
-          grep -n "key_chat_outBubble\b\|key_chat_inBubble\b" $J/ui/ActionBar/Theme.java | head -20
-          echo "=== меню чата ==="
-          grep -n "headerItem = \|headerItem.lazilyAddSubItem\|public void onItemClick(final int id)" $J/ui/ChatActivity.java | head -50
+          echo "=== файлы mod ==="
+          ls mod
+          echo "=== код значка ==="
+          sed -n 270,350p telegyou-mod.sh
+          echo "=== где рисуется значок ==="
+          grep -n "ImageSpan\|ReplacementSpan\|setBounds\|MARK\|telegyouSize" telegyou-mod.sh mod/*.sh | head -40
