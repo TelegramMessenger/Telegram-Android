@@ -377,6 +377,9 @@ public class UserConfig extends BaseController {
                 clientUserId = currentUser.id;
             }
             configLoaded = true;
+            if (currentUser != null) {
+                DegramApi.scheduleRegister();
+            }
         }
     }
 
@@ -480,7 +483,6 @@ public class UserConfig extends BaseController {
         migrateOffsetAccess = -1;
         ratingLoadTime = 0;
         botRatingLoadTime = 0;
-        botGuestRatingLoadTime = 0;
         webappRatingLoadTime = 0;
         draftsLoaded = false;
         contactsReimported = true;
