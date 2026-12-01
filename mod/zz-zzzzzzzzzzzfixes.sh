@@ -57,7 +57,7 @@ public class TelegyouBadgeSpan extends ImageSpan {
     }
 }
 '''
-open(B + "messenger/TelegyouBadgeSpan.java", "w", encoding="ascii").write(span)
+open(B + "messenger/TelegyouBadgeSpan.java", "w", encoding="ascii").write(to_ascii(span))
 
 p = B + "messenger/BadgeManager.java"
 s = open(p, encoding="utf-8", errors="replace").read()
