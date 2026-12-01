@@ -57,12 +57,13 @@ jobs:
 
           CHAT="TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java"
           CONFLICTS=$(git diff --name-only --diff-filter=U | sort)
-          EXPECTED=$(printf '%s\\n' "build.gradle" "gradle.properties" | sort)
+          echo "Unmerged files:"
+          echo "$CONFLICTS"
           if [ "$CONFLICTS" = "$CHAT" ]; then
             echo "Разрешаю конфликт ChatActivity.java в пользу upstream; локальные функции PikmiGram будут проверены патчами."
             git checkout --theirs -- "$CHAT"
             git add "$CHAT"
-          elif [ "$CONFLICTS" = "$EXPECTED" ]; then
+          elif [ "$(echo "$CONFLICTS" | grep -xc 'build.gradle')" -eq 1 ] && [ "$(echo "$CONFLICTS" | grep -xc 'gradle.properties')" -eq 1 ] && [ "$(echo "$CONFLICTS" | wc -l)" -eq 2 ]; then
             echo "Совмещаю Gradle-конфликты: базовые версии и свойства беру из Telegram 13.4.0."
             git checkout --theirs -- build.gradle gradle.properties
             cat >> build.gradle <<'GRADLE'
@@ -102,7 +103,7 @@ GRADLE
             git add build.gradle gradle.properties
           else
             echo "Конфликты затронули неожиданные файлы; автоматическое разрешение запрещено:"
-            printf '%s\\n' "$CONFLICTS"
+            echo "$CONFLICTS"
             git merge --abort
             exit 1
           fi
