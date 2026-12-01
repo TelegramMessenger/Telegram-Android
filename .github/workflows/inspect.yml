@@ -7,9 +7,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Search
         run: |
-          echo "=== файлы mod ==="
-          ls mod
-          echo "=== код значка ==="
-          sed -n 270,350p telegyou-mod.sh
-          echo "=== где рисуется значок ==="
-          grep -n "ImageSpan\|ReplacementSpan\|setBounds\|MARK\|telegyouSize" telegyou-mod.sh mod/*.sh | head -40
+          F=TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+          echo "=== поле ввода ==="
+          grep -n "messageEditText = new\|messageEditText.setBackground\|textFieldContainer = new\|composeBackground" $F | head -20
+          echo "=== кнопка отправить ==="
+          grep -n "sendButton = new\|sendButtonContainer = new\|class SendButton\|sendButton.setBackground\|sendButton.setImageDrawable" $F | head -20
+          echo "=== микрофон и кружок ==="
+          grep -n "audioSendButton = new\|videoSendButton = new\|audioVideoButtonContainer = new\|class RecordCircle\|isSendButtonVisible()" $F | head -20
+          echo "=== кнопки слева и справа ==="
+          grep -n "emojiButton = new\|attachButton = new\|botButton = new\|scheduledButton = new" $F | head -20
+          echo "=== размеры ==="
+          grep -n "dp(48)\|dp(50)\|dp(40)" $F | head -30
