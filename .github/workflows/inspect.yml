@@ -7,23 +7,19 @@ jobs:
       - uses: actions/checkout@v4
       - name: Search
         run: |
-          F=TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
-          echo "=== A: поле и контейнер ==="
-          sed -n 2677,2733p $F
-          echo "=== B: класс SendButton ==="
-          sed -n 15115,15215p $F
-          echo "=== C: создание кнопки отправки ==="
-          sed -n 3539,3575p $F
-          echo "=== D: кнопка микрофона и кружка ==="
-          sed -n 3037,3052p $F
-          grep -n "audioVideoSendButton = \|audioSendButton = \|videoSendButton = " $F | head
-          echo "=== E: фон поля ==="
-          grep -n "drawRoundRect\|BlurredBackgroundDrawable\|fieldBackground\|chat_composeBackgroundPaint\|setBackgroundDrawable" $F | head -30
-          echo "=========== ПРОВЕРКА МОДА ==========="
-          bash telegyou-mod.sh > modlog.txt 2>&1 || true
-          echo "--- WARNING ---"
-          grep -n "WARNING" modlog.txt || echo "WARNING нет"
-          echo "--- строки наших скриптов ---"
-          grep -n "zz-edits\|zz-fix\|zz-bubbles\|zz-proxy\|zz-zchannel2" modlog.txt || echo "строк нет"
-          echo "--- хвост лога ---"
-          tail -5 modlog.txt
+          J=TMessagesProj/src/main/java/org/telegram/ui
+          F=$J/Components/ChatActivityEnterView.java
+          echo "=== A: рисование поля ==="
+          awk '/boolean drawMessageEditText\(/{p=1} p{print; n++} n>60{exit}' $F
+          echo "=== B: рисование кнопки отправки ==="
+          sed -n 15360,15440p $F
+          echo "=== C: что рисуется на 3306 ==="
+          sed -n 3285,3320p $F
+          echo "=== D: кнопка микрофона ==="
+          sed -n 3491,3520p $F
+          echo "=== E: радиус ==="
+          grep -n "RADIUS" $F | head -10
+          echo "=== F: канал в списке чатов ==="
+          grep -n "chat.title" $J/Cells/DialogCell.java | head -15
+          echo "=== G: канал в шапке чата ==="
+          grep -n "avatarContainer.setTitle\|setTitle(" $J/ChatActivity.java | head -15
