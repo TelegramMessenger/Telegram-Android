@@ -19,7 +19,7 @@ permissions:
   issues: write
 
 env:
-  UPSTREAM_REPO: DrKLO/Telegram
+  UPSTREAM_REPO: TelegramMessenger/Telegram-Android
   UPSTREAM_BRANCH: master
 
 jobs:
