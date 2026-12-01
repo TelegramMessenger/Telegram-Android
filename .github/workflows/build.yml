@@ -56,7 +56,7 @@ jobs:
         dest.write_bytes(libraries[0])
         for gradle_name in ('TMessagesProj/build.gradle', 'TMessagesProj_App/build.gradle'):
             gradle = Path(gradle_name)
-            source = gradle.read_text()
+            source = gradle.read_text().replace(" // ,", " //,")
             for block in (
                 "    externalNativeBuild {\n        cmake {\n            path 'jni/CMakeLists.txt'\n        }\n    }\n",
                 "        externalNativeBuild {\n            cmake {\n                version '3.22.1'\n                arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-23' //, '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'\n                targets 'tmessages.49'\n            }\n        }\n",
