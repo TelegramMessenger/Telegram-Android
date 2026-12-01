@@ -7,14 +7,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Search
         run: |
-          f=mod/zz-zzzzzzzzui.sh
-          echo "=== структура нового дизайна ==="
-          grep -n "class \|static .*(\|cat >" $f | head -150
-          echo "=== класс TelegyouUi ==="
-          awk '/class TelegyouUi/{p=1} p{print; n++} n>150{exit}' $f
-          echo "=== плитка Наш канал ==="
-          sed -n 1185,1260p $f
-          echo "=== ProxySettings ==="
-          pf=$(find TMessagesProj -name ProxySettings.java | head -1); echo "$pf"; head -150 "$pf"
-          echo "=== экраны прокси ==="
-          grep -rln "ProxyListActivity\|ProxySettingsActivity" TMessagesProj/src/main/java | head -20
+          J=TMessagesProj/src/main/java/org/telegram
+          echo "=== bubbleRadius ==="
+          grep -rn "bubbleRadius" $J --include=*.java | head -40
+          echo "=== MessageDrawable ==="
+          grep -n "class MessageDrawable\|setRadius\|getRadius" $J/ui/ActionBar/Theme.java | head -30
+          echo "=== цвета пузырей ==="
+          grep -n "key_chat_outBubble\b\|key_chat_inBubble\b" $J/ui/ActionBar/Theme.java | head -20
+          echo "=== меню чата ==="
+          grep -n "headerItem = \|headerItem.lazilyAddSubItem\|public void onItemClick(final int id)" $J/ui/ChatActivity.java | head -50
