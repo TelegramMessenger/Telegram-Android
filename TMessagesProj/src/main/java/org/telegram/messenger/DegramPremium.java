@@ -6,11 +6,13 @@ import android.content.SharedPreferences;
 /**
  * DeGram personal premium state. Independent from Telegram Premium.
  * The expiry timestamp (unix seconds, -1 = lifetime) is written after the backend confirms a payment.
+ *
+ * EXPERIMENT: limits are temporarily 4/4 (stock Telegram) to find out whether the native crash comes from the account count.
  */
 public class DegramPremium {
 
-    public static final int LIMIT_FREE = 30;
-    public static final int LIMIT_PREMIUM = 50;
+    public static final int LIMIT_FREE = 4;
+    public static final int LIMIT_PREMIUM = 4;
 
     private static final String PREFS = "degram_premium";
     private static final String KEY_UNTIL = "until";
