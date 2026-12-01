@@ -56,17 +56,56 @@ jobs:
           fi
 
           CHAT="TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java"
-          CONFLICTS=$(git diff --name-only --diff-filter=U)
-          if [ "$CONFLICTS" != "$CHAT" ]; then
-            echo "Конфликты затронули не только ChatActivity.java; автоматическое разрешение запрещено:"
-            printf '%s\n' "$CONFLICTS"
+          CONFLICTS=$(git diff --name-only --diff-filter=U | sort)
+          EXPECTED=$(printf '%s\\n' "build.gradle" "gradle.properties" | sort)
+          if [ "$CONFLICTS" = "$CHAT" ]; then
+            echo "Разрешаю конфликт ChatActivity.java в пользу upstream; локальные функции PikmiGram будут проверены патчами."
+            git checkout --theirs -- "$CHAT"
+            git add "$CHAT"
+          elif [ "$CONFLICTS" = "$EXPECTED" ]; then
+            echo "Совмещаю Gradle-конфликты: базовые версии и свойства беру из Telegram 13.4.0."
+            git checkout --theirs -- build.gradle gradle.properties
+            cat >> build.gradle <<'GRADLE'
+
+// PikmiGram compatibility: retain the standalone fallback used by legacy
+// library modules and infer namespaces for Android library modules without one.
+subprojects {
+    plugins.withId('com.android.library') {
+        android {
+            buildTypes {
+                standalone {
+                    initWith release
+                    matchingFallbacks = ['release']
+                }
+            }
+        }
+    }
+
+    if (project.projectDir.absolutePath.contains('/TMessagesProj_Modules/media/')) {
+        project.plugins.withId('com.android.library') {
+            project.android {
+                if (namespace == null) {
+                    def manifestFile = file("${project.projectDir}/src/main/AndroidManifest.xml")
+                    if (manifestFile.exists()) {
+                        def manifest = new XmlSlurper().parse(manifestFile)
+                        def manifestPackage = manifest.@package.text()
+                        if (manifestPackage) {
+                            namespace manifestPackage
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+GRADLE
+            git add build.gradle gradle.properties
+          else
+            echo "Конфликты затронули неожиданные файлы; автоматическое разрешение запрещено:"
+            printf '%s\\n' "$CONFLICTS"
             git merge --abort
             exit 1
           fi
-
-          echo "Разрешаю только ChatActivity.java в пользу upstream; локальные функции PikmiGram будут восстановлены и проверены отдельным скриптом."
-          git checkout --theirs -- "$CHAT"
-          git add "$CHAT"
           git -c core.editor=true commit --no-edit
 
       - name: Check that PikmiGram patches still apply
