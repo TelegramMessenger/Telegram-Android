@@ -2708,7 +2708,7 @@ public class StarsController {
         if (balanceAvailable()) {
             afterBalance.run();
         } else {
-            getBalance(afterBalance);
+            getBalance(true, afterBalance, true);
         }
     }
 
