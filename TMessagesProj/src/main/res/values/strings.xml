@@ -11678,4 +11678,9 @@
     <string name="FpnvConsentCountry">Country</string>
     <string name="FpnvConsentMccMnc">MCC / MNC</string>
     <string name="FpnvConsentPhoneNumber">Phone Number</string>
+    <string name="RiseGramGiftQuantity">Gift quantity: %1$d</string>
+    <string name="RiseGramGiftSendBatch">Send for ⭐ %1$s</string>
+    <string name="RiseGramGiftBatchComplete">Gifts confirmed: %1$d of %2$d.</string>
+    <string name="RiseGramGiftBatchPartial">Gifts confirmed: %1$d of %2$d. Check the chat before trying again.</string>
+    <string name="RiseGramGiftBatchBalance">Gifts confirmed: %1$d of %2$d. Not enough RiseStars for this batch.</string>
 </resources>
