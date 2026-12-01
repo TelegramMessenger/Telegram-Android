@@ -1,60 +1,99 @@
-name: Build Telegram APK
+name: Package RiseGram Android beta
 
 on:
-  push:
-    branches: [ master, main, "risegram/brand-and-api" ]
-  pull_request:
-    branches: [ master, main, "risegram/brand-and-api" ]
   workflow_dispatch:
 
-# Avoid compiling the full native NDK client for every small sequential commit.
-# Keep only the newest APK build for the same branch.
-concurrency:
-  group: telegram-android-apk-${{ github.ref }}
-  cancel-in-progress: true
+permissions:
+  actions: read
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v4
+    - uses: actions/checkout@v4
       with:
-        submodules: false
-        fetch-depth: 1
+        fetch-depth: 0
 
-    - name: Fetch shallow submodules
+    - name: Verify the previously built native sources
+      env:
+        GH_TOKEN: ${{ github.token }}
+        BASE_RUN: '44737122638'
+        BASE_SHA: '42c1f34855c24a13a38afb5626f0b597998da739'
       run: |
-        git submodule sync --recursive
-        git submodule update --init --recursive --depth=1
+        set -euo pipefail
+        [[ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BASE_RUN" --jq '.head_sha')" == "$BASE_SHA" ]]
+        git diff --exit-code "$BASE_SHA" -- .gitmodules TMessagesProj/jni TMessagesProj/build.gradle TMessagesProj_App/build.gradle
 
-    - name: Set up JDK 17
-      uses: actions/setup-java@v4
+    - name: Fetch existing ARM64 native output
+      uses: actions/download-artifact@v4
+      with:
+        name: Risegram-APK
+        path: previous-apk
+        run-id: 44737122638
+        github-token: ${{ github.token }}
+
+    - name: Materialize the unchanged native library
+      run: |
+        python3 - <<'PY2'
+        from pathlib import Path
+        from zipfile import ZipFile
+
+        lib = 'lib/arm64-v8a/libtmessages.49.so'
+        libraries = []
+        for apk in Path('previous-apk').rglob('*.apk'):
+            with ZipFile(apk) as package:
+                if lib in package.namelist():
+                    libraries.append(package.read(lib))
+        assert libraries and all(item == libraries[0] for item in libraries), 'Expected one consistent ARM64 library'
+        assert libraries[0].startswith(b'\x7fELF'), 'Expected an ELF native library'
+
+        dest = Path('TMessagesProj/src/main/jniLibs/arm64-v8a/libtmessages.49.so')
+        assert not dest.exists()
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(libraries[0])
+        for gradle_name in ('TMessagesProj/build.gradle', 'TMessagesProj_App/build.gradle'):
+            gradle = Path(gradle_name)
+            source = gradle.read_text()
+            for block in (
+                "    externalNativeBuild {\n        cmake {\n            path 'jni/CMakeLists.txt'\n        }\n    }\n",
+                "        externalNativeBuild {\n            cmake {\n                version '3.22.1'\n                arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-23' //, '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'\n                targets 'tmessages.49'\n            }\n        }\n",
+            ):
+                source = source.replace(block, '')
+            assert 'externalNativeBuild' not in source, f'Unmatched CMake configuration in {gradle_name}'
+            gradle.write_text(source)
+        PY2
+
+    - uses: actions/setup-java@v4
       with:
         java-version: '17'
-        distribution: 'temurin'
+        distribution: temurin
 
-    - name: Inject RiseGram API credentials
+    - name: Build APK with the unchanged ARM64 library
       env:
         APP_ID: ${{ secrets.APP_ID }}
         APP_HASH: ${{ secrets.APP_HASH }}
       run: |
-        test -n "$APP_ID" || (echo "APP_ID secret is missing" && exit 1)
-        test -n "$APP_HASH" || (echo "APP_HASH secret is missing" && exit 1)
+        set -euo pipefail
+        [[ -n "$APP_ID" && -n "$APP_HASH" ]]
         printf 'RISEGRAM_API_ID=%s\nRISEGRAM_API_HASH=%s\n' "$APP_ID" "$APP_HASH" > local.properties
+        chmod +x gradlew
+        ./gradlew :TMessagesProj_App:assembleAfatDebug --stacktrace
+        python3 - <<'PY2'
+        from pathlib import Path
+        from zipfile import ZipFile
 
-    - name: Grant execute permission for gradlew
-      run: chmod +x gradlew
+        binaries = list(Path('TMessagesProj_App/build/outputs/apk/afat/debug').glob('*.apk'))
+        assert len(binaries) == 1, binaries
+        with ZipFile(binaries[0]) as apk:
+            lib = apk.read('lib/arm64-v8a/libtmessages.49.so')
+            expected = Path('TMessagesProj/src/main/jniLibs/arm64-v8a/libtmessages.49.so').read_bytes()
+            assert lib == expected, 'Unexpected native library in APK'
+        binaries[0].rename('RiseGram-Android-13.2.2-arm64.apk')
+        PY2
 
-    - name: Build Debug APK
-      run: ./gradlew assembleAfatDebug --stacktrace
-
-    - name: Upload APK Artifact
-      uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v4
       with:
-        name: Risegram-APK
-        path: |
-          TMessagesProj_App/build/outputs/apk/**/*.apk
-          TMessagesProj/build/outputs/apk/**/*.apk
-          build/outputs/apk/**/*.apk
+        name: RiseGram-Android-13.2.2-arm64
+        path: RiseGram-Android-13.2.2-arm64.apk
+        if-no-files-found: error
