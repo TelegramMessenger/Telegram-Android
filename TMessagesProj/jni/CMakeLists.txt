@@ -147,6 +147,12 @@ target_include_directories(tgnet PUBLIC
 target_link_libraries(tgnet
         crypto)
 
+# tg_sqlite (prebuilt Rust static library, prebuild/build_tg_sqlite.sh): the SQLite JNI layer of the offline cache,
+# the Rust replacement of the former SqliteWrapper.cpp
+add_library(tg_sqlite STATIC IMPORTED)
+set_target_properties(tg_sqlite PROPERTIES
+        IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libtg_sqlite.a)
+
 # tinylid (prebuilt Rust static library, prebuild/build_tinylid.sh)
 add_library(tinylid STATIC IMPORTED)
 set_target_properties(tinylid PROPERTIES
@@ -240,7 +246,7 @@ add_library(${NATIVE_LIB} SHARED
         webm_encoder.c
         image.cpp
         intro/IntroRenderer.c
-        SqliteWrapper.cpp
+        SqliteRustShim.cpp
         utilities.cpp
         gifvideo.cpp
         lottie.cpp
@@ -327,7 +333,7 @@ target_link_options(${NATIVE_LIB} PRIVATE "-Wl,-z,max-page-size=16384")
 target_link_options(${NATIVE_LIB} PRIVATE "-Wl,-z,common-page-size=16384")
 target_link_options(${NATIVE_LIB} PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/exports.map")
 target_link_libraries(${NATIVE_LIB}
-        -Wl,--whole-archive rnnoise openh264 voipandroid -Wl,--no-whole-archive
+        -Wl,--whole-archive rnnoise openh264 voipandroid tg_sqlite -Wl,--no-whole-archive
         webrtc_absl
         tgcalls
         tgcalls_tp

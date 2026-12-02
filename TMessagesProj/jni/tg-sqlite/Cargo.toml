@@ -1,0 +1,28 @@
+[package]
+name = "tg-sqlite"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Rust replacement for jni/SqliteWrapper.cpp: the SQLite JNI layer under the offline message cache (org.telegram.SQLite.*)."
+
+# Not part of any parent workspace; built by prebuild/build_tg_sqlite.sh like the other Rust libraries.
+[workspace]
+
+[lib]
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[features]
+default = []
+# Host-only: link the system libsqlite3 and provide a stand-in for the NativeByteBuffer allocator,
+# so the crate can be loaded by a plain JVM for tests. Never enabled for Android builds.
+host-test = []
+
+[dependencies]
+
+[profile.release]
+codegen-units = 1
+debug = false
+incremental = false
+panic = "abort"
+lto = true
+opt-level = "s"

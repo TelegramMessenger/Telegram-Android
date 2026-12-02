@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+here=$(cd "$(dirname "$0")" && pwd); crate=$(dirname "$here")
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+(cd "$crate" && cargo build --release --features host-test)
+mkdir -p "$work/out" "$work/t1" "$work/t2"
+(cd "$here/java" && javac -d "$work/out" org/telegram/SQLite/*.java Test.java)
+java -cp "$work/out" Test "$crate/target/release/libtg_sqlite.so" "$work/test.db" "$work/t1" "$work/t2"

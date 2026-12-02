@@ -25,7 +25,7 @@
 #
 # No SQLITE_* options are set: the library keeps SQLite's default configuration,
 # as the in-tree build did. Runtime settings that differ between versions are
-# pinned in SqliteWrapper.cpp, not here.
+# pinned in tg-sqlite/src/lib.rs (opendb), not here.
 #
 # Optional environment overrides:
 #   SQLITE_SOURCE_DIR=/path/to/sqlite

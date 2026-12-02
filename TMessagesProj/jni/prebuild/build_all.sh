@@ -28,6 +28,7 @@ build_scripts=(
     build_ffmpeg.sh
     build_tlottie.sh
     build_tinylid.sh
+    build_tg_sqlite.sh
     build_wallet_engine.sh
     build_tdlib.sh
     build_sqlite.sh
