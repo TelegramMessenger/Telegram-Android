@@ -91,15 +91,15 @@ else:
             org.telegram.ui.ActionBar.AlertDialog.Builder b = new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity());
             b.setTitle("Tor");
             b.setMessage("Tor — это сеть из волонтёрских узлов. Она помогает обойти блокировки, но есть минусы:\n\n• скорость будет низкой, фото и видео будут грузиться долго;\n• нужно отдельное приложение Orbot: установи и запусти его, дождись подключения;\n• это не обычный VPN, прокси работает только для Telegyou.\n\nПродолжить?");
-            b.setPositiveButton("Продолжить", new android.content.DialogInterface.OnClickListener() {
+            b.setPositiveButton("Продолжить", new org.telegram.ui.ActionBar.AlertDialog.OnButtonClickListener() {
                 @Override
-                public void onClick(android.content.DialogInterface dialog, int which) {
+                public void onClick(org.telegram.ui.ActionBar.AlertDialog dialog, int which) {
                     connectTor();
                 }
             });
-            b.setNeutralButton("Скачать Orbot", new android.content.DialogInterface.OnClickListener() {
+            b.setNeutralButton("Скачать Orbot", new org.telegram.ui.ActionBar.AlertDialog.OnButtonClickListener() {
                 @Override
-                public void onClick(android.content.DialogInterface dialog, int which) {
+                public void onClick(org.telegram.ui.ActionBar.AlertDialog dialog, int which) {
                     Browser.openUrl(getParentActivity(), "https://play.google.com/store/apps/details?id=org.torproject.android");
                 }
             });
