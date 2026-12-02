@@ -64,7 +64,7 @@ jobs:
             git checkout --theirs -- "$CHAT"
             git add "$CHAT"
           elif [ "$(echo "$CONFLICTS" | grep -xc 'build.gradle')" -eq 1 ] && [ "$(echo "$CONFLICTS" | grep -xc 'gradle.properties')" -eq 1 ] && [ "$(echo "$CONFLICTS" | wc -l)" -eq 2 ]; then
-            echo "Совмещаю Gradle-конфликты: базовые версии и свойства беру из Telegram 13.4.0."
+            echo "Совмещаю Gradle-конфликты: базовые версии и свойства беру из официального upstream."
             git checkout --theirs -- build.gradle gradle.properties
             cat >> build.gradle <<'GRADLE'
           
@@ -88,10 +88,10 @@ jobs:
                           if (namespace == null) {
                               def manifestFile = file("${project.projectDir}/src/main/AndroidManifest.xml")
                               if (manifestFile.exists()) {
-                                  def manifest = new XmlSlurper().parse(manifestFile)
-                                  def manifestPackage = manifest.@package.text()
-                                  if (manifestPackage) {
-                                      namespace manifestPackage
+                                  def manifestText = manifestFile.getText('UTF-8')
+                                  def matcher = manifestText =~ /(?s)<manifest[^>]*\\bpackage\\s*=\\s*[\"']([^\"']+)[\"']/
+                                  if (matcher.find()) {
+                                      namespace matcher.group(1)
                                   }
                               }
                           }
