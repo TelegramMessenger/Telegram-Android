@@ -71,17 +71,61 @@ public class TelegyouPluginsFragment extends TelegyouPage {
         Uri uri = data.getData();
         String name = TelegyouPlugins.install(getParentActivity(), uri);
         if (name == null) {
-            toast("Нужен файл .plugin или .py (до 5 МБ)");
+            toast("Нужен файл .plugin, .py, .elyx или .eaf (до 8 МБ)");
             return;
         }
         toast("Установлен: " + name);
         reload();
     }
 
+    /** Предупреждение про дизайн с тумблером (показывается при включении плагинов). */
+    private void showDesignWarning(Context c) {
+        org.telegram.ui.Cells.TextCheckCell cell = new org.telegram.ui.Cells.TextCheckCell(c);
+        cell.setTextAndCheck("Дизайн Telegyou", org.telegram.messenger.TelegyouExpressive.design(), false);
+        cell.setOnClickListener(new android.view.View.OnClickListener() {
+            @Override
+            public void onClick(android.view.View v) {
+                boolean now = !cell.isChecked();
+                cell.setChecked(now);
+                org.telegram.messenger.TelegyouExpressive.setDesign(now);
+            }
+        });
+        org.telegram.ui.ActionBar.AlertDialog.Builder b = new org.telegram.ui.ActionBar.AlertDialog.Builder(c);
+        b.setTitle("Плагины включены");
+        b.setMessage("Некоторые плагины могут конфликтовать с нашим дизайном интерфейса. Вы можете отключить наш вид дизайна в любой момент в настройках мода.");
+        b.setView(cell);
+        b.setPositiveButton("OK", null);
+        showDialog(b.create());
+        TelegyouPlugins.setWarned();
+    }
+
     @Override
     protected void build(final Context c, LinearLayout list) {
+        LinearLayout master = TelegyouUi.card(c);
+        master.addView(new TelegyouUi.SwitchRow(c, "Плагины включены", "Выключите, чтобы ни один плагин не запускался", TelegyouPlugins.masterOn(), new TelegyouUi.OnBool() {
+            @Override
+            public void on(boolean v) {
+                TelegyouPlugins.setMaster(v);
+                if (v) {
+                    showDesignWarning(c);
+                }
+                reload();
+            }
+        }), TelegyouUi.matchWrap());
+        add(list, master, 4);
+        if (!TelegyouPlugins.warned()) {
+            TelegyouPlugins.setWarned();
+            org.telegram.messenger.AndroidUtilities.runOnUIThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (getParentActivity() != null) {
+                        showDesignWarning(getParentActivity());
+                    }
+                }
+            }, 400);
+        }
         LinearLayout top = TelegyouUi.card(c);
-        top.addView(TelegyouUi.arrowRow(c, "Установить из файла", ".plugin", new TelegyouUi.OnClick() {
+        top.addView(TelegyouUi.arrowRow(c, "Установить из файла", ".plugin .elyx", new TelegyouUi.OnClick() {
             @Override
             public void run() {
                 pickFile();

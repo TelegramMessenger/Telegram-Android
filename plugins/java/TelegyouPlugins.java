@@ -68,8 +68,29 @@ public class TelegyouPlugins {
         return loading;
     }
 
+    /** Общий выключатель всех плагинов. */
+    public static boolean masterOn() {
+        return prefs().getBoolean("master", true);
+    }
+
+    public static void setMaster(boolean on) {
+        prefs().edit().putBoolean("master", on).apply();
+    }
+
+    /** Показывали ли предупреждение про дизайн. */
+    public static boolean warned() {
+        return prefs().getBoolean("design_warned", false);
+    }
+
+    public static void setWarned() {
+        prefs().edit().putBoolean("design_warned", true).apply();
+    }
+
     /** Запуск при старте приложения: только если есть хотя бы один плагин. */
     public static void startAsync() {
+        if (!masterOn()) {
+            return;
+        }
         try {
             String[] files = folder().list();
             if (files == null || files.length == 0) {
@@ -103,7 +124,7 @@ public class TelegyouPlugins {
         try {
             Context c = ApplicationLoader.applicationContext;
             engine = (String) bridge("engineInfo", Context.class).invoke(null, c);
-            String disabled = prefs().getString("disabled", "[]");
+            String disabled = masterOn() ? prefs().getString("disabled", "[]") : "[\"*\"]";
             String json = (String) bridge("loadAll", Context.class, String.class, String.class)
                     .invoke(null, c, folder().getAbsolutePath(), disabled);
             JSONArray a = new JSONArray(json);
@@ -163,10 +184,75 @@ public class TelegyouPlugins {
     }
 
     public static boolean delete(String file) {
-        if (file == null || file.contains("/")) {
+        if (file == null || file.contains("..")) {
+            return false;
+        }
+        if (file.startsWith("ElyxPlugins/") && file.indexOf('/', 12) < 0) {
+            return deleteTree(new File(folder(), file));
+        }
+        if (file.contains("/")) {
             return false;
         }
         return new File(folder(), file).delete();
+    }
+
+    private static boolean deleteTree(File f) {
+        File[] kids = f.listFiles();
+        if (kids != null) {
+            for (File k : kids) {
+                deleteTree(k);
+            }
+        }
+        return f.delete();
+    }
+
+    private static final long MAX_SIZE = 8L * 1024 * 1024;
+
+    private static boolean isArchive(String name) {
+        return name.endsWith(".elyx") || name.endsWith(".eaf") || name.endsWith(".elyx.zip") || name.endsWith(".eaf.zip");
+    }
+
+    /** Распаковка архива .elyx/.eaf в ElyxPlugins/<имя>/ с защитой от выхода за папку. */
+    private static boolean unzip(File zip, File dst) {
+        long total = 0;
+        try {
+            String root = dst.getCanonicalPath() + File.separator;
+            java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(new java.io.FileInputStream(zip));
+            java.util.zip.ZipEntry e;
+            byte[] buf = new byte[8192];
+            int count = 0;
+            while ((e = z.getNextEntry()) != null) {
+                if (++count > 2000) {
+                    throw new java.io.IOException("too many files");
+                }
+                File out = new File(dst, e.getName());
+                if (!out.getCanonicalPath().startsWith(root)) {
+                    throw new java.io.IOException("bad path " + e.getName());
+                }
+                if (e.isDirectory()) {
+                    out.mkdirs();
+                    continue;
+                }
+                out.getParentFile().mkdirs();
+                OutputStream o = new FileOutputStream(out);
+                int n;
+                while ((n = z.read(buf)) > 0) {
+                    total += n;
+                    if (total > 64L * 1024 * 1024) {
+                        o.close();
+                        throw new java.io.IOException("archive too big");
+                    }
+                    o.write(buf, 0, n);
+                }
+                o.close();
+            }
+            z.close();
+            return true;
+        } catch (Throwable t) {
+            FileLog.e(t);
+            deleteTree(dst);
+            return false;
+        }
     }
 
     /** Копирует выбранный файл в папку плагинов. Возвращает имя файла или null. */
@@ -189,11 +275,13 @@ public class TelegyouPlugins {
             return null;
         }
         name = name.replaceAll("[^A-Za-z0-9._-]", "_");
-        if (!(name.endsWith(".plugin") || name.endsWith(".py"))) {
+        if (!(name.endsWith(".plugin") || name.endsWith(".py") || isArchive(name))) {
             return null;
         }
+        final boolean archive = isArchive(name);
+        File target = archive ? new File(ApplicationLoader.applicationContext.getCacheDir(), "plugin_upload.zip") : new File(folder(), name);
         try (InputStream in = c.getContentResolver().openInputStream(uri);
-             OutputStream out = new FileOutputStream(new File(folder(), name))) {
+             OutputStream out = new FileOutputStream(target)) {
             if (in == null) {
                 return null;
             }
@@ -202,14 +290,24 @@ public class TelegyouPlugins {
             long total = 0;
             while ((n = in.read(buf)) > 0) {
                 total += n;
-                if (total > 5L * 1024 * 1024) {
+                if (total > MAX_SIZE) {
                     throw new java.io.IOException("too big");
                 }
                 out.write(buf, 0, n);
             }
+            out.close();
+            if (archive) {
+                String dir = name.replaceAll("(\\.zip)$", "").replaceAll("\\.(elyx|eaf)$", "");
+                File dst = new File(new File(folder(), "ElyxPlugins"), dir);
+                deleteTree(dst);
+                dst.mkdirs();
+                boolean ok = unzip(target, dst);
+                target.delete();
+                return ok ? "ElyxPlugins/" + dir : null;
+            }
             return name;
         } catch (Throwable t) {
-            new File(folder(), name).delete();
+            target.delete();
             FileLog.e(t);
             return null;
         }
