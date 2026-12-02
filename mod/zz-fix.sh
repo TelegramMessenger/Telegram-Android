@@ -181,7 +181,7 @@ else:
             android:name="org.telegram.messenger.TelegyouSettingsIcon"
             android:targetActivity="org.telegram.messenger.TelegyouSettingsActivity"
             android:label="Telegyou: настройки"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
