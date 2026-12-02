@@ -1,38 +1,33 @@
 #!/bin/bash
+# Значок канала в списке чатов (DialogCell) и в шапке чата (ChatActivity)
 python3 - <<'PY'
-import os, re
+J = "TMessagesProj/src/main/java/org/telegram/ui/"
+BM = "org.telegram.messenger.BadgeManager.decorateChat"
 
-def find(name):
-    for root, dirs, files in os.walk("TMessagesProj/src/main/java/org/telegram/ui"):
-        if name in files:
-            return os.path.join(root, name)
-    return None
-
-def patch(name, pattern, repl, label):
-    path = find(name)
-    if not path:
-        print("WARNING zz-zchannel2: %s not found" % name)
+def patch(path, old, new, label):
+    try:
+        s = open(path, encoding="utf-8").read()
+    except OSError:
+        print("WARNING zz-zchannel2: %s not found" % path)
         return
-    s = open(path, encoding="utf-8").read()
-    if "BadgeManager.decorateChat" in s:
-        print("zz-zchannel2: %s already patched" % name)
+    if new in s:
+        print("zz-zchannel2: %s already patched" % label)
         return
-    s2, n = re.subn(pattern, repl, s)
+    n = s.count(old)
     if n == 0:
-        print("WARNING zz-zchannel2: anchor not found in %s (%s)" % (name, label))
+        print("WARNING zz-zchannel2: anchor not found (%s)" % label)
         return
-    open(path, "w", encoding="utf-8").write(s2)
-    print("zz-zchannel2: %s patched (%d places)" % (name, n))
+    open(path, "w", encoding="utf-8").write(s.replace(old, new))
+    print("zz-zchannel2: %s patched (%d)" % (label, n))
 
-# список чатов
-patch("DialogCell.java",
-      r"nameString\s*=\s*chat\.title\s*;",
-      "nameString = org.telegram.messenger.BadgeManager.decorateChat(chat, chat.title);",
-      "nameString = chat.title")
+patch(J + "Cells/DialogCell.java",
+      "nameString = AndroidUtilities.escape(chat.title);",
+      "nameString = " + BM + "(chat, AndroidUtilities.escape(chat.title));",
+      "DialogCell")
 
-# шапка чата
-patch("ChatActivity.java",
-      r"avatarContainer\.setTitle\(\s*currentChat\.title\s*,",
-      "avatarContainer.setTitle(org.telegram.messenger.BadgeManager.decorateChat(currentChat, currentChat.title),",
-      "avatarContainer.setTitle(currentChat.title")
+t = "AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(currentChat.title))"
+patch(J + "ChatActivity.java",
+      "avatarContainer.setTitle(" + t + ", currentChat.scam",
+      "avatarContainer.setTitle(" + BM + "(currentChat, " + t + "), currentChat.scam",
+      "ChatActivity")
 PY

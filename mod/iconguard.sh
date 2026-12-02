@@ -1,48 +1,7 @@
 #!/bin/bash
 ROOT="TMessagesProj/src/main/java/org/telegram/messenger"
 
-cat > "$ROOT/IconGuard.java" <<'JAVA'
-package org.telegram.messenger;
-
-import android.content.ComponentName;
-import android.content.Context;
-import android.content.pm.ActivityInfo;
-import android.content.pm.PackageInfo;
-import android.content.pm.PackageManager;
-
-/** Telegyou: если все иконки Telegram выключены, включает стандартную. */
-public class IconGuard {
-    public static void ensureDefault(Context ctx) {
-        try {
-            PackageManager pm = ctx.getPackageManager();
-            String pkg = ctx.getPackageName();
-            PackageInfo pi = pm.getPackageInfo(pkg,
-                    PackageManager.GET_ACTIVITIES | PackageManager.MATCH_DISABLED_COMPONENTS);
-            boolean anyEnabled = false;
-            if (pi.activities != null) {
-                for (ActivityInfo ai : pi.activities) {
-                    if (ai.targetActivity == null || !ai.targetActivity.endsWith("LaunchActivity")) {
-                        continue;
-                    }
-                    int st = pm.getComponentEnabledSetting(new ComponentName(pkg, ai.name));
-                    if (st == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                            || (st == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && ai.enabled)) {
-                        anyEnabled = true;
-                    }
-                }
-            }
-            if (!anyEnabled) {
-                pm.setComponentEnabledSetting(
-                        new ComponentName(pkg, "org.telegram.messenger.DefaultIcon"),
-                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                        PackageManager.DONT_KILL_APP);
-            }
-        } catch (Throwable ignored) {
-        }
-    }
-}
-JAVA
-
+# IconGuard.java создаёт mod/zz-fix.sh, здесь только подключение
 G="$ROOT/GhostMode.java"
 if [ -f "$G" ]; then
   python3 - <<'PY'

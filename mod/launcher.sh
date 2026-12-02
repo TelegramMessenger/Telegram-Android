@@ -46,14 +46,9 @@ s = open(target, encoding="utf-8").read()
 
 launcher = '''        <activity
             android:name="org.telegram.messenger.TelegyouLauncherActivity"
-            android:exported="true"
+            android:exported="false"
             android:noHistory="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 '''
 if "TelegyouLauncherActivity" in s:
     print("Launcher: вход уже есть")

@@ -25,5 +25,19 @@ elif old in s:
     open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
     print("zz-zzzzpush: переключатель в настройках по умолчанию включён")
 else:
-    print("WARNING zz-zzzzpush: место в MessagesController не найдено")
+    # Telegram 13.3+: настройка переехала в AppGlobalConfig
+    p = p.replace("MessagesController.java", "AppGlobalConfig.java")
+    try:
+        s = open(p, encoding="utf-8").read()
+    except OSError:
+        s = ""
+    a = '.storageKey("keepAliveService").build(registry)'
+    b = '.storageKey("keepAliveService").defaultValue(true).build(registry)'
+    if b in s:
+        print("zz-zzzzpush: AppGlobalConfig уже исправлен")
+    elif a in s:
+        open(p, "w", encoding="utf-8").write(s.replace(a, b, 1))
+        print("zz-zzzzpush: переключатель в настройках по умолчанию включён (AppGlobalConfig)")
+    else:
+        print("WARNING zz-zzzzpush: место в MessagesController/AppGlobalConfig не найдено")
 PY

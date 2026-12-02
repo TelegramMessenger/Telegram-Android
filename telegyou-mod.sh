@@ -132,307 +132,12 @@ public class GhostMode {
 }
 JAVA
 
-# 2) Значки (creator, tester, ...) из badges.json на GitHub
-cat > "$ROOT/messenger/BadgeManager.java" <<'JAVA'
-package org.telegram.messenger;
-
-import android.content.Context;
-import android.content.SharedPreferences;
-
-import org.json.JSONObject;
-
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.Map;
-
-/** Telegyou: значки, которые владелец выдаёт через файл badges.json на GitHub. */
-public class BadgeManager {
-
-    private static final String URL_STR = "__BADGES_URL__";
-    private static final long REFRESH_MS = 30 * 60 * 1000L;
-
-    private static volatile Map<Long, String> users = new HashMap<>();
-    private static volatile Map<String, String> icons = defaultIcons();
-    private static volatile Map<String, String> labels = defaultLabels();
-    private static volatile long lastFetch = 0;
-    private static volatile boolean loading = false;
-    private static boolean cacheLoaded = false;
-
-    private static Map<String, String> defaultIcons() {
-        Map<String, String> m = new HashMap<>();
-        m.put("creator", "👑");
-        m.put("tester", "🧪");
-        return m;
-    }
-
-    private static Map<String, String> defaultLabels() {
-        Map<String, String> m = new HashMap<>();
-        m.put("creator", "creator");
-        m.put("tester", "tester");
-        return m;
-    }
-
-    private static SharedPreferences prefs() {
-        return ApplicationLoader.applicationContext.getSharedPreferences("telegyou_badges", Context.MODE_PRIVATE);
-    }
-
-    private static void parse(String json) {
-        try {
-            JSONObject root = new JSONObject(json);
-            Map<String, String> newIcons = defaultIcons();
-            Map<String, String> newLabels = defaultLabels();
-            JSONObject b = root.optJSONObject("badges");
-            if (b != null) {
-                Iterator<String> it = b.keys();
-                while (it.hasNext()) {
-                    String k = it.next();
-                    JSONObject o = b.optJSONObject(k);
-                    if (o != null) {
-                        newIcons.put(k, o.optString("icon", "*"));
-                        newLabels.put(k, o.optString("label", k));
-                    }
-                }
-            }
-            Map<Long, String> newUsers = new HashMap<>();
-            JSONObject u = root.optJSONObject("users");
-            if (u != null) {
-                Iterator<String> it = u.keys();
-                while (it.hasNext()) {
-                    String k = it.next();
-                    try {
-                        newUsers.put(Long.parseLong(k.trim()), u.optString(k));
-                    } catch (Exception ignored) {
-                    }
-                }
-            }
-            icons = newIcons;
-            labels = newLabels;
-            users = newUsers;
-        } catch (Throwable ignored) {
-        }
-    }
-
-    private static void refreshAsync() {
-        if (loading) {
-            return;
-        }
-        loading = true;
-        new Thread(() -> {
-            boolean ok = false;
-            try {
-                HttpURLConnection c = (HttpURLConnection) new URL(URL_STR + "?t=" + System.currentTimeMillis()).openConnection();
-                c.setConnectTimeout(8000);
-                c.setReadTimeout(8000);
-                if (c.getResponseCode() == 200) {
-                    BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
-                    StringBuilder sb = new StringBuilder();
-                    String line;
-                    while ((line = r.readLine()) != null) {
-                        sb.append(line).append('\n');
-                    }
-                    r.close();
-                    String json = sb.toString();
-                    parse(json);
-                    prefs().edit().putString("json", json).apply();
-                    ok = true;
-                }
-            } catch (Throwable ignored) {
-            } finally {
-                lastFetch = ok ? System.currentTimeMillis() : System.currentTimeMillis() - REFRESH_MS + 120000L;
-                loading = false;
-            }
-        }, "telegyou-badges").start();
-    }
-
-    private static synchronized void ensureLoaded() {
-        if (!cacheLoaded) {
-            cacheLoaded = true;
-            try {
-                String saved = prefs().getString("json", null);
-                if (saved != null) {
-                    parse(saved);
-                }
-            } catch (Throwable ignored) {
-            }
-        }
-        if (System.currentTimeMillis() - lastFetch > REFRESH_MS) {
-            lastFetch = System.currentTimeMillis();
-            refreshAsync();
-        }
-    }
-
-    public static void forceRefresh() {
-        lastFetch = 0;
-        ensureLoaded();
-    }
-
-    public static String badgeOf(long userId) {
-        try {
-            ensureLoaded();
-            return users.get(userId);
-        } catch (Throwable t) {
-            return null;
-        }
-    }
-
-    public static String iconOf(String badge) {
-        String s = icons.get(badge);
-        return s == null ? "" : s;
-    }
-
-    public static String labelOf(String badge) {
-        String s = labels.get(badge);
-        return s == null ? badge : s;
-    }
-
-    /** Дописывает значок к имени, если у пользователя он есть. */
-    public static String decorate(long userId, String name) {
-        if (name == null || userId == 0) {
-            return name;
-        }
-        try {
-            String badge = badgeOf(userId);
-            if (badge == null) {
-                return name;
-            }
-            String icon = icons.get(badge);
-            return icon == null ? name : name + " " + icon;
-        } catch (Throwable t) {
-            return name;
-        }
-    }
-}
-JAVA
-
-# 3) Экран настроек Telegyou
-cat > "$ROOT/messenger/TelegyouSettingsActivity.java" <<'JAVA'
-package org.telegram.messenger;
-
-import android.app.Activity;
-import android.graphics.Typeface;
-import android.os.Bundle;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.Switch;
-import android.widget.TextView;
-
-public class TelegyouSettingsActivity extends Activity {
-
-    private static final String[][] ITEMS = {
-            {"no_read", "Не отмечать прочитанным",
-                    "Собеседник не увидит «прочитано». Когда ты сам отвечаешь, Telegram всё равно помечает чат прочитанным."},
-            {"no_stories", "Анонимный просмотр историй",
-                    "Автор не увидит, что ты смотрел(а) его историю."},
-            {"no_typing", "Скрыть «печатает…»",
-                    "Собеседник не видит, что ты пишешь или записываешь голосовое."},
-            {"no_online", "Скрыть статус «в сети»",
-                    "Твой статус онлайн не обновляется."},
-            {"keep_deleted", "Сохранять удалённые сообщения",
-                    "Сообщения, которые собеседник удалил, остаются у тебя в чате."},
-    };
-
-    private TextView me;
-
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        GhostMode.init(getApplicationContext());
-        setTitle("Telegyou");
-
-        int p = dp(20);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(p, dp(56), p, p);
-
-        TextView title = new TextView(this);
-        title.setText("Telegyou");
-        title.setTextSize(28);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        root.addView(title);
-
-        TextView sub = new TextView(this);
-        sub.setText("Режим призрака, удалённые и значки. Изменения действуют сразу.");
-        sub.setTextSize(14);
-        sub.setAlpha(0.7f);
-        sub.setPadding(0, dp(4), 0, dp(12));
-        root.addView(sub);
-
-        me = new TextView(this);
-        me.setTextSize(15);
-        me.setPadding(0, dp(8), 0, dp(4));
-        root.addView(me);
-        updateMe();
-
-        Button refresh = new Button(this);
-        refresh.setText("Обновить значки");
-        refresh.setOnClickListener(v -> {
-            BadgeManager.forceRefresh();
-            me.setText("Обновляю…");
-            me.postDelayed(this::updateMe, 2500);
-        });
-        root.addView(refresh);
-
-        for (String[] item : ITEMS) {
-            final String key = item[0];
-            Switch sw = new Switch(this);
-            sw.setText(item[1]);
-            sw.setTextSize(17);
-            sw.setPadding(0, dp(14), 0, dp(2));
-            sw.setChecked(GhostMode.get(key));
-            sw.setOnCheckedChangeListener((button, checked) -> GhostMode.set(key, checked));
-            root.addView(sw);
-
-            TextView desc = new TextView(this);
-            desc.setText(item[2]);
-            desc.setTextSize(13);
-            desc.setAlpha(0.7f);
-            root.addView(desc);
-        }
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(root);
-        setContentView(scroll);
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        updateMe();
-    }
-
-    private void updateMe() {
-        long myId = 0;
-        try {
-            myId = UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
-        } catch (Throwable ignored) {
-        }
-        String badge = BadgeManager.badgeOf(myId);
-        String text = "Твой Telegram ID: " + myId + "\nТвой значок: "
-                + (badge == null ? "нет" : BadgeManager.iconOf(badge) + " " + BadgeManager.labelOf(badge))
-                + "\nЗаблокировано запросов режима призрака: " + GhostMode.blocked();
-        me.setText(text);
-    }
-
-    private int dp(int v) {
-        return (int) (v * getResources().getDisplayMetrics().density);
-    }
-}
-JAVA
-
-# 4) Адрес файла badges.json берём из твоего репозитория автоматически
-BADGES_URL="https://raw.githubusercontent.com/${GITHUB_REPOSITORY:-faermeng-design/Telegram}/${GITHUB_REF_NAME:-master}/badges.json"
-sed -i "s|__BADGES_URL__|$BADGES_URL|" "$ROOT/messenger/BadgeManager.java"
-echo "Badges URL: $BADGES_URL"
+# 2-4) BadgeManager.java пишет mod/zz-owner.sh, TelegyouSettingsActivity.java пишет telegyou-ui.sh
 
 # 5) Новые Java-файлы делаем независимыми от кодировки (символы -> \uXXXX)
 python3 - <<'PY'
 base = "TMessagesProj/src/main/java/org/telegram/messenger/"
-for name in ["GhostMode.java", "BadgeManager.java", "TelegyouSettingsActivity.java"]:
+for name in ["GhostMode.java"]:
     p = base + name
     s = open(p, encoding="utf-8").read()
     out = []
@@ -446,7 +151,7 @@ for name in ["GhostMode.java", "BadgeManager.java", "TelegyouSettingsActivity.ja
             o -= 0x10000
             out.append("\\u%04x\\u%04x" % (0xD800 + (o >> 10), 0xDC00 + (o & 0x3FF)))
     open(p, "w", encoding="ascii").write("".join(out))
-print("Новые файлы: кодировка готова")
+print("GhostMode: кодировка готова")
 PY
 
 # 6) Режим призрака: проверка запросов в ConnectionsManager
@@ -567,22 +272,6 @@ if not done:
     print("WARNING: манифест с </application> не найден, экран настроек не появится")
 PY
 
-# 11) ПРОВЕРКА (временно)
-F="TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java"
-echo "=== ПРОВЕРКА НАЧАЛО ==="
-ls "$F" || true
-grep -n "rowCount = 0\|Row = rowCount++" "$F" | head -40 || true
-grep -n "position == languageRow" "$F" | head -5 || true
-grep -n "private int .*Row;" "$F" | head -5 || true
-grep -n "getField" TMessagesProj/src/main/java/org/telegram/messenger/GhostMode.java || echo "ПРАВКА СТАТУСА НЕ НАЙДЕНА"
-echo "=== ПРОВЕРКА КОНЕЦ ==="
-# 12) ПРОВЕРКА 2 (временно)
-F="TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java"
-echo "=== ПРОВЕРКА 2 НАЧАЛО ==="
-grep -n "extends " "$F" | head -3 || true
-grep -n "R.string.Language\|R.string.NotificationsAndSounds\|R.string.PrivacySettings" "$F" | head -20 || true
-grep -n "fillItems\|void onClick" "$F" | head -10 || true
-echo "=== ПРОВЕРКА 2 КОНЕЦ ==="
 
 # 13) Как в AyuGram: после отправки сообщения сразу "не в сети"
 python3 - <<'PY'
@@ -633,15 +322,6 @@ else:
     open(p2, "w", encoding="utf-8").write(t)
     print("ConnectionsManager: afterSend подключён")
 PY
-# 14) ПРОВЕРКА 3 (временно)
-F="TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java"
-echo "=== ПРОВЕРКА 3 НАЧАЛО ==="
-sed -n '717,745p' "$F" || true
-echo "--- onClick ---"
-sed -n '880,900p' "$F" || true
-echo "--- Language ---"
-grep -n "Language" "$F" | head -8 || true
-echo "=== ПРОВЕРКА 3 КОНЕЦ ==="
 # 15) Вкладка Telegyou в настройках Telegram (первая в списке)
 python3 - <<'PY'
 p = "TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java"
@@ -704,13 +384,6 @@ else:
     print("Пауза статуса: не найдена")
 PY
 
-# 18) ПРОВЕРКА 4 (временно): где вкладка
-F="TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java"
-echo "=== ПРОВЕРКА 4 НАЧАЛО ==="
-N=$(grep -n "7777" "$F" | head -1 | cut -d: -f1)
-echo "строка с 7777: $N"
-sed -n "$((N-8)),$((N+3))p" "$F" || true
-echo "=== ПРОВЕРКА 4 КОНЕЦ ==="
 # Запуск всех модулей из папки mod/
 for f in mod/*.sh; do
   if [ -e "$f" ]; then
