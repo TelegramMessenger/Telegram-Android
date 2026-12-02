@@ -1,6 +1,11 @@
 name: Build Telegyou
 on:
   workflow_dispatch:
+    inputs:
+      plugins:
+        description: 'Also build Telegyou + plugins'
+        type: boolean
+        default: true
 
 jobs:
   build:
@@ -88,3 +93,9 @@ jobs:
         with:
           name: Telegyou-arm64-apk
           path: out/Telegyou-arm64.apk
+
+  plugins:
+    # Second build in parallel: Telegyou + plugins (feature of exteraGram, exteraSquad)
+    if: ${{ inputs.plugins }}
+    uses: ./.github/workflows/build-plugins.yml
+    secrets: inherit
