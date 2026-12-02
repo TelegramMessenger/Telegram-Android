@@ -33,6 +33,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SavedMessagesController;
+import org.telegram.messenger.TopicsController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
@@ -392,8 +393,10 @@ public class ForumUtilities {
                 return;
             }
 
+            TLRPC.Message root = TopicsController.getBotForumTopicStartMessage(topicKey.dialogId,
+                    chatActivity.getMessagesController().getPeer(topicKey.dialogId), topic);
             ArrayList<MessageObject> messageObjects = new ArrayList<>();
-            messageObjects.add(new MessageObject(chatActivity.getCurrentAccount(), topic.topicStartMessage, false, false));
+            messageObjects.add(new MessageObject(chatActivity.getCurrentAccount(), root, false, false));
             chatActivity.setThreadMessages(messageObjects, null, topic.id, topic.read_inbox_max_id, topic.read_outbox_max_id, topic);
 
             chatActivity.getMessagesController().setForumLastTopicId(-topicKey.dialogId, topicKey.topicId);

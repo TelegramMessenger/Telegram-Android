@@ -192,6 +192,7 @@ import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.SvgHelper;
 import org.telegram.messenger.Timer;
+import org.telegram.messenger.TopicsController;
 import org.telegram.messenger.TranslateController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
@@ -10625,8 +10626,16 @@ public class ChatActivity extends BaseFragment implements
                     message = topic.topicStartMessage;
                 }
             }
-            if (message == null && topicId != 0) {
-                return;
+            if (topicId != 0) {
+                if (topic == null || topic.id != topicId) {
+                    return;
+                }
+                if (isInBotForumMode() && topicId > 1) {
+                    message = TopicsController.getBotForumTopicStartMessage(getDialogId(), getMessagesController().getPeer(getDialogId()), topic);
+                }
+                if (message == null) {
+                    return;
+                }
             }
 
             lastSwitchTopicTime = SystemClock.uptimeMillis();
