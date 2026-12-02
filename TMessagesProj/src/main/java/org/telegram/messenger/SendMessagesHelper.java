@@ -220,12 +220,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     public TLRPC.InputReplyTo createReplyInput(TLRPC.TL_messageReplyHeader replyHeader) {
-        TLRPC.TL_inputReplyToMessage replyTo = new TLRPC.TL_inputReplyToMessage();
-        replyTo.reply_to_msg_id = replyHeader.reply_to_msg_id;
-        if ((replyHeader.flags & 2) != 0) {
-            replyTo.flags |= 1;
-            replyTo.top_msg_id = replyHeader.reply_to_top_id;
-        }
+        TLRPC.TL_inputReplyToMessage replyTo = TlUtils.createMessageReplyAddress(replyHeader);
         if ((replyHeader.flags & 1) != 0) {
             replyTo.flags |= 2;
             replyTo.reply_to_peer_id = MessagesController.getInstance(currentAccount).getInputPeer(replyHeader.reply_to_peer_id);
@@ -2244,9 +2239,42 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         long monoForumPeerId,
         MessageSuggestionParams suggestionParams
     ) {
+        return sendMessage(messages, peer, forwardFromMyName, hideCaption, notify, scheduleDate, scheduleRepeatPeriod,
+                replyToTopMsg, video_timestamp, payStars, monoForumPeerId, suggestionParams, SendMessageChatArguments.EMPTY);
+    }
+
+    public int sendMessage(
+        ArrayList<MessageObject> messages,
+        final long peer,
+        boolean forwardFromMyName,
+        boolean hideCaption,
+        boolean notify,
+        int scheduleDate,
+        int scheduleRepeatPeriod,
+        MessageObject replyToTopMsg,
+        int video_timestamp,
+        long payStars,
+        long monoForumPeerId,
+        MessageSuggestionParams suggestionParams,
+        SendMessageChatArguments destinationArgs
+    ) {
         if (messages == null || messages.isEmpty()) {
             return 0;
         }
+        final TLRPC.User bot = DialogObject.isUserDialog(peer) ? getMessagesController().getUser(peer) : null;
+        final int botForumTopicId;
+        if (destinationArgs.hasBotForumTopic()) {
+            if (!destinationArgs.isBotForumTopicFor(peer)) {
+                return 0;
+            }
+            botForumTopicId = destinationArgs.botForumTopicId;
+        } else if (UserObject.isBotForum(bot) && replyToTopMsg != null && replyToTopMsg.isTopicMainMessage
+                && replyToTopMsg.getDialogId() == peer && replyToTopMsg.getId() > 1) {
+            botForumTopicId = replyToTopMsg.getId();
+        } else {
+            botForumTopicId = 0;
+        }
+        final int forwardTopicId = botForumTopicId != 0 ? botForumTopicId : replyToTopMsg == null ? 0 : replyToTopMsg.getId();
         int sendResult = 0;
         long myId = getUserConfig().getClientUserId();
         boolean isChannel = false;
@@ -2271,7 +2299,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             }
             if (currentPayStars != payStars) {
                 AlertsCreator.ensurePaidMessageConfirmation(currentAccount, peer, Math.max(1, messages.size()), newPayStars -> {
-                    sendMessage(messages, peer, forwardFromMyName, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, replyToTopMsg, video_timestamp, newPayStars, monoForumPeerId, suggestionParams);
+                    sendMessage(messages, peer, forwardFromMyName, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, replyToTopMsg, video_timestamp, newPayStars, monoForumPeerId, suggestionParams, destinationArgs);
                 });
                 return 0;
             }
@@ -2330,6 +2358,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     if (msgObj.type == MessageObject.TYPE_TEXT && !TextUtils.isEmpty(msgObj.messageText)) {
                         TLRPC.WebPage webPage = msgObj.messageOwner.media != null ? msgObj.messageOwner.media.webpage : null;
                         final SendMessageParams params = SendMessageParams.of(msgObj.messageText.toString(), peer, null, replyToTopMsg, webPage, webPage != null, msgObj.messageOwner.entities, null, null, notify, scheduleDate, scheduleRepeatPeriod, null, false);
+                        if (botForumTopicId != 0) {
+                            params.sendMessageChatArguments = SendMessageChatArguments.forBotForumTopic(peer, botForumTopicId);
+                        }
                         params.suggestionParams = suggestionParams;
                         params.monoForumPeer = monoForumPeerId;
                         params.quick_reply_shortcut = msgObj.getQuickReplyName();
@@ -2702,7 +2733,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     FileLog.d("forward message user_id = " + inputPeer.user_id + " chat_id = " + inputPeer.chat_id + " channel_id = " + inputPeer.channel_id + " access_hash = " + inputPeer.access_hash);
                 }
 
-                if (replyToTopMsg != null && suggestionParams == null) {
+                if (botForumTopicId != 0) {
+                    BotForumHelper.setForwardTopicReply(newMsg, botForumTopicId);
+                } else if (replyToTopMsg != null && suggestionParams == null) {
                     newMsg.reply_to = new TLRPC.TL_messageReplyHeader();
                     newMsg.reply_to.flags |= 16;
                     newMsg.reply_to.reply_to_msg_id = replyToTopMsg.getId();
@@ -2721,10 +2754,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     final TLRPC.TL_messages_forwardMessages req = new TLRPC.TL_messages_forwardMessages();
                     req.to_peer = inputPeer;
                     req.silent = !notify || MessagesController.getNotificationsSettings(currentAccount).getBoolean("silent_" + peer, false);
-                    if (replyToTopMsg != null) {
-                        req.top_msg_id = replyToTopMsg.getId();
-                        req.flags |= 512;
-                    }
+                    BotForumHelper.applyForwardTopic(req, forwardTopicId);
                     if (scheduleDate != 0) {
                         req.schedule_date = scheduleDate;
                         req.flags |= 1024;
@@ -4499,6 +4529,12 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (peer == 0) {
             return;
         }
+        final TLRPC.TL_messageReplyHeader botForumTopicReply = BotForumHelper.resolveTopicReply(sendMessageChatArguments, peer);
+        if (sendMessageChatArguments.hasBotForumTopic() && botForumTopicReply == null) {
+            // A selected but mismatched topic is not a request to send in All or create a new topic.
+            return;
+        }
+        final int draftTopicId = sendMessageChatArguments.draftTopicId(peer, replyToTopMsg == null ? 0 : replyToTopMsg.getId());
         if (richMessage != null && DialogObject.isEncryptedDialog(peer)) {
             return;
         }
@@ -5081,6 +5117,10 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 newMsg.reply_to.peer = getMessagesController().getPeer(replyToStoryItem.dialogId);
                 newMsg.replyStory = replyToStoryItem;
                 newMsg.flags |= TLRPC.MESSAGE_FLAG_REPLY;
+            } else if (botForumTopicReply != null && ephemeralReceiverBotId == 0 && replyToMsg == null) {
+                // The selected topic survives independently of the cached service message and composer reply.
+                newMsg.reply_to = botForumTopicReply;
+                newMsg.flags |= TLRPC.MESSAGE_FLAG_REPLY;
             } else if (replyToMsg != null && (replyToTopMsg == null || replyToMsg != replyToTopMsg || replyToTopMsg.getId() != 1)) {
                 newMsg.reply_to = new TLRPC.TL_messageReplyHeader();
                 if (encryptedChat != null && replyToMsg.messageOwner.random_id != 0) {
@@ -5452,7 +5492,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         }
                         performSendMessageRequest(reqSend, newMsgObj, null, null, parentObject, params, scheduleDate != 0);
                         if (retryMessageObject == null) {
-                            getMediaDataController().cleanDraft(peer, replyToTopMsg != null ? replyToTopMsg.getId() : 0, false);
+                            getMediaDataController().cleanDraft(peer, draftTopicId, false);
                         }
                     } else {
                         final TLRPC.TL_messages_sendMessage reqSend = new TLRPC.TL_messages_sendMessage();
@@ -5470,8 +5510,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                             reqSend.reply_to = createReplyInput(replyToStoryItem);
                             reqSend.flags |= 1;
                         } else if (newMsg.reply_to instanceof TLRPC.TL_messageReplyHeader) {
-                            reqSend.reply_to = createReplyInput((TLRPC.TL_messageReplyHeader) newMsg.reply_to);
-                            reqSend.flags |= 1;
+                            TlUtils.setInputReplyToFromSendMessageRequest(reqSend, createReplyInput((TLRPC.TL_messageReplyHeader) newMsg.reply_to));
                         }
 
                         if (newMsg.quick_reply_shortcut != null) {
@@ -5515,7 +5554,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         }
                         performSendMessageRequest(reqSend, newMsgObj, null, null, parentObject, params, scheduleDate != 0);
                         if (retryMessageObject == null) {
-                            getMediaDataController().cleanDraft(peer, replyToTopMsg != null ? replyToTopMsg.getId() : 0, false);
+                            getMediaDataController().cleanDraft(peer, draftTopicId, false);
                         }
                     }
                 } else {
@@ -5546,7 +5585,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     }
                     getSecretChatHelper().performSendEncryptedRequest(reqSend, newMsgObj.messageOwner, encryptedChat, null, null, newMsgObj);
                     if (retryMessageObject == null) {
-                        getMediaDataController().cleanDraft(peer, replyToTopMsg != null ? replyToTopMsg.getId() : 0, false);
+                        getMediaDataController().cleanDraft(peer, draftTopicId, false);
                     }
                 }
             } else if (type == MEDIA_TYPE_RICH) {
@@ -5599,7 +5638,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 }
                 performSendMessageRequest(reqSend, newMsgObj, null, null, parentObject, params, scheduleDate != 0);
                 if (retryMessageObject == null) {
-                    getMediaDataController().cleanDraft(peer, replyToTopMsg != null ? replyToTopMsg.getId() : 0, false);
+                    getMediaDataController().cleanDraft(peer, draftTopicId, false);
                 }
             } else if (type >= 1 && type <= 3 || type >= 5 && type <= 8 || type == 9 && encryptedChat != null || type == 10 || type == MEDIA_TYPE_DICE || type == MEDIA_TYPE_STORY) {
                 if (encryptedChat == null) {
@@ -6010,8 +6049,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                 req.flags |= 1;
                                 req.reply_to = createReplyInput(replyToStoryItem);
                             } else if (newMsg.reply_to instanceof TLRPC.TL_messageReplyHeader) {
-                                req.flags |= 1;
-                                req.reply_to = createReplyInput((TLRPC.TL_messageReplyHeader) newMsg.reply_to);
+                                TlUtils.setInputReplyToFromSendMessageRequest(req, createReplyInput((TLRPC.TL_messageReplyHeader) newMsg.reply_to));
                             }
                             if (scheduleDate != 0) {
                                 req.schedule_date = scheduleDate;
@@ -6473,7 +6511,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         performSendDelayedMessage(delayedMessage);
                     }
                     if (retryMessageObject == null) {
-                        getMediaDataController().cleanDraft(peer, replyToTopMsg != null ? replyToTopMsg.getId() : 0, false);
+                        getMediaDataController().cleanDraft(peer, draftTopicId, false);
                     }
                 }
             } else if (type == 4) {
@@ -6558,7 +6596,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 reqSend.id = params.get("id");
                 if (retryMessageObject == null) {
                     reqSend.clear_draft = true;
-                    getMediaDataController().cleanDraft(peer, replyToTopMsg != null ? replyToTopMsg.getId() : 0, false);
+                    getMediaDataController().cleanDraft(peer, draftTopicId, false);
                 }
                 if (payStars > 0) {
                     reqSend.flags |= 2097152;
@@ -10748,13 +10786,15 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
 
     @UiThread
     public static void prepareSendingText(AccountInstance accountInstance, CharSequence text, long dialogId, long topicId, boolean notify, int scheduleDate, int scheduleRepeatPeriod, long effectId) {
+        final SendMessageChatArguments destination = SendMessageChatArguments.forSelectedBotForumTopic(
+                topicId > 1 && dialogId > 0 ? accountInstance.getMessagesController().getUser(dialogId) : null, dialogId, topicId);
         accountInstance.getMessagesStorage().getStorageQueue().postRunnable(() -> Utilities.stageQueue.postRunnable(() -> AndroidUtilities.runOnUIThread(() -> {
             CharSequence textFinal = getTrimmedString(text);
             final int limit = accountInstance.getMessagesController().getMaxMessageLength();
             if (textFinal != null && textFinal.length() != 0) {
                 int count = (int) Math.ceil(textFinal.length() / (float) limit);
                 MessageObject replyToMsg = null;
-                if (topicId != 0) {
+                if (topicId != 0 && !destination.hasBotForumTopic()) {
                     TLRPC.TL_forumTopic topic = accountInstance.getMessagesController().getTopicsController().findTopic(-dialogId, topicId);
                     if (topic != null && topic.topicStartMessage != null) {
                         replyToMsg = new MessageObject(accountInstance.getCurrentAccount(), topic.topicStartMessage, false, false);
@@ -10765,6 +10805,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     final CharSequence[] mess = new CharSequence[] { textFinal.subSequence(a * limit, Math.min((a + 1) * limit, textFinal.length())) };
                     final ArrayList<TLRPC.MessageEntity> entities = accountInstance.getMediaDataController().getEntities(mess, true);
                     final SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(mess[0].toString(), dialogId, replyToMsg, replyToMsg, null, true, null, null, null, notify, scheduleDate, scheduleRepeatPeriod, null, false);
+                    params.sendMessageChatArguments = destination;
                     params.entities = entities;
                     if (a == 0) {
                         params.effect_id = effectId;

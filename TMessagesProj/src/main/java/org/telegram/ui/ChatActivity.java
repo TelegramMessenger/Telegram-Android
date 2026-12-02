@@ -1469,6 +1469,10 @@ public class ChatActivity extends BaseFragment implements
     }
 
     public SendMessageChatArguments getMessageChatSendParams() {
+        return getMessageChatSendParams(true);
+    }
+
+    private SendMessageChatArguments getMessageChatSendParams(boolean includeBotForumTopic) {
         final SendMessageChatArguments.Builder builder = new SendMessageChatArguments.Builder();
         if (chatMode == MODE_WELCOME_MESSAGES) {
             builder.setWelcomeMessageChatId(welcomeMessagesChatId);
@@ -1476,8 +1480,18 @@ public class ChatActivity extends BaseFragment implements
         if (chatMode == MODE_QUICK_REPLIES) {
             builder.setQuickReplyShortcut(quickReplyShortcut, getQuickReplyId());
         }
+        if (includeBotForumTopic && isTopic && isInBotForumMode() && forumTopic != null && forumTopic.id > 1) {
+            builder.setBotForumTopic(getDialogId(), forumTopic.id);
+        }
 
         return builder.build();
+    }
+
+    private SendMessageChatArguments getForwardDestinationArguments(MessagesStorage.TopicKey destination) {
+        SendMessageChatArguments args = SendMessageChatArguments.forSelectedBotForumTopic(
+                destination.dialogId > 0 && destination.topicId > 1 ? getMessagesController().getUser(destination.dialogId) : null,
+                destination.dialogId, destination.topicId);
+        return args.hasBotForumTopic() ? args : getMessageChatSendParams(false);
     }
 
     public int getQuickReplyId() {
@@ -7522,7 +7536,9 @@ public class ChatActivity extends BaseFragment implements
                 if (mentionContainer.getAdapter().isBotCommands()) {
                     if (chatMode == MODE_SCHEDULED) {
                         AlertsCreator.createScheduleDatePickerDialog(getParentActivity(), dialog_id, (notify, scheduleDate, scheduleRepeatPeriod) -> {
-                            getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of((String) object, dialog_id, replyingMessageObject, getThreadMessage(), null, false, null, null, null, notify, scheduleDate, 0, null, false));
+                            SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of((String) object, dialog_id, replyingMessageObject, getThreadMessage(), null, false, null, null, null, notify, scheduleDate, 0, null, false);
+                            params.sendMessageChatArguments = getMessageChatSendParams();
+                            getSendMessagesHelper().sendMessage(params);
                             chatActivityEnterView.setFieldText("");
                             hideFieldPanel(false);
                         }, themeDelegate);
@@ -14727,7 +14743,7 @@ public class ChatActivity extends BaseFragment implements
                 SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
                 caption = null;
             }
-            getSendMessagesHelper().sendMessage(fmessages, dialog_id, false, false, true, 0, 0, null, -1, payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
+            getSendMessagesHelper().sendMessage(fmessages, dialog_id, false, false, true, 0, 0, null, -1, payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams(), getMessageChatSendParams());
             SendMessagesHelper.prepareSendingDocuments(getAccountInstance(), files, files, null, caption, captionEntities, null, dialog_id, replyingMessageObject, getThreadMessage(), null, replyingQuote, editingMessageObject, notify, scheduleDate, scheduleRepeatPeriod, null, getMessageChatSendParams(), effectId, invertMedia, payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
             afterMessageSend();
         }
@@ -15133,7 +15149,7 @@ public class ChatActivity extends BaseFragment implements
                 chatAdapter.checkRemoveBotForumRowsStartThreadRow(true);
             }
         }
-        int result = getSendMessagesHelper().sendMessage(arrayList, dialog_id, fromMyName, hideCaption, notify, scheduleDate, 0, getThreadMessage(), -1, payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
+        int result = getSendMessagesHelper().sendMessage(arrayList, dialog_id, fromMyName, hideCaption, notify, scheduleDate, 0, getThreadMessage(), -1, payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams(), getMessageChatSendParams());
         AlertsCreator.showSendMediaAlert(result, this, themeDelegate);
         if (result != 0) {
             AndroidUtilities.runOnUIThread(() -> {
@@ -36080,17 +36096,19 @@ public class ChatActivity extends BaseFragment implements
                 messagePreviewParams = null;
                 hideFieldPanel(false);
                 for (int a = 0; a < dids.size(); a++) {
-                    final long did = dids.get(a).dialogId;
+                    final MessagesStorage.TopicKey destination = dids.get(a);
+                    final long did = destination.dialogId;
+                    final SendMessageChatArguments destinationArgs = getForwardDestinationArguments(destination);
                     final Long price = prices == null ? (Long) 0L : prices.get(did);
                     if (message != null) {
                         final SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(message.toString(), did, null, null, null, true, null, null, null, notify, scheduleDate, scheduleRepeatPeriod, null, false);
-                        params.sendMessageChatArguments = getMessageChatSendParams();
+                        params.sendMessageChatArguments = destinationArgs;
                         params.payStars = price == null ? 0 : price;
                         params.monoForumPeer = getSendMonoForumPeerId();
                         params.suggestionParams = messageSuggestionParams;
                         getSendMessagesHelper().sendMessage(params);
                     }
-                    getSendMessagesHelper().sendMessage(fmessages, did, false, false, notify, scheduleDate, scheduleRepeatPeriod, null, -1, price == null ? 0 : price, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
+                    getSendMessagesHelper().sendMessage(fmessages, did, false, false, notify, scheduleDate, scheduleRepeatPeriod, null, -1, price == null ? 0 : price, getSendMonoForumPeerId(), getSendMessageSuggestionParams(), destinationArgs);
                 }
                 fragment.finishFragment();
                 createUndoView();

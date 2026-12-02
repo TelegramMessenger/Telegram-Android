@@ -397,6 +397,34 @@ public class BotForumHelper extends BaseController {
 
     /** Send message interceptors **/
 
+    @Nullable
+    static TLRPC.TL_messageReplyHeader resolveTopicReply(SendMessageChatArguments args, long dialogId) {
+        if (!args.isBotForumTopicFor(dialogId)) {
+            return null;
+        }
+        return createTopicReply(args.botForumTopicId);
+    }
+
+    private static TLRPC.TL_messageReplyHeader createTopicReply(int topicId) {
+        TLRPC.TL_messageReplyHeader reply = new TLRPC.TL_messageReplyHeader();
+        reply.reply_to_msg_id = topicId;
+        reply.forum_topic = true;
+        reply.flags = TLObject.FLAG_3 | TLObject.FLAG_4;
+        return reply;
+    }
+
+    static void setForwardTopicReply(TLRPC.Message message, int topicId) {
+        message.reply_to = createTopicReply(topicId);
+        message.flags |= TLRPC.MESSAGE_FLAG_REPLY;
+    }
+
+    static void applyForwardTopic(TLRPC.TL_messages_forwardMessages request, int topicId) {
+        if (topicId != 0) {
+            request.top_msg_id = topicId;
+            request.flags |= TLObject.FLAG_9;
+        }
+    }
+
     public boolean beforeSendingFinalRequest(TLObject req, MessageObject msg, Runnable send) {
         return beforeSendingFinalRequest(req, Collections.singletonList(msg), send);
     }
