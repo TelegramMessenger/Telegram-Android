@@ -1,0 +1,48 @@
+#!/bin/bash
+# Подключает Chaquopy (Python 3.11) к модулю приложения TMessagesProj_App.
+python3 - <<'PY'
+import os, re, shutil
+V = "17.2.0"
+# 1) root build.gradle: classpath плагина Chaquopy (Maven Central)
+p = "build.gradle"
+s = open(p, encoding="utf-8").read()
+if "com.chaquo.python:gradle" in s:
+    print("plugins-gradle: classpath уже есть")
+else:
+    a = "classpath 'com.android.tools.build:gradle:"
+    i = s.find(a)
+    if i < 0:
+        print("WARNING plugins-gradle: classpath AGP не найден"); raise SystemExit(1)
+    s = s[:i] + "classpath 'com.chaquo.python:gradle:%s'\n        " % V + s[i:]
+    open(p, "w", encoding="utf-8").write(s)
+    print("plugins-gradle: classpath Chaquopy", V)
+
+# 2) TMessagesProj_App/build.gradle: плагин, minSdk 24, Python 3.11
+p = "TMessagesProj_App/build.gradle"
+s = open(p, encoding="utf-8").read()
+if "com.chaquo.python" in s:
+    print("plugins-gradle: модуль уже настроен")
+else:
+    s = s.replace("apply plugin: 'com.android.application'\n",
+                  "apply plugin: 'com.android.application'\napply plugin: 'com.chaquo.python'\n", 1)
+    s, n = re.subn(r"minSdk 23\b", "minSdk 24", s, count=1)
+    if n == 0:
+        print("WARNING plugins-gradle: minSdk 23 не найден")
+    s += '''
+// Telegyou + плагины: Python для плагинов (система плагинов - функция exteraGram, exteraSquad)
+chaquopy {
+    defaultConfig {
+        version = "3.11"
+    }
+}
+'''
+    open(p, "w", encoding="utf-8").write(s)
+    print("plugins-gradle: Chaquopy подключён к TMessagesProj_App")
+
+# 3) Python-файлы
+dst = "TMessagesProj_App/src/main/python"
+os.makedirs(dst, exist_ok=True)
+for f in os.listdir("plugins/python"):
+    shutil.copy(os.path.join("plugins/python", f), dst)
+print("plugins-gradle: python-файлы скопированы:", ", ".join(sorted(os.listdir(dst))))
+PY
