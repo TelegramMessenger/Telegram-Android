@@ -1,0 +1,145 @@
+constructors extracted: 2336
+write-only (requests, not decoded): 767
+manual: 136
+  unrecognised read: 76
+  unparsed read: 29
+  stream read inside non-flag block: 16
+  read/write disagree: 14
+  ambiguous: 1
+
+TLRPC.TL_draftMessageEmpty_layer81: read/write disagree
+TLRPC.TL_messagePeerReaction_layer144: unparsed read: ((TL_reactionEmoji) reaction).emoticon = stream.readString(exception)
+TLRPC.TL_messagePeerReaction_layer137: unparsed read: ((TL_reactionEmoji) reaction).emoticon = stream.readString(exception)
+TLRPC.TL_pollResults_layer111: unrecognised read: recent_voters = VectorLegacy.deserialize_IntUserIdAsPeer(stream, excep
+TLRPC.TL_pollResults_layer131: unrecognised read: recent_voters = VectorLegacy.deserialize_IntUserIdAsPeer(stream, excep
+TLRPC.TL_pollResults_layer158: unrecognised read: recent_voters = VectorLegacy.deserialize_LongUserIdAsPeer(stream, exce
+TLRPC.TL_chatInvite: stream read inside non-flag block: if (hasAbout)
+TLRPC.TL_chatInvite_layer195: stream read inside non-flag block: if (hasAbout)
+TLRPC.TL_chatInvite_layer185: stream read inside non-flag block: if (hasAbout)
+TLRPC.TL_chatInvite_layer165: stream read inside non-flag block: if (hasAbout)
+TLRPC.TL_messageMediaInvoice: unparsed read: extended_media.add(MessageExtendedMedia.TLdeserialize(stream, stream.r
+TLRPC.TL_messageMediaDocument_layer187: unparsed read: alt_documents.add(Document.TLdeserialize(stream, stream.readInt32(exce
+TLRPC.TL_chatFull_layer124: unrecognised read: exported_invite = (TL_chatInviteExported) ExportedChatInvite.TLdeseria
+TLRPC.TL_channelFull_layer124: unrecognised read: exported_invite = (TL_chatInviteExported) ExportedChatInvite.TLdeseria
+TLRPC.TL_chatFull_layer123: unrecognised read: exported_invite = (TL_chatInviteExported) ExportedChatInvite.TLdeseria
+TLRPC.TL_channelFull_layer123: unrecognised read: exported_invite = (TL_chatInviteExported) ExportedChatInvite.TLdeseria
+TLRPC.TL_chatFull_layer131: unrecognised read: exported_invite = (TLRPC.TL_chatInviteExported) ExportedChatInvite.TLd
+TLRPC.TL_chatFull_layer132: unrecognised read: exported_invite = (TLRPC.TL_chatInviteExported) ExportedChatInvite.TLd
+TLRPC.TL_channelFull_layer132: unrecognised read: exported_invite = (TLRPC.TL_chatInviteExported) ExportedChatInvite.TLd
+TLRPC.TL_chatFull_layer133: unrecognised read: exported_invite = (TLRPC.TL_chatInviteExported) ExportedChatInvite.TLd
+TLRPC.TL_channelFull_layer133: unrecognised read: exported_invite = (TLRPC.TL_chatInviteExported) ExportedChatInvite.TLd
+TLRPC.TL_channelFull_layer131: unrecognised read: exported_invite = (TL_chatInviteExported) ExportedChatInvite.TLdeseria
+TLRPC.TL_channelFull_layer122: read/write disagree
+TLRPC.TL_codeSettings: unrecognised read: logout_tokens = Vector.deserializeByteArray(stream, exception)
+TLRPC.TL_secureValueErrorFiles: unrecognised read: file_hash = Vector.deserializeByteArray(stream, exception)
+TLRPC.TL_secureValueErrorTranslationFiles: unrecognised read: file_hash = Vector.deserializeByteArray(stream, exception)
+TLRPC.TL_user: stream read inside non-flag block: try
+TLRPC.TL_user_layer218: stream read inside non-flag block: try
+TLRPC.TL_user_layer216: stream read inside non-flag block: try
+TLRPC.TL_user_layer199: stream read inside non-flag block: try
+TLRPC.TL_user_layer195: stream read inside non-flag block: try
+TLRPC.TL_user_layer185: stream read inside non-flag block: try
+TLRPC.TL_user_layer184: stream read inside non-flag block: try
+TLRPC.TL_user_layer166: stream read inside non-flag block: try
+TLRPC.TL_user_layer165: stream read inside non-flag block: try
+TLRPC.TL_user_layer104: unparsed read: stream.readString(exception)
+TLRPC.TL_user_layer65: unparsed read: stream.readString(exception)
+TLRPC.TL_messageActionChatCreate_layer131: unrecognised read: users = VectorLegacy.deserialize_IntAsLong(stream, exception)
+TLRPC.TL_messageActionSetChatTheme_layer213: unrecognised read: this.theme = ChatTheme.ofEmoticon(stream.readString(exception))
+TLRPC.TL_messageActionChatAddUser_layer131: unrecognised read: users = VectorLegacy.deserialize_IntAsLong(stream, exception)
+TLRPC.TL_messageActionInviteToGroupCall_layer131: unrecognised read: users = VectorLegacy.deserialize_IntAsLong(stream, exception)
+TLRPC.TL_decryptedMessage: unrecognised read: media = DecryptedMessageMedia.TLdeserialize(stream, stream.readInt32(e
+TLRPC.TL_invoice_layer163: read/write disagree
+TLRPC.TL_document_layer92: unparsed read: thumbs.add(PhotoSize.TLdeserialize(stream, stream.readInt32(exception)
+TLRPC.TL_document_layer82: unparsed read: thumbs.add(PhotoSize.TLdeserialize(stream, stream.readInt32(exception)
+TLRPC.TL_documentEncrypted_old: unparsed read: thumbs.add(PhotoSize.TLdeserialize(stream, stream.readInt32(exception)
+TLRPC.TL_document: unrecognised read: thumbs = Vector.deserialize(stream, (s, c, e) -> PhotoSize.TLdeseriali
+TLRPC.TL_document_layer142: unrecognised read: thumbs = Vector.deserialize(stream, (s, c, e) -> PhotoSize.TLdeseriali
+TLRPC.TL_document_old: unparsed read: thumbs.add(PhotoSize.TLdeserialize(stream, stream.readInt32(exception)
+TLRPC.TL_documentEncrypted: unparsed read: thumbs.add(PhotoSize.TLdeserialize(stream, stream.readInt32(exception)
+TLRPC.TL_document_layer53: unparsed read: thumbs.add(PhotoSize.TLdeserialize(stream, stream.readInt32(exception)
+TLRPC.TL_inputMediaPoll_layer223: unrecognised read: correct_answers = deserializeLegacyCorrectAnswers(stream, exception)
+TLRPC.TL_messagePeerVoteMultiple: unrecognised read: options = Vector.deserializeByteArray(stream, exception)
+TLRPC.TL_photo: unrecognised read: sizes = Vector.deserialize(stream, (s, c, e) -> PhotoSize.TLdeserializ
+TLRPC.TL_theme_layer133: read/write disagree
+TLRPC.TL_theme_layer131: unparsed read: settings.add(ThemeSettings.TLdeserialize(stream, stream.readInt32(exce
+TLRPC.TL_themeDocumentNotModified_layer106: read/write disagree
+TLRPC.TL_webDocument_layer81: unparsed read: stream.readInt32(exception)
+TLRPC.TL_decryptedMessageMediaExternalDocument: unrecognised read: thumb = PhotoSize.TLdeserialize(0, id, 0, stream, stream.readInt32(exc
+TLRPC.TL_channelAdminLogEventActionExportedInviteEdit: unrecognised read: prev_invite = (TL_chatInviteExported) ExportedChatInvite.TLdeserialize
+TLRPC.TL_channelAdminLogEventActionExportedInviteRevoke: unrecognised read: invite = (TL_chatInviteExported) ExportedChatInvite.TLdeserialize(stre
+TLRPC.TL_channelAdminLogEventActionExportedInviteDelete: unrecognised read: invite = (TL_chatInviteExported) ExportedChatInvite.TLdeserialize(stre
+TLRPC.TL_chat: unrecognised read: photo = ChatPhoto.TLdeserialize(stream, stream.readInt32(exception), e
+TLRPC.TL_channel_layer48: unparsed read: stream.readString(exception)
+TLRPC.TL_channel_layer161: unrecognised read: photo = ChatPhoto.TLdeserialize(stream, stream.readInt32(exception), e
+TLRPC.TL_channel_layer67: unparsed read: stream.readString(exception)
+TLRPC.TL_channel_layer104: unparsed read: stream.readString(exception)
+TLRPC.TL_channel_layer77: unparsed read: stream.readString(exception)
+TLRPC.TL_channel_layer72: unparsed read: stream.readString(exception)
+TLRPC.TL_channel_layer92: unparsed read: stream.readString(exception)
+TLRPC.TL_stickerSet: unrecognised read: thumbs = Vector.deserialize(stream, (s, c, e) -> PhotoSize.TLdeseriali
+TLRPC.TL_stickerSet_layer143: unrecognised read: thumbs = Vector.deserialize(stream, (s, c, e) -> PhotoSize.TLdeseriali
+TLRPC.TL_stickerSet_layer97: read/write disagree
+TLRPC.TL_stickerSet_layer121: read/write disagree
+TLRPC.TL_reactionCount: stream read inside non-flag block: if (chosen = hasFlag(flags, FLAG_0))
+TLRPC.TL_userFull: read/write disagree
+TLRPC.TL_userFull_layer234_old: read/write disagree
+TLRPC.TL_userFull_layer213: unrecognised read: this.theme = ChatTheme.ofEmoticon(stream.readString(exception))
+TLRPC.TL_userFull_layer212: unrecognised read: this.theme = ChatTheme.ofEmoticon(stream.readString(exception))
+TLRPC.TL_userFull_layer210: unrecognised read: this.theme = ChatTheme.ofEmoticon(stream.readString(exception))
+TLRPC.TL_userFull_layer209: unrecognised read: this.theme = ChatTheme.ofEmoticon(stream.readString(exception))
+TLRPC.TL_userFull_layer200: unrecognised read: this.theme = ChatTheme.ofEmoticon(stream.readString(exception))
+TLRPC.TL_userFull_layer199: unrecognised read: this.theme = ChatTheme.ofEmoticon(stream.readString(exception))
+TLRPC.TL_userFull_layer195: unrecognised read: this.theme = ChatTheme.ofEmoticon(stream.readString(exception))
+TLRPC.TL_userFull_layer194: unrecognised read: this.theme = ChatTheme.ofEmoticon(stream.readString(exception))
+TLRPC.TL_userFull_layer188: unrecognised read: this.theme = ChatTheme.ofEmoticon(stream.readString(exception))
+TLRPC.TL_userFull_layer176: unrecognised read: this.theme = ChatTheme.ofEmoticon(stream.readString(exception))
+TLRPC.TL_userFull_layer175: unrecognised read: this.theme = ChatTheme.ofEmoticon(stream.readString(exception))
+TLRPC.TL_userFull_layer162: unrecognised read: this.theme = ChatTheme.ofEmoticon(stream.readString(exception))
+TLRPC.TL_userFull_layer159: unrecognised read: this.theme = ChatTheme.ofEmoticon(stream.readString(exception))
+TLRPC.TL_userFull_layer156: unrecognised read: this.theme = ChatTheme.ofEmoticon(stream.readString(exception))
+TLRPC.TL_userFull_layer150: unrecognised read: this.theme = ChatTheme.ofEmoticon(stream.readString(exception))
+TLRPC.TL_userFull_layer143: unrecognised read: this.theme = ChatTheme.ofEmoticon(stream.readString(exception))
+TLRPC.TL_userFull_layer139: unrecognised read: this.theme = ChatTheme.ofEmoticon(stream.readString(exception))
+TLRPC.TL_userFull_layer134: unrecognised read: this.theme = ChatTheme.ofEmoticon(stream.readString(exception))
+TLRPC.TL_message_old6: unrecognised read: flags = stream.readInt32(exception) | MESSAGE_FLAG_HAS_FROM_ID
+TLRPC.TL_message_old5: unrecognised read: flags = stream.readInt32(exception) | MESSAGE_FLAG_HAS_FROM_ID | MESSA
+TLRPC.TL_message_old4: unrecognised read: flags = stream.readInt32(exception) | MESSAGE_FLAG_HAS_FROM_ID | MESSA
+TLRPC.TL_message_old3: unrecognised read: flags = stream.readInt32(exception) | MESSAGE_FLAG_HAS_FROM_ID | MESSA
+TLRPC.TL_message_old2: unrecognised read: flags = stream.readInt32(exception) | MESSAGE_FLAG_HAS_FROM_ID | MESSA
+TLRPC.TL_message_secret_old: unrecognised read: flags = stream.readInt32(exception) | MESSAGE_FLAG_HAS_FROM_ID | MESSA
+TLRPC.TL_upload_webFile: unrecognised read: bytes = stream.readByteBuffer(exception)
+TLRPC.TL_upload_cdnFile: unrecognised read: bytes = stream.readByteBuffer(exception)
+TLRPC.TL_upload_file: unrecognised read: bytes = stream.readByteBuffer(exception)
+TLRPC.TL_forumTopic_layer223: read/write disagree
+TLRPC.TL_forumTopic: read/write disagree
+TLRPC.TL_messageMediaWidget_layer233: unrecognised read: public_data = new String(stream.readByteArray(exception), java.nio.cha
+TLRPC.TL_peerColor: unrecognised read: color = hasFlag(flags, FLAG_0) ? stream.readInt32(exception) : -1
+TL_bots.TL_botInfoEmpty_layer48: read/write disagree
+TL_bots.TL_botInfo_layer48: unparsed read: stream.readString(exception)
+TL_chatlists.TL_chatlists_chatlistInvite: stream read inside non-flag block: if ((flags & 1) > 0)
+TL_chatlists.TL_chatlists_chatlistInvite_layer195: stream read inside non-flag block: if ((flags & 1) > 0)
+TL_iv.pageBlockCover: unrecognised read: cover = TLdeserialize(stream, stream.readInt32(exception), exception)
+TL_keyboard.TL_keyboardInlineButtonRow_layer228: unrecognised read: final ArrayList<TLObject> buttonProto = Vector.deserialize(stream, TL_
+TL_stars.TL_starGiftUnique_layer210: unparsed read: resell_amount.add(StarsAmount.ofStars(stream.readInt64(exception)))
+TL_stars.TL_starGiftUnique_layer206: unparsed read: resell_amount.add(StarsAmount.ofStars(stream.readInt64(exception)))
+TL_stars.TL_starsTransaction_layer181: unrecognised read: amount = StarsAmount.ofStars(stream.readInt64(exception))
+TL_stars.TL_starsTransaction_layer182: unrecognised read: amount = StarsAmount.ofStars(stream.readInt64(exception))
+TL_stars.TL_starsTransaction_layer194: unrecognised read: amount = StarsAmount.ofStars(stream.readInt64(exception))
+TL_stars.TL_starsTransaction_layer191: unrecognised read: amount = StarsAmount.ofStars(stream.readInt64(exception))
+TL_stars.TL_starsTransaction_layer188: unrecognised read: amount = StarsAmount.ofStars(stream.readInt64(exception))
+TL_stars.TL_starsTransaction_layer186: unrecognised read: amount = StarsAmount.ofStars(stream.readInt64(exception))
+TL_stars.TL_starsTransaction_layer185: unrecognised read: amount = StarsAmount.ofStars(stream.readInt64(exception))
+TL_stars.TL_payments_starsStatus_layer194: unrecognised read: balance = StarsAmount.ofStars(stream.readInt64(exception))
+TL_stars.starGiftAttributeModel_layer221: unparsed read: ((TL_starGiftAttributeRarity) rarity).permille = stream.readInt32(exce
+TL_stars.starGiftAttributePattern_layer221: unparsed read: ((TL_starGiftAttributeRarity) rarity).permille = stream.readInt32(exce
+TL_stars.starGiftAttributeBackdrop_layer221: unparsed read: ((TL_starGiftAttributeRarity) rarity).permille = stream.readInt32(exce
+TL_stars.starGiftAttributeBackdrop_layer202: unparsed read: ((TL_starGiftAttributeRarity) rarity).permille = stream.readInt32(exce
+TL_stars.TL_savedStarGift_layer221_2: unparsed read: stream.readInt32(exception)
+TL_stars.starGiftUpgradeAttributes: unrecognised read: attributes = Vector.deserialize(stream, StarGiftAttribute::TLdeseriali
+TL_stats.TL_broadcastRevenueTransactionWithdrawal: read/write disagree
+TL_update.TL_updateGroupCallChainBlocks: unrecognised read: blocks = Vector.deserializeByteArray(stream, exception)
+TL_update.TL_updateStarGiftCraftFail: unparsed read: super.readParams(stream, exception)
+TL_update.TL_updateMessagePollVote: unrecognised read: options = Vector.deserializeByteArray(stream, exception)
+TL_update.TL_updateSentWalletTransaction: read/write disagree
+TL_keyboard.KeyboardButtonRow: ambiguous: another class with this constructor id is manual
