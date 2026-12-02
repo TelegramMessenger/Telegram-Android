@@ -13,6 +13,7 @@
 //! * `columnByteBufferValue` reads the blob before its length, the order SQLite documents as safe.
 
 mod jni;
+mod schema;
 mod sqlite;
 
 use jni::{Env, JByte, JByteArray, JInt, JLong, JObject, JSize, JString, Utf};
@@ -49,7 +50,7 @@ fn db_of(handle: JLong) -> *mut Sqlite3 {
 }
 
 /// Throws `org.telegram.SQLite.SQLiteException` carrying SQLite's message for `db`.
-unsafe fn throw_sqlite(env: Env, db: *mut Sqlite3) {
+pub(crate) unsafe fn throw_sqlite(env: Env, db: *mut Sqlite3) {
     let message = sqlite3_errmsg(db);
     let class = jni::find_class(env, c"org/telegram/SQLite/SQLiteException".as_ptr());
     jni::throw_new(env, class, message);
