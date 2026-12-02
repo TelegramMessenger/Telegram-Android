@@ -2,6 +2,7 @@ name: Build Telegyou + plugins
 # Plugins - feature of exteraGram (exteraSquad), github.com/exteraSquad/exteraGram, GPL-3.0
 on:
   workflow_dispatch:
+  workflow_call:
   push:
     branches: [plugins]
     paths: ['plugins/**', '.github/workflows/build-plugins.yml']
@@ -70,7 +71,7 @@ jobs:
       - name: Build APK
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g" assembleAfatDebug
+          ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" assembleAfatDebug
 
       - uses: actions/upload-artifact@v4
         with:
