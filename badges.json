@@ -4,6 +4,7 @@
       "label": "owner",
       "icon": "👑",
       "image": "badges/owner.png",
+      "svg": "badges/owner.svg",
       "info": "Этот пользователь владелец мода"
     },
     "tester": {
@@ -16,12 +17,14 @@
       "label": "Icon Artist",
       "icon": "🎨",
       "image": "badges/iconartist.png",
+      "svg": "badges/iconartist.svg",
       "info": "Этот человек нарисовал основную иконку приложения"
     },
     "official": {
       "label": "official",
       "icon": "📢",
       "image": "badges/mainchannel.png",
+      "svg": "badges/mainchannel.svg",
       "info": "Этот канал является официальным источником Telegyou"
     }
   },

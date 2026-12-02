@@ -312,3 +312,10 @@ for ch in s:
 open(p, "w", encoding="ascii").write("".join(out))
 print("UI: экран настроек Material You готов")
 PY
+
+# Поздние правки (после всех файлов мода): название, шрифт, перевод интерфейса мода
+for f in mod/late/*.sh; do
+  [ -f "$f" ] || continue
+  echo ">>> $f"
+  bash "$f" || echo "WARNING: $f завершился с ошибкой"
+done
