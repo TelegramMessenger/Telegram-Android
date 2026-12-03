@@ -523,6 +523,7 @@ public class TelegyouUi {
     public static final String PLUGIN = "M9,2h6l1,2h3v15a2,2 0 0,1-2,2H5a2,2 0 0,1-2-2V4h3V2zM8,8h8v2H8V8zm0,4h8v2H8v-2zm0,4h5v2H8v-2z";
     public static final String ELYX = "M12,2l3,6 6,1-4.5,4.5L17,20l-5,-3-5,3 1.5,-6.5L3,9l6,-1z";
     public static final String EAF = "M4,4h16v12H4V4zm0,14h16v2H4v-2zM7,7h10v2H7V7zm0,4h7v2h-7v-2z";
+    public static final String STAR = "M12,17.27L18.18,21l-1.64,-7.03L22,9.24l-7.19,-0.61L12,2 9.19,8.63 2,9.24l5.46,4.73L5.82,21z";
 
     public interface OnBool {
         void on(boolean v);

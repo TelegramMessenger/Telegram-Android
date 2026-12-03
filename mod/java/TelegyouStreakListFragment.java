@@ -10,6 +10,7 @@ import android.widget.TextView;
 
 import org.telegram.messenger.TelegyouLang;
 import org.telegram.messenger.TelegyouStreak;
+import org.telegram.messenger.TelegyouTheme;
 
 import java.util.ArrayList;
 
