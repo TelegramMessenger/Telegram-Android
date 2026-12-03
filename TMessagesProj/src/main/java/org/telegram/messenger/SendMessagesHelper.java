@@ -2244,7 +2244,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         long monoForumPeerId,
         MessageSuggestionParams suggestionParams
     ) {
-        if (messages == null || messages.isEmpty()) {
+        if (messages == null || messages.isEmpty() || !RestrictedAccess.canAccess(currentAccount, peer)) {
             return 0;
         }
         int sendResult = 0;
@@ -4439,6 +4439,16 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     public void sendMessage(SendMessageParams sendMessageParams) {
+        if (!RestrictedAccess.canAccess(currentAccount, sendMessageParams.peer)) {
+            MessageObject retry = sendMessageParams.retryMessageObject;
+            if (retry != null) {
+                getMessagesStorage().markMessageAsSendError(retry.messageOwner, retry.scheduled ? 1 : 0);
+                retry.messageOwner.send_state = MessageObject.MESSAGE_SEND_STATE_SEND_ERROR;
+                getNotificationCenter().postNotificationName(NotificationCenter.messageSendError, retry.getId());
+                processSentMessage(retry.getId());
+            }
+            return;
+        }
         final SendMessageChatArguments sendMessageChatArguments = sendMessageParams.sendMessageChatArguments != null ?
                 sendMessageParams.sendMessageChatArguments : SendMessageChatArguments.EMPTY;
         String message = sendMessageParams.message;

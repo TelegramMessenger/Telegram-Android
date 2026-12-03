@@ -121,6 +121,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.VideoEditedInfo;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
@@ -3663,7 +3664,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         filter = getMessagesController().getDialogFilters().get(tabView.getId());
                         if (filter != null) {
                             for (int i = 0; i < dialogs.size(); i++) {
-                                if (!filter.includesDialog(getAccountInstance(), dialogs.get(i).id)) {
+                                if (!RestrictedAccess.canAccess(currentAccount, dialogs.get(i).id)
+                                        || !filter.includesDialog(getAccountInstance(), dialogs.get(i).id)) {
                                     dialogs.remove(i);
                                     i--;
                                 }

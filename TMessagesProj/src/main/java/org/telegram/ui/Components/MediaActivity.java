@@ -23,6 +23,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stories;
@@ -100,6 +101,10 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
     public boolean onFragmentCreate() {
         type = getArguments().getInt("type", TYPE_MEDIA);
         dialogId = getArguments().getLong("dialog_id");
+        if (dialogId != 0 && !RestrictedAccess.canAccess(currentAccount, dialogId)) {
+            return false;
+        }
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.restrictedAccessChanged);
         topicId = getArguments().getLong("topic_id", 0);
         hashtag = getArguments().getString("hashtag", "");
         username = getArguments().getString("username", "");
@@ -132,6 +137,7 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
         getNotificationCenter().removeObserver(this, NotificationCenter.userInfoDidLoad);
+        getNotificationCenter().removeObserver(this, NotificationCenter.restrictedAccessChanged);
         getNotificationCenter().removeObserver(this, NotificationCenter.currentUserPremiumStatusChanged);
         getNotificationCenter().removeObserver(this, NotificationCenter.storiesEnabledUpdate);
         if (applyBulletin != null) {
@@ -143,7 +149,11 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (id == NotificationCenter.userInfoDidLoad) {
+        if (id == NotificationCenter.restrictedAccessChanged) {
+            if (dialogId != 0 && !RestrictedAccess.canAccess(currentAccount, dialogId)) {
+                removeSelfFromStack();
+            }
+        } else if (id == NotificationCenter.userInfoDidLoad) {
             long uid = (long) args[0];
             if (uid == dialogId) {
                 currentUserInfo = (TLRPC.UserFull) args[1];

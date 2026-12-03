@@ -1097,7 +1097,8 @@ public class NotificationsController extends BaseController implements Notificat
                 final MessageObject messageObject = messageObjects.get(i);
                 if (messageObject != null && messageObject.messageOwner != null&& !messageObject.isOutOwner() && messageObject.messageOwner.action instanceof TLRPC.TL_messageActionConferenceCall) {
                     final TLRPC.TL_messageActionConferenceCall action = (TLRPC.TL_messageActionConferenceCall) messageObject.messageOwner.action;
-                    if (!action.active && !action.missed && (getConnectionsManager().getCurrentTime() - messageObject.messageOwner.date) < getMessagesController().callRingTimeout / 1000L) {
+                    if (RestrictedAccess.canAccess(currentAccount, messageObject.getDialogId())
+                            && !action.active && !action.missed && (getConnectionsManager().getCurrentTime() - messageObject.messageOwner.date) < getMessagesController().callRingTimeout / 1000L) {
                         final HashSet<Long> ids = new HashSet<>();
                         ids.add(messageObject.getDialogId());
                         for (final TLRPC.Peer peer : action.other_participants) {
@@ -1118,7 +1119,7 @@ public class NotificationsController extends BaseController implements Notificat
             }
         }
 
-        if (messageObjects.isEmpty()) {
+        if (messageObjects == null || messageObjects.isEmpty()) {
             if (countDownLatch != null) {
                 countDownLatch.countDown();
             }
@@ -1139,6 +1140,9 @@ public class NotificationsController extends BaseController implements Notificat
 
             for (int a = 0; a < messageObjects.size(); a++) {
                 MessageObject messageObject = messageObjects.get(a);
+                if (!canShowNotification(messageObject)) {
+                    continue;
+                }
                 if (messageObject.messageOwner != null && (messageObject.isImportedForward() ||
                         messageObject.messageOwner.action instanceof TLRPC.TL_messageActionSetMessagesTTL ||
                         messageObject.messageOwner.silent && (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionContactSignUp || messageObject.messageOwner.action instanceof TLRPC.TL_messageActionUserJoined)) ||
@@ -1335,6 +1339,10 @@ public class NotificationsController extends BaseController implements Notificat
             if (!popupArrayAdd.isEmpty() && !AndroidUtilities.needShowPasscode() && !SharedConfig.isWaitingForPasscodeEnter) {
                 int popupFinal = popup;
                 AndroidUtilities.runOnUIThread(() -> {
+                    popupArrayAdd.removeIf(message -> !canShowNotification(message));
+                    if (popupArrayAdd.isEmpty()) {
+                        return;
+                    }
                     popupMessages.addAll(0, popupArrayAdd);
                     if (ApplicationLoader.mainInterfacePaused || !ApplicationLoader.isScreenOn) {
                         if (popupFinal == 3 || popupFinal == 1 && ApplicationLoader.isScreenOn || popupFinal == 2 && !ApplicationLoader.isScreenOn) {
@@ -1457,7 +1465,7 @@ public class NotificationsController extends BaseController implements Notificat
             for (int b = 0; b < dialogsToUpdate.size(); b++) {
                 long dialogId = dialogsToUpdate.keyAt(b);
                 Integer currentCount = pushDialogs.get(dialogId);
-                int newCount = dialogsToUpdate.get(dialogId);
+                int newCount = RestrictedAccess.canAccess(currentAccount, dialogId) ? dialogsToUpdate.get(dialogId) : 0;
                 boolean forum = false;
                 if (DialogObject.isChatDialog(dialogId)) {
                     TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
@@ -1614,6 +1622,9 @@ public class NotificationsController extends BaseController implements Notificat
                         continue;
                     }
                     MessageObject messageObject = new MessageObject(currentAccount, message, false, false);
+                    if (!canShowNotification(messageObject)) {
+                        continue;
+                    }
                     if (isPersonalMessage(messageObject)) {
                         personalCount++;
                     }
@@ -1653,6 +1664,9 @@ public class NotificationsController extends BaseController implements Notificat
             }
             for (int a = 0; a < dialogs.size(); a++) {
                 long dialog_id = dialogs.keyAt(a);
+                if (!RestrictedAccess.canAccess(currentAccount, dialog_id)) {
+                    continue;
+                }
                 int index = settingsCache.indexOfKey(dialog_id);
                 boolean value;
                 if (index >= 0) {
@@ -1684,6 +1698,9 @@ public class NotificationsController extends BaseController implements Notificat
             if (push != null) {
                 for (int a = 0; a < push.size(); a++) {
                     MessageObject messageObject = push.get(a);
+                    if (!canShowNotification(messageObject)) {
+                        continue;
+                    }
                     int mid = messageObject.getId();
                     if (pushMessagesDict.indexOfKey(mid) >= 0) {
                         continue;
@@ -1761,6 +1778,9 @@ public class NotificationsController extends BaseController implements Notificat
             if (storyPushes != null) {
                 for (StoryNotification notification : storyPushes) {
                     long dialogId = notification.dialogId;
+                    if (!RestrictedAccess.canAccess(currentAccount, dialogId)) {
+                        continue;
+                    }
                     StoryNotification oldNotification = storyPushMessagesDict.get(dialogId);
                     if (oldNotification != null) {
                         oldNotification.dateByIds.putAll(notification.dateByIds);
@@ -3384,6 +3404,7 @@ public class NotificationsController extends BaseController implements Notificat
         synchronized (this) {
             copy = new ArrayList<>(pushMessages);
         }
+        copy.removeIf(message -> !canShowNotification(message));
         return copy;
     }
 
@@ -4177,7 +4198,71 @@ public class NotificationsController extends BaseController implements Notificat
         return channelId;
     }
 
+    private boolean canShowNotification(MessageObject message) {
+        return message != null && RestrictedAccess.canAccess(currentAccount, message.getDialogId());
+    }
+
+    void refreshRestrictedAccess() {
+        popupMessages.removeIf(message -> !canShowNotification(message));
+        popupReplyMessages.removeIf(message -> !canShowNotification(message));
+        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.pushMessagesUpdated);
+        notificationsQueue.postRunnable(() -> {
+            int oldCount = total_unread_count;
+            showOrUpdateNotification(false);
+            if (oldCount != total_unread_count && showBadgeNumber) {
+                setBadge(getTotalAllUnreadCount());
+            }
+        });
+    }
+
+    // Also check queued content before rendering in case authorization changed after enqueueing.
+    private void removeRestrictedNotifications() {
+        openedInBubbleDialogs.removeIf(dialogId -> !RestrictedAccess.canAccess(currentAccount, dialogId));
+        for (int i = pushMessages.size() - 1; i >= 0; i--) {
+            MessageObject message = pushMessages.get(i);
+            if (!canShowNotification(message)) {
+                pushMessages.remove(i);
+                delayedPushMessages.remove(message);
+                long key = message.isStoryReactionPush ? message.getDialogId()
+                        : message.messageOwner.peer_id != null ? -message.messageOwner.peer_id.channel_id : 0;
+                SparseArray<MessageObject> messages = pushMessagesDict.get(key);
+                if (messages != null && messages.get(message.getId()) == message) {
+                    messages.remove(message.getId());
+                    if (messages.size() == 0) {
+                        pushMessagesDict.remove(key);
+                    }
+                }
+                long randomId = message.messageOwner.random_id;
+                if (randomId != 0 && fcmRandomMessagesDict.get(randomId) == message) {
+                    fcmRandomMessagesDict.remove(randomId);
+                }
+                if (isPersonalMessage(message)) {
+                    personalCount = Math.max(0, personalCount - 1);
+                }
+            }
+        }
+        storyPushMessages.removeIf(story -> {
+            if (RestrictedAccess.canAccess(currentAccount, story.dialogId)) {
+                return false;
+            }
+            storyPushMessagesDict.remove(story.dialogId);
+            return true;
+        });
+        for (int i = pushDialogs.size() - 1; i >= 0; i--) {
+            long dialogId = pushDialogs.keyAt(i);
+            if (!RestrictedAccess.canAccess(currentAccount, dialogId)) {
+                int count = pushDialogs.valueAt(i);
+                if (!getMessagesController().isCommunity(dialogId)) {
+                    total_unread_count = Math.max(0, total_unread_count - (getMessagesController().isForum(dialogId) && count > 0 ? 1 : count));
+                }
+                pushDialogs.removeAt(i);
+                pushDialogsOverrideMention.remove(dialogId);
+            }
+        }
+    }
+
     private void showOrUpdateNotification(boolean notifyAboutLast) {
+        removeRestrictedNotifications();
         if (!getUserConfig().isClientActivated() || pushMessages.isEmpty() && storyPushMessages.isEmpty() || !SharedConfig.showNotificationsForAllAccounts && currentAccount != UserConfig.selectedAccount) {
             dismissNotification();
             return;

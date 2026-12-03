@@ -176,6 +176,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.LocationController;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MediaDataController;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SendMessageChatArguments;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagePreviewParams;
@@ -2691,9 +2692,6 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public boolean onFragmentCreate() {
         joinForNews = arguments.getBoolean("for_news", false) || arguments.getBoolean("from_news", false);
-        if (arguments.getBoolean("from_news", false)) {
-            getMessagesController().setSkipPeerDialogOnLoad(classGuid, true);
-        }
         final long chatId = arguments.getLong("chat_id", 0);
         final long userId = arguments.getLong("user_id", 0);
         final int encId = arguments.getInt("enc_id", 0);
@@ -2768,6 +2766,9 @@ public class ChatActivity extends BaseFragment implements
                     return false;
                 }
             }
+            if (!RestrictedAccess.canAccess(currentAccount, -chatId)) {
+                return false;
+            }
             if (ChatObject.isMonoForum(currentChat)) {
                 chatMode = MODE_SUGGESTIONS;
                 isSubscriberSuggestions = !ChatObject.canManageMonoForum(currentAccount, currentChat);
@@ -2805,6 +2806,9 @@ public class ChatActivity extends BaseFragment implements
                 } else {
                     return false;
                 }
+            }
+            if (!RestrictedAccess.canAccess(currentAccount, userId)) {
+                return false;
             }
             dialog_id = userId;
             botUser = arguments.getString("botUser");
@@ -2860,6 +2864,9 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
             dialog_id = DialogObject.makeEncryptedDialogId(encId);
+            if (!RestrictedAccess.canAccess(currentAccount, dialog_id)) {
+                return false;
+            }
             maxMessageId[0] = maxMessageId[1] = Integer.MIN_VALUE;
             minMessageId[0] = minMessageId[1] = Integer.MAX_VALUE;
         } else if (chatMode == MODE_EDIT_BUSINESS_LINK) {
@@ -2883,6 +2890,9 @@ public class ChatActivity extends BaseFragment implements
             return false;
         }
 
+        if (arguments.getBoolean("from_news", false)) {
+            getMessagesController().setSkipPeerDialogOnLoad(classGuid, true);
+        }
         dialog_id_Long = dialog_id;
 
         transitionAnimationGlobalIndex = NotificationCenter.getGlobalInstance().setAnimationInProgress(transitionAnimationGlobalIndex, new int[0]);
@@ -2895,6 +2905,7 @@ public class ChatActivity extends BaseFragment implements
 
         getNotificationCenter().addPostponeNotificationsCallback(postponeNotificationsWhileLoadingCallback);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.closeChats);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.restrictedAccessChanged);
         linksHidden = getMessagesController().isUntrustedDialog(dialog_id);
 
         if (chatMode != MODE_SCHEDULED) {
@@ -3445,6 +3456,7 @@ public class ChatActivity extends BaseFragment implements
         }
 
         getNotificationCenter().removeObserver(this, NotificationCenter.closeChats);
+        getNotificationCenter().removeObserver(this, NotificationCenter.restrictedAccessChanged);
 
         if (chatMode == 0 && AndroidUtilities.isTablet()) {
             getNotificationCenter().postNotificationName(NotificationCenter.openedChatChanged, dialog_id, getTopicId(), true);
@@ -21781,6 +21793,12 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void didReceivedNotification(int id, int account, final Object... args) {
+        if (id == NotificationCenter.restrictedAccessChanged) {
+            if (dialog_id != 0 && !RestrictedAccess.canAccess(currentAccount, dialog_id)) {
+                removeSelfFromStack();
+            }
+            return;
+        }
         if (id == NotificationCenter.messagesDidLoad) {
             didReceivedNotification_messagesDidLoad(id, account, args);
         } else {
@@ -31303,6 +31321,10 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        if (dialog_id != 0 && !RestrictedAccess.canAccess(currentAccount, dialog_id)) {
+            AndroidUtilities.runOnUIThread(this::removeSelfFromStack);
+            return;
+        }
         checkShowBlur(false);
         activityResumeTime = System.currentTimeMillis();
         if (wasPaused && currentUser != null && currentUser.bot && chatMode == MODE_DEFAULT) {

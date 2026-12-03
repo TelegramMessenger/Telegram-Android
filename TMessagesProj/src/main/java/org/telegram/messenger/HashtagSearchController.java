@@ -172,8 +172,7 @@ public class HashtagSearchController {
             MessagesController controller = MessagesController.getInstance(currentAccount);
             chat = controller.getUserOrChat(username);
             if (!ConnectionsManager.PUBLIC_DISCOVERY_ENABLED) {
-                long dialogId = DialogObject.getPeerDialogId(MessagesController.getInputPeer(chat));
-                if (controller.getDialog(dialogId) == null) {
+                if (!RestrictedAccess.canAccessPeer(currentAccount, chat)) {
                     chat = null;
                 }
             } else if (chat == null) {

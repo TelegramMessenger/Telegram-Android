@@ -116,6 +116,7 @@ import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.StatsController;
 import org.telegram.messenger.UserConfig;
@@ -832,6 +833,13 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 		OpusDred.prefetch(currentAccount);
 		long userID = intent.getLongExtra("user_id", 0);
 		long chatID = intent.getLongExtra("chat_id", 0);
+		if ((userID != 0 || chatID != 0) && !RestrictedAccess.canAccess(currentAccount, userID != 0 ? userID : -chatID)) {
+			if (!intent.getBooleanExtra("is_outgoing", false)) {
+				callIShouldHavePutIntoIntent = null;
+			}
+			stopSelf();
+			return START_NOT_STICKY;
+		}
 		createGroupCall = intent.getBooleanExtra("createGroupCall", false);
 		byte[] joinConferenceBytes = intent.getByteArrayExtra("joinConference");
 		if (joinConferenceBytes != null) {

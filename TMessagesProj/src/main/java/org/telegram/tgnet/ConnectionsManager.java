@@ -43,6 +43,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.PushListenerController;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.StatsController;
 import org.telegram.messenger.UserConfig;
@@ -425,8 +426,11 @@ public class ConnectionsManager extends BaseController {
         return requestToken;
     }
 
+    // Local completions use the same tokens as network requests.
+    private final ConcurrentHashMap<Integer, Runnable> localRequestCompletions = new ConcurrentHashMap<>();
+
     // Complete disabled discovery calls locally so their callers can finish loading normally.
-    private static TLObject emptyDiscoveryResponse(TLObject request) {
+    private TLObject emptyDiscoveryResponse(TLObject request) {
         if (request instanceof TLRPC.TL_contacts_search) {
             return new TLRPC.TL_contacts_found();
         }
@@ -436,8 +440,11 @@ public class ConnectionsManager extends BaseController {
         if (request instanceof TLRPC.TL_messages_search) {
             TLRPC.TL_messages_search search = (TLRPC.TL_messages_search) request;
             // The Calls tab uses an empty peer to load the account's call history.
-            if ((search.peer == null || search.peer instanceof TLRPC.TL_inputPeerEmpty)
-                    && !(search.filter instanceof TLRPC.TL_inputMessagesFilterPhoneCalls && TextUtils.isEmpty(search.q))) {
+            if (search.peer == null || search.peer instanceof TLRPC.TL_inputPeerEmpty) {
+                if (!(search.filter instanceof TLRPC.TL_inputMessagesFilterPhoneCalls && TextUtils.isEmpty(search.q))) {
+                    return new TLRPC.TL_messages_messages();
+                }
+            } else if (!RestrictedAccess.canAccessInputPeer(currentAccount, search.peer)) {
                 return new TLRPC.TL_messages_messages();
             }
         }
@@ -475,20 +482,38 @@ public class ConnectionsManager extends BaseController {
     }
 
     private void sendRequestInternal(TLObject object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
-        if (!PUBLIC_DISCOVERY_ENABLED) {
-            TLObject response = emptyDiscoveryResponse(object);
-            if (response != null) {
-                object.freeResources();
-                Utilities.stageQueue.postRunnable(() -> {
+        final TLObject localResponse = PUBLIC_DISCOVERY_ENABLED ? null : emptyDiscoveryResponse(object);
+        final boolean restricted = !RestrictedAccess.canDispatch(currentAccount, object);
+        if (localResponse != null || restricted) {
+            object.freeResources();
+            localRequestCompletions.put(requestToken, () -> {
+                TLRPC.TL_error error = null;
+                if (restricted) {
+                    error = new TLRPC.TL_error();
+                    error.code = 403;
+                    error.text = "CHAT_WRITE_FORBIDDEN";
+                }
+                try {
                     if (onComplete != null) {
-                        onComplete.run(response, null);
+                        onComplete.run(localResponse, error);
                     } else if (onCompleteTimestamp != null) {
-                        onCompleteTimestamp.run(response, null, 0);
+                        onCompleteTimestamp.run(localResponse, error, 0);
                     }
-                    response.freeResources();
-                });
-                return;
-            }
+                } finally {
+                    if (localResponse != null) {
+                        localResponse.freeResources();
+                    }
+                }
+            });
+            Utilities.stageQueue.postRunnable(() -> {
+                Runnable completion = localRequestCompletions.remove(requestToken);
+                if (completion != null) {
+                    completion.run();
+                } else if (localResponse != null) {
+                    localResponse.freeResources();
+                }
+            });
+            return;
         }
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("send request " + object + " with token = " + requestToken);
@@ -685,6 +710,12 @@ public class ConnectionsManager extends BaseController {
 
     public void cancelRequest(int token, boolean notifyServer, Runnable onCancelled) {
         Utilities.stageQueue.postRunnable(() -> {
+            if (localRequestCompletions.remove(token) != null) {
+                if (onCancelled != null) {
+                    onCancelled.run();
+                }
+                return;
+            }
             if (onCancelled != null) {
                 listenCancel(token, () -> {
                     Utilities.stageQueue.postRunnable(onCancelled);

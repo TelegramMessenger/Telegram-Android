@@ -596,6 +596,17 @@ public class SecretChatHelper extends BaseController {
         }
         getSendMessagesHelper().putToSendingMessages(newMsgObj, false);
         Utilities.stageQueue.postRunnable(() -> {
+            // Service messages still maintain the secret chat protocol and its keys.
+            if (!(req instanceof TLRPC.TL_decryptedMessageService) && !RestrictedAccess.canAccess(currentAccount, chat.user_id)) {
+                getMessagesStorage().markMessageAsSendError(newMsgObj, 0);
+                AndroidUtilities.runOnUIThread(() -> {
+                    newMsgObj.send_state = MessageObject.MESSAGE_SEND_STATE_SEND_ERROR;
+                    getNotificationCenter().postNotificationName(NotificationCenter.messageSendError, newMsgObj.id);
+                    getSendMessagesHelper().processSentMessage(newMsgObj.id);
+                    getSendMessagesHelper().removeFromSendingMessages(newMsgObj.id, false);
+                });
+                return;
+            }
             try {
                 TLObject toEncryptObject;
 

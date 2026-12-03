@@ -1398,6 +1398,7 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
 
         observersGroup = NotificationCenter.getInstance(currentAccount)
             .createObserversGroup(this)
+            .add(NotificationCenter.restrictedAccessChanged)
             .add(NotificationCenter.channelRecommendationsLoaded)
             .add(NotificationCenter.dialogDeleted)
             .add(NotificationCenter.dialogsNeedReload)
@@ -1427,7 +1428,14 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (id == NotificationCenter.channelRecommendationsLoaded) {
+        if (id == NotificationCenter.restrictedAccessChanged) {
+            if (dialogsSearchAdapter != null) {
+                dialogsSearchAdapter.refreshRestrictedAccess();
+            }
+            if (downloadsContainer != null) {
+                downloadsContainer.update(false);
+            }
+        } else if (id == NotificationCenter.channelRecommendationsLoaded) {
             channelsEmptyView.showProgress(MessagesController.getInstance(currentAccount).getChannelRecommendations(0) != null, true);
             channelsSearchAdapter.updateMyChannels();
             channelsSearchAdapter.update(true);
@@ -1546,8 +1554,8 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
                 items.add(new Item(PUBLIC_POSTS_TYPE));
             }
             items.add(new Item(CHANNELS_TYPE));
-            items.add(new Item(BOTS_TYPE));
             if (ConnectionsManager.PUBLIC_DISCOVERY_ENABLED) {
+                items.add(new Item(BOTS_TYPE));
                 items.add(new Item(POSTS_TYPE));
             }
             if (!showOnlyDialogsAdapter) {

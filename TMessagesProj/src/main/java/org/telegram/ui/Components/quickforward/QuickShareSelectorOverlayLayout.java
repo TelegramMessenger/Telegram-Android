@@ -13,6 +13,7 @@ import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
@@ -172,7 +173,7 @@ public class QuickShareSelectorOverlayLayout extends View {
         ArrayList<TLRPC.Dialog> allDialogs = MessagesController.getInstance(currentAccount).getAllDialogs();
         for (int a = 0; a < allDialogs.size(); a++) {
             TLRPC.Dialog dialog = allDialogs.get(a);
-            if (!(dialog instanceof TLRPC.TL_dialog)) {
+            if (!(dialog instanceof TLRPC.TL_dialog) || !RestrictedAccess.canAccess(currentAccount, dialog.id)) {
                 continue;
             }
             if (dialog.id == selfUserId) {
