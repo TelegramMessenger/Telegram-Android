@@ -37481,7 +37481,8 @@ public class ChatActivity extends BaseFragment implements
         }
         TLRPC.messages_Messages historyFinal = history;
         getMessagesStorage().loadMessageAttachPaths(arrayList, () -> {
-            if (!arrayList.isEmpty() && discussionMessage != null) {
+            if (!arrayList.isEmpty() && discussionMessage != null
+                    && RestrictedAccess.canAccess(currentAccount, arrayList.get(0).getDialogId())) {
                 hideCommentLoading = true;
                 chatListView.invalidateViews();
                 Bundle args = new Bundle();
@@ -37569,6 +37570,9 @@ public class ChatActivity extends BaseFragment implements
 
     private void openDiscussionMessageChat(long chatId, MessageObject originalMessage, int messageId, long linkedChatId, int maxReadId, int highlightMsgId, MessageObject fallbackMessage) {
         TLRPC.Chat chat = getMessagesController().getChat(chatId);
+        if (chat == null || !RestrictedAccess.canAccess(currentAccount, -chatId)) {
+            return;
+        }
         TLRPC.TL_messages_getDiscussionMessage req = new TLRPC.TL_messages_getDiscussionMessage();
         req.peer = MessagesController.getInputPeer(chat);
         req.msg_id = messageId;
@@ -37628,7 +37632,7 @@ public class ChatActivity extends BaseFragment implements
                         msgs.add(message);
                     }
                 }
-                if (msgs.size() > 0) {
+                if (!msgs.isEmpty() && RestrictedAccess.canAccess(currentAccount, MessageObject.getDialogId(msgs.get(0)))) {
                     TLRPC.Message message = msgs.get(0);
                     TLRPC.TL_messages_getReplies getReplies = new TLRPC.TL_messages_getReplies();
                     getReplies.peer = getMessagesController().getInputPeer(message.peer_id);
@@ -37652,7 +37656,7 @@ public class ChatActivity extends BaseFragment implements
                             if (response2 != null) {
                                 savedHistory = (TLRPC.messages_Messages) response2;
                             } else {
-                                if ("CHANNEL_PRIVATE".equals(error2.text)) {
+                                if (error2 != null && "CHANNEL_PRIVATE".equals(error2.text)) {
                                     MessagesController.showCantOpenAlert(this, LocaleController.getString(R.string.ChannelCantOpenBannedByAdmin));
                                     commentLoadingMessageId = 0;
                                     hideCommentLoading = false;
@@ -41459,7 +41463,7 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public boolean didLongPressUserAvatar(ChatMessageCell cell, TLRPC.User user, float touchX, float touchY) {
-            if (isAvatarPreviewerEnabled()) {
+            if (isAvatarPreviewerEnabled() && RestrictedAccess.canAccessPeer(currentAccount, user)) {
                 final boolean enableMention = currentChat != null && (bottomChannelButtonsLayout == null || bottomChannelButtonsLayout.getVisibility() != View.VISIBLE) && (bottomOverlay == null || bottomOverlay.getVisibility() != View.VISIBLE);
                 final boolean enableSearchMessages = currentChat != null && (threadMessageId == 0 || isTopic) && (!ChatObject.isChannel(currentChat) || currentChat.megagroup);
                 final AvatarPreviewer.MenuItem[] menuItems = new AvatarPreviewer.MenuItem[2 + (enableMention ? 1 : 0) + (enableSearchMessages ? 1 : 0)];
@@ -41582,7 +41586,7 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public boolean didLongPressChannelAvatar(ChatMessageCell cell, TLRPC.Chat chat, int postId, float touchX, float touchY) {
-            if (isAvatarPreviewerEnabled()) {
+            if (isAvatarPreviewerEnabled() && RestrictedAccess.canAccessPeer(currentAccount, chat)) {
                 final boolean enableMention = !TextUtils.isEmpty(ChatObject.getPublicUsername(chat)) && currentChat != null && (bottomChannelButtonsLayout == null || bottomChannelButtonsLayout.getVisibility() != View.VISIBLE) && (bottomOverlay == null || bottomOverlay.getVisibility() != View.VISIBLE);
                 final boolean enableSearchMessages = currentChat != null && (threadMessageId == 0 || isTopic) && (!ChatObject.isChannel(currentChat) || currentChat.megagroup);
                 final boolean openChannel = currentChat == null || currentChat.id != chat.id || isThreadChat();

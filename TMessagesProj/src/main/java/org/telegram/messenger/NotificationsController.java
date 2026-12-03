@@ -1097,8 +1097,8 @@ public class NotificationsController extends BaseController implements Notificat
                 final MessageObject messageObject = messageObjects.get(i);
                 if (messageObject != null && messageObject.messageOwner != null&& !messageObject.isOutOwner() && messageObject.messageOwner.action instanceof TLRPC.TL_messageActionConferenceCall) {
                     final TLRPC.TL_messageActionConferenceCall action = (TLRPC.TL_messageActionConferenceCall) messageObject.messageOwner.action;
-                    if (RestrictedAccess.canAccess(currentAccount, messageObject.getDialogId())
-                            && !action.active && !action.missed && (getConnectionsManager().getCurrentTime() - messageObject.messageOwner.date) < getMessagesController().callRingTimeout / 1000L) {
+                    if (RestrictedAccess.CONFERENCE_CALLS_ENABLED
+                            && RestrictedAccess.canAccess(currentAccount, messageObject.getDialogId()) && !action.active && !action.missed && (getConnectionsManager().getCurrentTime() - messageObject.messageOwner.date) < getMessagesController().callRingTimeout / 1000L) {
                         final HashSet<Long> ids = new HashSet<>();
                         ids.add(messageObject.getDialogId());
                         for (final TLRPC.Peer peer : action.other_participants) {
@@ -4199,7 +4199,10 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     private boolean canShowNotification(MessageObject message) {
-        return message != null && RestrictedAccess.canAccess(currentAccount, message.getDialogId());
+        return message != null && message.messageOwner != null
+                && RestrictedAccess.canAccess(currentAccount, message.getDialogId())
+                && (RestrictedAccess.CONFERENCE_CALLS_ENABLED
+                    || !(message.messageOwner.action instanceof TLRPC.TL_messageActionConferenceCall));
     }
 
     void refreshRestrictedAccess() {

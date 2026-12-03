@@ -183,6 +183,7 @@ import org.telegram.messenger.MessageSuggestionParams;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SecureDocument;
 import org.telegram.messenger.SendMessagesHelper;
@@ -4218,7 +4219,14 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     @SuppressWarnings("unchecked")
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (id == NotificationCenter.fileLoadFailed) {
+        if (id == NotificationCenter.restrictedAccessChanged) {
+            if (isVisible && (currentMessageObject != null
+                    && !RestrictedAccess.canAccess(currentAccount, currentMessageObject.getDialogId())
+                    || avatarsDialogId != 0 && !RestrictedAccess.canAccess(currentAccount, avatarsDialogId)
+                    || currentDialogId != 0 && !RestrictedAccess.canAccess(currentAccount, currentDialogId))) {
+                closePhoto(false, true);
+            }
+        } else if (id == NotificationCenter.fileLoadFailed) {
             String location = (String) args[0];
             for (int a = 0; a < 3; a++) {
                 if (currentFileNames[a] != null && currentFileNames[a].equals(location)) {
@@ -15758,6 +15766,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (!force && currentIndex == index || placeProvider == null) {
             return;
         }
+        if (index >= 0 && index < imagesArr.size()
+                && !RestrictedAccess.canAccess(currentAccount, imagesArr.get(index).getDialogId())) {
+            closePhoto(false, true);
+            return;
+        }
         if (!init) {
             if (currentThumb != null) {
                 currentThumb.release();
@@ -17561,7 +17574,21 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             return false;
         }
 
+        if (provider == null || messageObject != null
+                && !RestrictedAccess.canAccess(currentAccount, messageObject.getDialogId())) {
+            return false;
+        }
         final PlaceProviderObject object = provider.getPlaceForPhoto(messageObject, fileLocation, index, true, false);
+        if (object != null && fileLocation != null && object.dialogId != 0
+                && !RestrictedAccess.canAccess(currentAccount, object.dialogId)) {
+            return false;
+        }
+        if (dialogId != 0 && !RestrictedAccess.canAccess(currentAccount, dialogId)) {
+            return false;
+        }
+        if (mDialogId != 0 && !RestrictedAccess.canAccess(currentAccount, mDialogId)) {
+            mDialogId = 0;
+        }
         WindowManager wm = (WindowManager) parentActivity.getSystemService(Context.WINDOW_SERVICE);
         if (attachedToWindow) {
             try {
@@ -17659,7 +17686,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             .add(NotificationCenter.filePreparingFailed)
             .add(NotificationCenter.fileNewChunkAvailable)
             .add(NotificationCenter.replaceMessagesObjects)
-            .add(NotificationCenter.dialogDeleted);
+            .add(NotificationCenter.dialogDeleted)
+            .add(NotificationCenter.restrictedAccessChanged);
 
         placeProvider = provider;
         mergeDialogId = mDialogId;

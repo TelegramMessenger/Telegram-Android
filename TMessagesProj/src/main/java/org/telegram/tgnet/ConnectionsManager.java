@@ -427,7 +427,16 @@ public class ConnectionsManager extends BaseController {
     }
 
     // Local completions use the same tokens as network requests.
-    private final ConcurrentHashMap<Integer, Runnable> localRequestCompletions = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Integer, LocalRequestCompletion> localRequestCompletions = new ConcurrentHashMap<>();
+
+    private static class LocalRequestCompletion {
+        final Runnable callback;
+        int guid;
+
+        LocalRequestCompletion(Runnable callback) {
+            this.callback = callback;
+        }
+    }
 
     // Complete disabled discovery calls locally so their callers can finish loading normally.
     private TLObject emptyDiscoveryResponse(TLObject request) {
@@ -486,7 +495,7 @@ public class ConnectionsManager extends BaseController {
         final boolean restricted = !RestrictedAccess.canDispatch(currentAccount, object);
         if (localResponse != null || restricted) {
             object.freeResources();
-            localRequestCompletions.put(requestToken, () -> {
+            localRequestCompletions.put(requestToken, new LocalRequestCompletion(() -> {
                 TLRPC.TL_error error = null;
                 if (restricted) {
                     error = new TLRPC.TL_error();
@@ -504,11 +513,11 @@ public class ConnectionsManager extends BaseController {
                         localResponse.freeResources();
                     }
                 }
-            });
+            }));
             Utilities.stageQueue.postRunnable(() -> {
-                Runnable completion = localRequestCompletions.remove(requestToken);
+                LocalRequestCompletion completion = localRequestCompletions.remove(requestToken);
                 if (completion != null) {
-                    completion.run();
+                    completion.callback.run();
                 } else if (localResponse != null) {
                     localResponse.freeResources();
                 }
@@ -731,6 +740,9 @@ public class ConnectionsManager extends BaseController {
 
     public void cancelRequestsForGuid(int guid) {
         Utilities.stageQueue.postRunnable(() -> {
+            if (guid != 0) {
+                localRequestCompletions.values().removeIf(completion -> completion.guid == guid);
+            }
             native_cancelRequestsForGuid(currentAccount, guid);
         });
     }
@@ -739,7 +751,14 @@ public class ConnectionsManager extends BaseController {
         if (guid == 0) {
             return;
         }
-        native_bindRequestToGuid(currentAccount, requestToken, guid);
+        Utilities.stageQueue.postRunnable(() -> {
+            LocalRequestCompletion completion = localRequestCompletions.get(requestToken);
+            if (completion != null) {
+                completion.guid = guid;
+            } else {
+                native_bindRequestToGuid(currentAccount, requestToken, guid);
+            }
+        });
     }
 
     public void applyDatacenterAddress(int datacenterId, String ipAddress, int port) {

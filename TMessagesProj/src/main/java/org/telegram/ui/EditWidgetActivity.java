@@ -57,6 +57,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
@@ -742,6 +743,7 @@ public class EditWidgetActivity extends BaseFragment {
         getMessagesStorage().getWidgetDialogIds(currentWidgetId, widgetType, selectedDialogs, users, chats, true);
         getMessagesController().putUsers(users, true);
         getMessagesController().putChats(chats, true);
+        selectedDialogs.removeIf(id -> !RestrictedAccess.canAccess(currentAccount, id));
         updateRows();
     }
 
@@ -851,7 +853,11 @@ public class EditWidgetActivity extends BaseFragment {
                 InviteMembersBottomSheet bottomSheet = new InviteMembersBottomSheet(context, currentAccount, null, 0, EditWidgetActivity.this, null);
                 bottomSheet.setDelegate(dids -> {
                     selectedDialogs.clear();
-                    selectedDialogs.addAll(dids);
+                    for (long id : dids) {
+                        if (RestrictedAccess.canAccess(currentAccount, id)) {
+                            selectedDialogs.add(id);
+                        }
+                    }
                     updateRows();
                     if (widgetPreviewCell != null) {
                         widgetPreviewCell.updateDialogs();

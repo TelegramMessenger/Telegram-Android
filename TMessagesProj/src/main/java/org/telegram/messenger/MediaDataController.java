@@ -52,7 +52,6 @@ import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.SQLite.SQLiteDatabase;
 import org.telegram.SQLite.SQLiteException;
 import org.telegram.SQLite.SQLitePreparedStatement;
-import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.ringtone.RingtoneDataStore;
 import org.telegram.messenger.ringtone.RingtoneUploader;
 import org.telegram.messenger.utils.EphemeralMessagesHelper;
@@ -5034,6 +5033,35 @@ public class MediaDataController extends BaseController {
                     ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE).edit().putString("directShareHash2", SharedConfig.directShareHash).commit();
                 }
 
+                if (Build.VERSION.SDK_INT >= 26 && currentAccount == UserConfig.selectedAccount) {
+                    ShortcutManager manager = ApplicationLoader.applicationContext.getSystemService(ShortcutManager.class);
+                    ArrayList<String> revoked = new ArrayList<>();
+                    ArrayList<String> restored = new ArrayList<>();
+                    for (android.content.pm.ShortcutInfo shortcut : manager.getPinnedShortcuts()) {
+                        String id = shortcut.getId();
+                        if (id.startsWith("bdid_")) {
+                            if (!RestrictedAccess.BOTS_ENABLED && shortcut.isEnabled()) {
+                                revoked.add(id);
+                            }
+                        } else if (id.startsWith("sdid_") || id.startsWith("ndid_")) {
+                            Intent pinnedIntent = shortcut.getIntent();
+                            boolean allowed = pinnedIntent != null
+                                    && pinnedIntent.getIntExtra("currentAccount", currentAccount) == currentAccount
+                                    && RestrictedAccess.canAccess(currentAccount, Long.parseLong(id.substring(5)));
+                            if (shortcut.isEnabled() && !allowed) {
+                                revoked.add(id);
+                            } else if (!shortcut.isEnabled() && allowed) {
+                                restored.add(id);
+                            }
+                        }
+                    }
+                    if (!revoked.isEmpty()) {
+                        manager.disableShortcuts(revoked);
+                    }
+                    if (!restored.isEmpty()) {
+                        manager.enableShortcuts(restored);
+                    }
+                }
                 ArrayList<String> shortcutsToUpdate = new ArrayList<>();
                 ArrayList<String> newShortcutsIds = new ArrayList<>();
                 ArrayList<String> shortcutsToDelete = new ArrayList<>();
@@ -5098,6 +5126,9 @@ public class MediaDataController extends BaseController {
                     TLRPC.User user = null;
                     TLRPC.Chat chat = null;
                     long peerId = MessageObject.getPeerId(hint.peer);
+                    if (!RestrictedAccess.canAccess(currentAccount, peerId)) {
+                        continue;
+                    }
                     if (DialogObject.isUserDialog(peerId)) {
                         shortcutIntent.putExtra("userId", peerId);
                         user = getMessagesController().getUser(peerId);
@@ -5653,6 +5684,9 @@ public class MediaDataController extends BaseController {
     public static int SHORTCUT_TYPE_ATTACHED_BOT = 1;
 
     private Intent createIntrnalShortcutIntent(long dialogId) {
+        if (!RestrictedAccess.canAccess(currentAccount, dialogId)) {
+            return null;
+        }
         Intent shortcutIntent = new Intent(ApplicationLoader.applicationContext, OpenChatReceiver.class);
 
         if (DialogObject.isEncryptedDialog(dialogId)) {
@@ -5676,7 +5710,7 @@ public class MediaDataController extends BaseController {
     }
 
     private Intent createIntrnalAttachedBotShortcutIntent(long botId) {
-        if (botId == 0 || !canCreateAttachedMenuBotShortcut(botId)) {
+        if (!RestrictedAccess.BOTS_ENABLED || botId == 0 || !canCreateAttachedMenuBotShortcut(botId)) {
             return null;
         }
         Intent shortcutIntent = new Intent(ApplicationLoader.applicationContext, OpenAttachedMenuBotReceiver.class);

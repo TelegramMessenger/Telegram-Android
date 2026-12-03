@@ -23,6 +23,7 @@ import static org.telegram.ui.Stories.HighlightMessageSheet.tiersToString;
 import android.Manifest;
 import android.app.Activity;
 import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -4793,6 +4794,9 @@ public class MessagesController extends BaseController implements NotificationCe
         } else {
             if (!fromCache) {
                 users.put(user.id, user);
+                if (RestrictedAccess.isEligibleContact(oldUser) != RestrictedAccess.isEligibleContact(user)) {
+                    scheduleRestrictedAccessRefresh();
+                }
                 if (user.id == getUserConfig().getClientUserId()) {
                     getUserConfig().setCurrentUser(user);
                     getUserConfig().saveConfig(true);
@@ -4886,6 +4890,19 @@ public class MessagesController extends BaseController implements NotificationCe
     private final Runnable refreshRestrictedAccess = () -> {
         sortDialogs(null, true);
         getNotificationsController().refreshRestrictedAccess();
+        MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+        if (playing != null && playing.currentAccount == currentAccount && playing.getDialogId() != 0
+                && !RestrictedAccess.canAccess(currentAccount, playing.getDialogId())) {
+            MediaController.getInstance().cleanupPlayer(true, true);
+        }
+        Intent pendingCall = VoIPPreNotificationService.pendingVoIP;
+        if (pendingCall != null && pendingCall.getIntExtra("account", -1) == currentAccount
+                && !RestrictedAccess.canAccess(currentAccount, pendingCall.getLongExtra("user_id", 0))) {
+            if (VoIPService.callIShouldHavePutIntoIntent == VoIPPreNotificationService.pendingCall) {
+                VoIPService.callIShouldHavePutIntoIntent = null;
+            }
+            VoIPPreNotificationService.dismiss(ApplicationLoader.applicationContext, false);
+        }
         VoIPService call = VoIPService.getSharedInstance();
         if (call != null && call.getAccount() == currentAccount) {
             TLRPC.Chat chat = call.getChat();
@@ -4897,8 +4914,14 @@ public class MessagesController extends BaseController implements NotificationCe
         }
         if (currentAccount == UserConfig.selectedAccount) {
             getMediaDataController().buildShortcuts();
+            AppWidgetManager manager = AppWidgetManager.getInstance(ApplicationLoader.applicationContext);
+            for (Class<?> provider : new Class<?>[]{ChatsWidgetProvider.class, ContactsWidgetProvider.class, FeedWidgetProvider.class}) {
+                manager.notifyAppWidgetViewDataChanged(
+                        manager.getAppWidgetIds(new ComponentName(ApplicationLoader.applicationContext, provider)), R.id.list_view);
+            }
         }
         getNotificationCenter().postNotificationName(NotificationCenter.restrictedAccessChanged);
+        getStoriesController().refreshRestrictedAccess();
         getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
     };
 
@@ -13990,7 +14013,11 @@ public class MessagesController extends BaseController implements NotificationCe
         }
         TLObject request;
         TLRPC.Chat ownerChat = getChat(chatId);
-        boolean self = peer instanceof TLRPC.TL_inputPeerUser && UserObject.isUserSelf(getMessagesController().getUser(peer.user_id));
+        boolean self = peer instanceof TLRPC.TL_inputPeerSelf
+                || peer instanceof TLRPC.TL_inputPeerUser && peer.user_id == getUserConfig().getClientUserId();
+        if (!RestrictedAccess.CHAT_LEAVE_ENABLED && (self || forceDelete)) {
+            return;
+        }
         boolean isChannel = ChatObject.isChannel(ownerChat);
         if (isChannel) {
             if (self) {
@@ -14057,7 +14084,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void deleteParticipantFromChat(long chatId, TLRPC.User user, TLRPC.Chat chat, boolean forceDelete, boolean revoke) {
-        if (user == null && chat == null) {
+        if (user == null && chat == null || !RestrictedAccess.CHAT_LEAVE_ENABLED && (UserObject.isUserSelf(user) || forceDelete)) {
             return;
         }
         TLRPC.InputPeer inputPeer;
@@ -17361,9 +17388,23 @@ public class MessagesController extends BaseController implements NotificationCe
             } else if (baseUpdate instanceof TL_update.TL_updateChatParticipantAdd) {
                 TL_update.TL_updateChatParticipantAdd update = (TL_update.TL_updateChatParticipantAdd) baseUpdate;
                 getMessagesStorage().updateChatInfo(update.chat_id, update.user_id, 0, update.inviter_id, update.version);
+                if (update.user_id == clientUserId) {
+                    AndroidUtilities.runOnUIThread(() -> loadFullChat(update.chat_id, 0, true));
+                }
             } else if (baseUpdate instanceof TL_update.TL_updateChatParticipantDelete) {
                 TL_update.TL_updateChatParticipantDelete update = (TL_update.TL_updateChatParticipantDelete) baseUpdate;
                 getMessagesStorage().updateChatInfo(update.chat_id, update.user_id, 1, 0, update.version);
+                if (update.user_id == clientUserId) {
+                    AndroidUtilities.runOnUIThread(() -> {
+                        TLRPC.Chat chat = getChat(update.chat_id);
+                        if (RestrictedAccess.isMember(chat) && chat.version <= update.version) {
+                            chat.left = true;
+                            chat.version = update.version;
+                            getMessagesStorage().putUsersAndChats(null, Collections.singletonList(chat), true, true);
+                            scheduleRestrictedAccessRefresh();
+                        }
+                    });
+                }
             } else if (baseUpdate instanceof TL_update.TL_updateDcOptions) {
                 getConnectionsManager().updateDcSettings();
             } else if (baseUpdate instanceof TL_update.TL_updateConfig) {

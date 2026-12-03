@@ -2247,6 +2247,11 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (messages == null || messages.isEmpty() || !RestrictedAccess.canAccess(currentAccount, peer)) {
             return 0;
         }
+        for (MessageObject message : messages) {
+            if (!RestrictedAccess.canAccess(currentAccount, message.getDialogId())) {
+                return 0;
+            }
+        }
         int sendResult = 0;
         long myId = getUserConfig().getClientUserId();
         boolean isChannel = false;
@@ -4442,7 +4447,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     public void sendMessage(SendMessageParams sendMessageParams) {
-        if (!RestrictedAccess.canAccess(currentAccount, sendMessageParams.peer)) {
+        String forwardSource = sendMessageParams.params == null ? null : sendMessageParams.params.get("fwd_peer");
+        if (!RestrictedAccess.canAccess(currentAccount, sendMessageParams.peer)
+                || forwardSource != null && !RestrictedAccess.canAccess(currentAccount, Utilities.parseLong(forwardSource))) {
             MessageObject retry = sendMessageParams.retryMessageObject;
             if (retry != null) {
                 getMessagesStorage().markMessageAsSendError(retry.messageOwner, retry.scheduled ? 1 : 0);

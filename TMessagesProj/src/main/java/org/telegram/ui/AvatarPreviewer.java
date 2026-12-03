@@ -42,9 +42,11 @@ import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.utils.ViewOutlineProviderImpl;
+import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
@@ -82,7 +84,9 @@ public class AvatarPreviewer {
     }
 
     public static boolean canPreview(Data data) {
-        return data != null && (data.imageLocation != null || data.thumbImageLocation != null);
+        return data != null && (data.imageLocation != null || data.thumbImageLocation != null)
+                && data.parentObject instanceof TLObject
+                && RestrictedAccess.canAccessPeer(UserConfig.selectedAccount, (TLObject) data.parentObject);
     }
 
     private ViewGroup view;
@@ -94,6 +98,9 @@ public class AvatarPreviewer {
         Objects.requireNonNull(parentContainer);
         Objects.requireNonNull(data);
         Objects.requireNonNull(callback);
+        if (!canPreview(data)) {
+            return;
+        }
 
         final Context context = parentContainer.getContext();
 

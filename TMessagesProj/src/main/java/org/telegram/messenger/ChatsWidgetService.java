@@ -97,6 +97,9 @@ class ChatsRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactory {
             return rv;
         }
         Long id = dids.get(position);
+        if (!RestrictedAccess.canAccess(accountInstance.getCurrentAccount(), id)) {
+            return null;
+        }
         String name = "";
 
         TLRPC.FileLocation photoPath = null;
@@ -393,6 +396,7 @@ class ChatsRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactory {
         accountInstance.getMessagesStorage().getWidgetDialogs(appWidgetId, 0, dids, dialogs, messages, users, chats);
         accountInstance.getMessagesController().putUsers(users, true);
         accountInstance.getMessagesController().putChats(chats, true);
+        dids.removeIf(id -> !RestrictedAccess.canAccess(accountInstance.getCurrentAccount(), id));
         messageObjects.clear();
         for (int a = 0, N = messages.size(); a < N; a++) {
             MessageObject messageObject = new MessageObject(accountInstance.getCurrentAccount(), messages.valueAt(a), (LongSparseArray<TLRPC.User>) null, null, false, true);

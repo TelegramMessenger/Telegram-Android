@@ -15,6 +15,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.Timer;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
@@ -755,7 +756,8 @@ public class StoriesStorage {
         } else {
             expired = currentTime - storyItem.date > EXPIRE_AFTER;
         }
-        if (!storyItem.pinned && expired && dialogId != 0 && dialogId != UserConfig.getInstance(currentAccount).clientUserId) {
+        if (dialogId != 0 && (!RestrictedAccess.canAccess(currentAccount, dialogId)
+                || !storyItem.pinned && expired && dialogId != UserConfig.getInstance(currentAccount).clientUserId)) {
             TL_stories.TL_storyItemDeleted storyItemDeleted = new TL_stories.TL_storyItemDeleted();
             storyItemDeleted.id = storyItem.id;
             return storyItemDeleted;

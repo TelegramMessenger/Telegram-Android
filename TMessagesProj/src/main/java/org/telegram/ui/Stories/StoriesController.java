@@ -33,8 +33,10 @@ import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
+import org.telegram.messenger.MessagesStorage.TopicKey;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.NotificationsController;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.Timer;
@@ -721,7 +723,21 @@ public class StoriesController {
     }
 
     public ArrayList<TL_stories.PeerStories> getDialogListStories() {
-        return dialogListStories;
+        return getAllowedStories(dialogListStories);
+    }
+
+    private ArrayList<TL_stories.PeerStories> getAllowedStories(ArrayList<TL_stories.PeerStories> stories) {
+        ArrayList<TL_stories.PeerStories> result = new ArrayList<>(stories.size());
+        for (TL_stories.PeerStories story : stories) {
+            if (RestrictedAccess.canAccess(currentAccount, DialogObject.getPeerDialogId(story.peer))) {
+                result.add(story);
+            }
+        }
+        return result;
+    }
+
+    public void refreshRestrictedAccess() {
+        NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.storiesUpdated);
     }
 
     public TL_stories.PeerStories getStories(long peerId) {
@@ -1608,9 +1624,13 @@ public class StoriesController {
         storiesStorage.fillMessagesWithStories(messagesWithUnknownStories, callback, classGuid, timer);
     }
 
-    LongSparseArray<TL_stories.StoryItem> resolvedStories = new LongSparseArray<>();
+    private final HashMap<TopicKey, TL_stories.StoryItem> resolvedStories = new HashMap<>();
 
     public void resolveStoryAlbumLink(long peerId, int storyAlbumId, Utilities.Callback<TL_stories.TL_storyAlbum> consumer) {
+        if (!RestrictedAccess.canAccess(currentAccount, peerId)) {
+            consumer.run(null);
+            return;
+        }
         StoriesCollections collections = getStoryAlbumsList(peerId, false);
         if (collections != null) {
             StoryAlbum album = collections.findById(storyAlbumId);
@@ -1642,6 +1662,10 @@ public class StoriesController {
     }
 
     public void resolveLiveStoryLink(long peerId, Utilities.Callback<TL_stories.StoryItem> consumer) {
+        if (!RestrictedAccess.canAccess(currentAccount, peerId)) {
+            consumer.run(null);
+            return;
+        }
         TL_stories.PeerStories userStoriesLocal = getStories(peerId);
         if (userStoriesLocal != null) {
             for (int i = 0; i < userStoriesLocal.stories.size(); i++) {
@@ -1651,8 +1675,8 @@ public class StoriesController {
                 }
             }
         }
-        long hash = peerId + -93321425 << 12;
-        TL_stories.StoryItem storyItem = resolvedStories.get(hash);
+        TopicKey key = TopicKey.of(peerId, 0);
+        TL_stories.StoryItem storyItem = resolvedStories.get(key);
         if (storyItem != null) {
             consumer.run(storyItem);
             return;
@@ -1672,7 +1696,7 @@ public class StoriesController {
                         if (peerStories != null) {
                             for (int i = 0; i < peerStories.stories.size(); i++) {
                                 if (peerStories.stories.get(i).media instanceof TLRPC.TL_messageMediaVideoStream && !(peerStories.stories.get(i) instanceof TL_stories.TL_storyItemSkipped)) {
-                                    resolvedStories.put(hash, storyItem = peerStories.stories.get(i));
+                                    resolvedStories.put(key, storyItem = peerStories.stories.get(i));
                                     break;
                                 }
                             }
@@ -1685,6 +1709,10 @@ public class StoriesController {
     }
 
     public void resolveStoryLink(long peerId, int storyId, Utilities.Callback<TL_stories.StoryItem> consumer) {
+        if (!RestrictedAccess.canAccess(currentAccount, peerId)) {
+            consumer.run(null);
+            return;
+        }
         TL_stories.PeerStories userStoriesLocal = getStories(peerId);
         if (userStoriesLocal != null) {
             for (int i = 0; i < userStoriesLocal.stories.size(); i++) {
@@ -1694,8 +1722,8 @@ public class StoriesController {
                 }
             }
         }
-        long hash = peerId + storyId << 12;
-        TL_stories.StoryItem storyItem = resolvedStories.get(hash);
+        TopicKey key = TopicKey.of(peerId, storyId);
+        TL_stories.StoryItem storyItem = resolvedStories.get(key);
         if (storyItem != null) {
             consumer.run(storyItem);
             return;
@@ -1713,7 +1741,7 @@ public class StoriesController {
                         MessagesController.getInstance(currentAccount).putUsers(response.users, false);
                         MessagesController.getInstance(currentAccount).putChats(response.chats, false);
                         if (response.stories.size() > 0) {
-                            resolvedStories.put(hash, storyItem = response.stories.get(0));
+                            resolvedStories.put(key, storyItem = response.stories.get(0));
                         }
                     }
                     consumer.run(storyItem);
@@ -1723,7 +1751,7 @@ public class StoriesController {
     }
 
     public ArrayList<TL_stories.PeerStories> getHiddenList() {
-        return hiddenListStories;
+        return getAllowedStories(hiddenListStories);
     }
 
     public int getUnreadStoriesCount(long dialogId) {

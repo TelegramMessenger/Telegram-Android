@@ -817,6 +817,10 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 	@SuppressLint({"MissingPermission", "InlinedApi"})
 	@Override
 	public int onStartCommand(Intent intent, int flags, int startId) {
+		if (intent == null) {
+			stopSelf();
+			return START_NOT_STICKY;
+		}
 		if (sharedInstance != null) {
 			if (BuildVars.LOGS_ENABLED) {
 				FileLog.e("Tried to start the VoIP service when it's already started");
@@ -843,6 +847,10 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 		createGroupCall = intent.getBooleanExtra("createGroupCall", false);
 		byte[] joinConferenceBytes = intent.getByteArrayExtra("joinConference");
 		if (joinConferenceBytes != null) {
+			if (!RestrictedAccess.CONFERENCE_CALLS_ENABLED) {
+				stopSelf();
+				return START_NOT_STICKY;
+			}
 			SerializedData buffer = new SerializedData(joinConferenceBytes);
 			joinConference = TLRPC.InputGroupCall.TLdeserialize(buffer, buffer.readInt32(true), true);
 		}
@@ -2058,7 +2066,7 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 			if (messagesController.voipDebug != null) {
 				messagesController.voipDebug.done(phoneCall.id, phoneCall.need_debug);
 			}
-			if (phoneCall.reason instanceof TLRPC.TL_phoneCallDiscardReasonMigrateConferenceCall) {
+			if (phoneCall.reason instanceof TLRPC.TL_phoneCallDiscardReasonMigrateConferenceCall && RestrictedAccess.CONFERENCE_CALLS_ENABLED) {
 				final TLRPC.TL_phoneCallDiscardReasonMigrateConferenceCall reason = (TLRPC.TL_phoneCallDiscardReasonMigrateConferenceCall) phoneCall.reason;
 				joinConference = new TLRPC.TL_inputGroupCallSlug();
 				joinConference.slug = reason.slug;
