@@ -133,6 +133,7 @@ import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.OpenAttachedMenuBotReceiver;
 import org.telegram.messenger.PushListenerController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.SharedPrefsHelper;
@@ -4888,7 +4889,14 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                 args.putString("attach_bot_start_command", setAsAttachBot);
                             }
                             BaseFragment lastFragment = !mainFragmentsStack.isEmpty() && voicechat == null ? mainFragmentsStack.get(mainFragmentsStack.size() - 1) : null;
-                            if (lastFragment == null || MessagesController.getInstance(intentAccount).checkCanOpenChat(args, lastFragment)) {
+                            if (!RestrictedAccess.canAccess(intentAccount, dialog_id)) {
+                                MessagesController controller = MessagesController.getInstance(intentAccount);
+                                if (dialog_id < 0) {
+                                    controller.offerRestrictedChatJoin(controller.getChat(-dialog_id), getSafeLastFragment());
+                                } else {
+                                    controller.offerContactAdd(controller.getUser(dialog_id), getSafeLastFragment());
+                                }
+                            } else if (MessagesController.getInstance(intentAccount).checkCanOpenChat(args, lastFragment)) {
                                 final boolean sameDialogId = lastFragment instanceof ChatActivity && ((ChatActivity) lastFragment).getDialogId() == dialog_id;
                                 if (isBot && sameDialogId) {
                                     minimizeBotWebViews(lastFragment, dialog_id);
@@ -5064,7 +5072,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                         boolean hideProgressDialog = true;
                         if (error == null && actionBarLayout != null) {
                             TLRPC.ChatInvite invite = (TLRPC.ChatInvite) response;
-                            if (invite.chat != null && (!ChatObject.isLeftFromChat(invite.chat) || !invite.chat.kicked && (ChatObject.isPublic(invite.chat) || invite instanceof TLRPC.TL_chatInvitePeek || invite.chat.has_geo))) {
+                            if (RestrictedAccess.isMember(invite.chat)) {
                                 MessagesController.getInstance(intentAccount).putChat(invite.chat, false);
                                 ArrayList<TLRPC.Chat> chats = new ArrayList<>();
                                 chats.add(invite.chat);

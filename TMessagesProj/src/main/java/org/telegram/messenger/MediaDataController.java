@@ -5009,7 +5009,11 @@ public class MediaDataController extends BaseController {
         ArrayList<TLRPC.TL_topPeer> hintsFinal = new ArrayList<>();
         if (SharedConfig.passcodeHash.length() <= 0) {
             for (int a = 0; a < hints.size(); a++) {
-                hintsFinal.add(hints.get(a));
+                TLRPC.TL_topPeer hint = hints.get(a);
+                if (!RestrictedAccess.canAccess(currentAccount, DialogObject.getPeerDialogId(hint.peer))) {
+                    continue;
+                }
+                hintsFinal.add(hint);
                 if (hintsFinal.size() == maxShortcuts - 2) {
                     break;
                 }

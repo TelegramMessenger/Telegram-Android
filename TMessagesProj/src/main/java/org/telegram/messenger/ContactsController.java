@@ -235,7 +235,7 @@ public class ContactsController extends BaseController {
     public HashMap<String, Contact> phoneBookByShortPhones = new HashMap<>();
 
     public ArrayList<TLRPC.TL_contact> contacts = new ArrayList<>();
-    public ConcurrentHashMap<Long, TLRPC.TL_contact> contactsDict = new ConcurrentHashMap<>(20, 1.0f, 2);
+    public volatile ConcurrentHashMap<Long, TLRPC.TL_contact> contactsDict = new ConcurrentHashMap<>(20, 1.0f, 2);
     public HashMap<String, ArrayList<TLRPC.TL_contact>> usersSectionsDict = new HashMap<>();
     public ArrayList<String> sortedUsersSectionsArray = new ArrayList<>();
 

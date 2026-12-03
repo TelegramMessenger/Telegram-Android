@@ -83,6 +83,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
@@ -2929,7 +2930,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             ArrayList<TLRPC.Dialog> allDialogs = MessagesController.getInstance(currentAccount).getAllDialogs();
             for (int a = 0; a < allDialogs.size(); a++) {
                 TLRPC.Dialog dialog = allDialogs.get(a);
-                if (!(dialog instanceof TLRPC.TL_dialog)) {
+                if (!(dialog instanceof TLRPC.TL_dialog) || !RestrictedAccess.canAccess(currentAccount, dialog.id)) {
                     continue;
                 }
                 if (dialog.id == selfUserId) {
@@ -3402,6 +3403,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                         MessagesController.getInstance(currentAccount).putChat(chat, true);
                     }
                 }
+                result.removeIf(item -> !RestrictedAccess.canAccessPeer(currentAccount, ((DialogSearchResult) item).object));
                 boolean becomeEmpty = !searchResult.isEmpty() && result.isEmpty();
                 boolean isEmpty = searchResult.isEmpty() && result.isEmpty();
                 if (becomeEmpty) {

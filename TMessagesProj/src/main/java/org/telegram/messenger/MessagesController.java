@@ -91,6 +91,7 @@ import org.telegram.ui.Cells.CheckBoxCell;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.ChatReactionsEditActivity;
 import org.telegram.ui.ChatRightsEditActivity;
+import org.telegram.ui.ContactAddActivity;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.BulletinFactory;
@@ -1603,6 +1604,7 @@ public class MessagesController extends BaseController implements NotificationCe
         getLocationController();
         AndroidUtilities.runOnUIThread(() -> {
             MessagesController messagesController = getMessagesController();
+            getNotificationCenter().addObserver(messagesController, NotificationCenter.contactsDidLoad);
             getNotificationCenter().addObserver(messagesController, NotificationCenter.fileUploaded);
             getNotificationCenter().addObserver(messagesController, NotificationCenter.fileUploadFailed);
             getNotificationCenter().addObserver(messagesController, NotificationCenter.fileUploadProgressChanged);
@@ -3965,7 +3967,9 @@ public class MessagesController extends BaseController implements NotificationCe
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (id == NotificationCenter.fileUploaded) {
+        if (id == NotificationCenter.contactsDidLoad) {
+            scheduleRestrictedAccessRefresh();
+        } else if (id == NotificationCenter.fileUploaded) {
             String location = (String) args[0];
             TLRPC.InputFile file = (TLRPC.InputFile) args[1];
 
@@ -4880,6 +4884,30 @@ public class MessagesController extends BaseController implements NotificationCe
         }
     }
 
+    private final Runnable refreshRestrictedAccess = () -> {
+        sortDialogs(null, true);
+        getNotificationsController().refreshRestrictedAccess();
+        VoIPService call = VoIPService.getSharedInstance();
+        if (call != null && call.getAccount() == currentAccount) {
+            TLRPC.Chat chat = call.getChat();
+            TLRPC.User user = call.getUser();
+            TLObject peer = chat != null ? chat : user;
+            if (peer != null && !RestrictedAccess.canAccessPeer(currentAccount, peer)) {
+                call.hangUp();
+            }
+        }
+        if (currentAccount == UserConfig.selectedAccount) {
+            getMediaDataController().buildShortcuts();
+        }
+        getNotificationCenter().postNotificationName(NotificationCenter.restrictedAccessChanged);
+        getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+    };
+
+    private void scheduleRestrictedAccessRefresh() {
+        AndroidUtilities.cancelRunOnUIThread(refreshRestrictedAccess);
+        AndroidUtilities.runOnUIThread(refreshRestrictedAccess);
+    }
+
     public void putChat(final TLRPC.Chat chat, boolean fromCache) {
         if (chat == null) {
             return;
@@ -4888,6 +4916,7 @@ public class MessagesController extends BaseController implements NotificationCe
         if (oldChat == chat) {
             return;
         }
+        boolean wasMember = RestrictedAccess.isMember(oldChat);
         if (oldChat != null && !TextUtils.isEmpty(oldChat.username)) {
             objectsByUsernames.remove(oldChat.username.toLowerCase());
         }
@@ -5046,6 +5075,9 @@ public class MessagesController extends BaseController implements NotificationCe
                 chats.put(chat.id, chat);
             }
             addOrRemoveActiveVoiceChat(chat);
+        }
+        if (wasMember != RestrictedAccess.isMember(getChat(chat.id))) {
+            scheduleRestrictedAccessRefresh();
         }
         if (oldChat != null && oldChat.forum != chat.forum) {
             AndroidUtilities.runOnUIThread(() -> {
@@ -7902,6 +7934,18 @@ public class MessagesController extends BaseController implements NotificationCe
         return dialogs;
     }
 
+    // Pagination and pin order must include dialogs hidden from the conversation lists.
+    private ArrayList<TLRPC.Dialog> getDialogsForSync(int folderId) {
+        ArrayList<TLRPC.Dialog> dialogs = new ArrayList<>();
+        for (TLRPC.Dialog dialog : allDialogs) {
+            if (dialog.folder_id == folderId && !(dialog instanceof TLRPC.TL_dialogFolder)) {
+                dialogs.add(dialog);
+            }
+        }
+        Collections.sort(dialogs, dialogComparator);
+        return dialogs;
+    }
+
     public int getAllFoldersDialogsCount() {
         int count = 0;
         for (int i = 0; i < dialogsByFolder.size(); i++) {
@@ -10598,7 +10642,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
             } else {
                 boolean found = false;
-                ArrayList<TLRPC.Dialog> dialogs = getDialogs(folderId);
+                ArrayList<TLRPC.Dialog> dialogs = getDialogsForSync(folderId);
                 for (int a = dialogs.size() - 1; a >= 0; a--) {
                     TLRPC.Dialog dialog = dialogs.get(a);
                     if (dialog.pinned) {
@@ -15318,7 +15362,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
         long newTaskId;
         if (taskId == 0) {
-            ArrayList<TLRPC.Dialog> dialogs = getDialogs(folderId);
+            ArrayList<TLRPC.Dialog> dialogs = getDialogsForSync(folderId);
             if (dialogs.isEmpty()) {
                 return;
             }
@@ -15392,9 +15436,8 @@ public class MessagesController extends BaseController implements NotificationCe
         dialog.pinned = pin;
         if (pin) {
             int maxPinnedNum = 0;
-            for (int a = 0; a < dialogs.size(); a++) {
-                TLRPC.Dialog d = dialogs.get(a);
-                if (d instanceof TLRPC.TL_dialogFolder) {
+            for (TLRPC.Dialog d : getDialogsForSync(folderId)) {
+                if (d == dialog) {
                     continue;
                 }
                 if (!d.pinned) {
@@ -15565,7 +15608,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     boolean added = false;
                     int maxPinnedNum = 0;
 
-                    ArrayList<TLRPC.Dialog> dialogs = getDialogs(folderId);
+                    ArrayList<TLRPC.Dialog> dialogs = getDialogsForSync(folderId);
 
                     int pinnedNum = firstIsFolder ? 1 : 0;
                     for (int a = 0; a < dialogs.size(); a++) {
@@ -18616,6 +18659,10 @@ public class MessagesController extends BaseController implements NotificationCe
                             voipDebug.done(p.id, p.need_debug);
                         }
                         if (call instanceof TL_phone.phoneCallRequested) {
+                            long callerId = call.admin_id == getUserConfig().getClientUserId() ? call.participant_id : call.admin_id;
+                            if (!RestrictedAccess.canAccess(currentAccount, callerId)) {
+                                continue;
+                            }
                             if (call.date + callRingTimeout / 1000 < getConnectionsManager().getCurrentTime()) {
                                 if (BuildVars.LOGS_ENABLED) {
                                     FileLog.d("ignoring too old call");
@@ -20384,7 +20431,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean canAddToForward(TLRPC.Dialog d) {
-        if (d == null) {
+        if (d == null || !RestrictedAccess.canAccess(currentAccount, d.id)) {
             return false;
         }
         if (DialogObject.isEncryptedDialog(d.id)) {
@@ -20523,7 +20570,11 @@ public class MessagesController extends BaseController implements NotificationCe
     
     
     public void sortDialogs(LongSparseArray<TLRPC.Chat> chatsDict) {
-        if (chatsDict == null && ApplicationLoader.mainInterfacePaused) {
+        sortDialogs(chatsDict, false);
+    }
+
+    private void sortDialogs(LongSparseArray<TLRPC.Chat> chatsDict, boolean refreshAccess) {
+        if (!refreshAccess && chatsDict == null && ApplicationLoader.mainInterfacePaused) {
             return;
         }
         dialogsServerOnly.clear();
@@ -20570,7 +20621,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 for (int a = 0, N = allDialogs.size(); a < N; a++) {
                     final TLRPC.Dialog d = allDialogs.get(a);
                     final boolean isCommunity = d instanceof TLRPC.TL_dialogCommunity;
-                    if (d instanceof TLRPC.TL_dialog || isCommunity) {
+                    if ((d instanceof TLRPC.TL_dialog || isCommunity) && RestrictedAccess.canAccess(currentAccount, d.id)) {
                         long dialogId = d.id;
                         if (isCommunity) {
                             TLRPC.Chat community = getChat(-dialogId);
@@ -20610,6 +20661,15 @@ public class MessagesController extends BaseController implements NotificationCe
         }
         for (int a = 0, N = allDialogs.size(); a < N; a++) {
             TLRPC.Dialog d = allDialogs.get(a);
+            if (promoDialog != null && d.id == promoDialog.id && isLeftPromoChannel) {
+                allDialogs.remove(a);
+                a--;
+                N--;
+                continue;
+            }
+            if (!(d instanceof TLRPC.TL_dialogFolder) && !RestrictedAccess.canAccess(currentAccount, d.id)) {
+                continue;
+            }
             if (d instanceof TLRPC.TL_dialog) {
                 ArrayList<MessageObject> messageObjects = dialogMessage.get(d.id);
                 if (messageObjects != null) {
@@ -20690,13 +20750,6 @@ public class MessagesController extends BaseController implements NotificationCe
             if (!isNewsOnlyDialog(d.id) && (getDialogUnreadCount(d) != 0 || d.unread_mark) && !isDialogMuted(d.id, 0)) {
                 unreadUnmutedDialogs++;
             }
-            if (promoDialog != null && d.id == promoDialog.id && isLeftPromoChannel) {
-                allDialogs.remove(a);
-                a--;
-                N--;
-                continue;
-            }
-
             boolean addToFolder = true;
             if (addDialogToItsCommunity(d)) {
                 if (ChatObject.isCollapsedInCommunity(currentAccount, d.id)) {
@@ -20711,7 +20764,9 @@ public class MessagesController extends BaseController implements NotificationCe
         }
         if (promoDialog != null && isLeftPromoChannel) {
             allDialogs.add(0, promoDialog);
-            addDialogToItsFolder(-2, promoDialog);
+            if (RestrictedAccess.canAccess(currentAccount, promoDialog.id)) {
+                addDialogToItsFolder(-2, promoDialog);
+            }
         }
         if (!selfAdded) {
             TLRPC.User user = getUserConfig().getCurrentUser();
@@ -20828,7 +20883,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public String getRestrictionReason(ArrayList<TLRPC.RestrictionReason> reasons) {
-        if (reasons.isEmpty()) {
+        if (reasons == null || reasons.isEmpty()) {
             return null;
         }
         for (int a = 0, N = reasons.size(); a < N; a++) {
@@ -20998,8 +21053,8 @@ public class MessagesController extends BaseController implements NotificationCe
     private final HashSet<Long> sensitiveAgreed = new HashSet<>();
 
     public boolean checkCanOpenChat(Bundle bundle, BaseFragment fragment, MessageObject originalMessage, Browser.Progress progress) {
-        if (bundle == null || fragment == null) {
-            return true;
+        if (bundle == null) {
+            return false;
         }
         TLRPC.User user = null;
         TLRPC.Chat chat = null;
@@ -21014,7 +21069,13 @@ public class MessagesController extends BaseController implements NotificationCe
             dialogId = -chatId;
             chat = getChat(chatId);
         }
-        if (user == null && chat == null) {
+        if (dialogId == 0 && bundle.getInt("enc_id", 0) != 0) {
+            dialogId = DialogObject.makeEncryptedDialogId(bundle.getInt("enc_id"));
+        }
+        if (!RestrictedAccess.canAccess(currentAccount, dialogId)) {
+            return false;
+        }
+        if (fragment == null || user == null && chat == null) {
             return true;
         }
         String reason;
@@ -21109,8 +21170,53 @@ public class MessagesController extends BaseController implements NotificationCe
         return true;
     }
 
+    public void offerContactAdd(TLRPC.User user, BaseFragment fragment) {
+        if (fragment == null || fragment.getParentActivity() == null || UserObject.isDeleted(user)
+                || user.bot || getContactsController().isContact(user.id)) {
+            return;
+        }
+        fragment.showDialog(new AlertDialog.Builder(fragment.getParentActivity())
+                .setTitle(UserObject.getUserName(user))
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                .setPositiveButton(LocaleController.getString(R.string.AddToContacts), (dialog, which) -> {
+                    Bundle args = new Bundle();
+                    args.putLong("user_id", user.id);
+                    args.putBoolean("addContact", true);
+                    fragment.presentFragment(new ContactAddActivity(args, fragment.getResourceProvider()));
+                })
+                .create());
+    }
+
+    public void offerRestrictedChatJoin(TLRPC.Chat chat, BaseFragment fragment) {
+        if (fragment == null || fragment.getParentActivity() == null || chat == null || chat.min
+                || !chat.left || ChatObject.isKickedFromChat(chat) || !ChatObject.isChannel(chat) || !ChatObject.isPublic(chat)) {
+            return;
+        }
+        int joinLabel = chat.join_request
+                ? (chat.megagroup ? R.string.RequestToJoinGroup : R.string.RequestToJoinChannel)
+                : R.string.ChannelJoinNoCaps;
+        fragment.showDialog(new AlertDialog.Builder(fragment.getParentActivity())
+                .setTitle(chat.title)
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                .setPositiveButton(LocaleController.getString(joinLabel), (dialog, which) ->
+                        addUserToChat(chat.id, getUserConfig().getCurrentUser(), 0, null, fragment, () -> {
+                            if (RestrictedAccess.canAccess(currentAccount, -chat.id)) {
+                                openChatOrProfileWith(null, getChat(chat.id), fragment, 1, false);
+                            }
+                        }))
+                .create());
+    }
+
     public void openChatOrProfileWith(TLRPC.User user, TLRPC.Chat chat, BaseFragment fragment, int type, boolean closeLast) {
-        if (user == null && chat == null || fragment == null) {
+        if (fragment == null) {
+            return;
+        }
+        if (!RestrictedAccess.canAccessPeer(currentAccount, chat != null ? chat : user)) {
+            if (chat != null) {
+                offerRestrictedChatJoin(chat, fragment);
+            } else {
+                offerContactAdd(user, fragment);
+            }
             return;
         }
         String reason;
@@ -21961,6 +22067,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
     /** The news_feed app config: the News main tab offered to this user (else Contacts, and the optional Calls tab, as before it). */
     public boolean newsFeedAllowed() {
+        if (!ConnectionsManager.PUBLIC_DISCOVERY_ENABLED) return false;
         final String v = config.newsFeed.get();
         if (v == null) return false;
         switch (v) {
@@ -22044,6 +22151,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public ChannelRecommendations getChannelRecommendations(long dialogId) {
+        if (!ConnectionsManager.PUBLIC_DISCOVERY_ENABLED) return null;
         if (cachedChannelRecommendations == null) {
             cachedChannelRecommendations = new HashMap<>();
         }

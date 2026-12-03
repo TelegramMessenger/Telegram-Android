@@ -67,6 +67,7 @@ import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.TopicsController;
 import org.telegram.messenger.UserObject;
@@ -2700,6 +2701,10 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
     @Override
     public boolean onFragmentCreate() {
+        if (!RestrictedAccess.canAccess(currentAccount, -chatId)) {
+            return false;
+        }
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.restrictedAccessChanged);
         getMessagesController().loadFullChat(chatId, 0, true);
         retainedReadDialog = getMessagesController().retainReadDialog(-chatId);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.storiesUpdated);
@@ -2746,6 +2751,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.notificationsSettingsUpdated);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.chatSwitchedForum);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.closeChats);
+        getNotificationCenter().removeObserver(this, NotificationCenter.restrictedAccessChanged);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.openedChatChanged);
 
         TLRPC.Chat chatLocal = getMessagesController().getChat(chatId);
@@ -2822,7 +2828,11 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (id == NotificationCenter.chatInfoDidLoad) {
+        if (id == NotificationCenter.restrictedAccessChanged) {
+            if (!RestrictedAccess.canAccess(currentAccount, -chatId)) {
+                removeSelfFromStack();
+            }
+        } else if (id == NotificationCenter.chatInfoDidLoad) {
             TLRPC.ChatFull chatFull = (TLRPC.ChatFull) args[0];
             if (chatFull.participants != null && this.chatFull != null) {
                 this.chatFull.participants = chatFull.participants;

@@ -132,7 +132,7 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
 
                 AndroidUtilities.cancelRunOnUIThread(searchGlobalRunnable);
                 if (!TextUtils.isEmpty(query)) {
-                    loadingSearchGlobal = query != null && query.length() >= 3 && !TextUtils.isEmpty(MessagesController.getInstance(parentAlert.currentAccount).config.musicSearchUsername.get());
+                    loadingSearchGlobal = query != null && query.length() >= 3 && !TextUtils.isEmpty(MessagesController.getInstance(parentAlert.currentAccount).config.getMusicSearchUsername());
                     if (!TextUtils.equals(lastSearchGlobalQuery, query)) {
                         foundGlobal.clear();
                         searchGlobalHasMore = false;
@@ -927,7 +927,7 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
             searchGlobalRequestId = -1;
         }
 
-        final String botUsername = messagesController.config.musicSearchUsername.get();
+        final String botUsername = messagesController.config.getMusicSearchUsername();
         if (TextUtils.isEmpty(botUsername)) {
             return;
         }

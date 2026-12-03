@@ -51,6 +51,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
@@ -586,6 +587,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 : messagesController.getAllDialogs();
         for (int i = 0; i < dialogs.size(); i++) {
             final TLRPC.Dialog dialog = dialogs.get(i);
+            if (!(dialog instanceof TLRPC.TL_dialogFolder) && !RestrictedAccess.canAccess(currentAccount, dialog.id)) {
+                continue;
+            }
             if (!folder.isDefault()) {
                 long dialogId = dialog.id;
                 if (DialogObject.isEncryptedDialog(dialogId)) {

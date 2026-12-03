@@ -169,8 +169,13 @@ public class HashtagSearchController {
 
         TLObject chat = null;
         if (!TextUtils.isEmpty(username)) {
-            chat = MessagesController.getInstance(currentAccount).getUserOrChat(username);
-            if (chat == null) {
+            MessagesController controller = MessagesController.getInstance(currentAccount);
+            chat = controller.getUserOrChat(username);
+            if (!ConnectionsManager.PUBLIC_DISCOVERY_ENABLED) {
+                if (!RestrictedAccess.canAccessPeer(currentAccount, chat)) {
+                    chat = null;
+                }
+            } else if (chat == null) {
                 Runnable[] cancel = new Runnable[1];
                 cancel[0] = search.cancel = MessagesController.getInstance(currentAccount).getUserNameResolver().resolve(username, resolvedChatId -> {
                     if (!TextUtils.equals(search.lastHashtag, query)) return;

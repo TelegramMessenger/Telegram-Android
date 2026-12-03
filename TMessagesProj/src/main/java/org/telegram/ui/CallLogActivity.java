@@ -45,6 +45,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
@@ -249,7 +250,11 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
     @Override
 	@SuppressWarnings("unchecked")
 	public void didReceivedNotification(int id, int account, Object... args) {
-		if (id == NotificationCenter.didReceiveNewMessages) {
+		if (id == NotificationCenter.restrictedAccessChanged) {
+			if (listView != null) {
+				listView.adapter.update(false);
+			}
+		} else if (id == NotificationCenter.didReceiveNewMessages) {
 			if (!firstLoaded) {
 				return;
 			}
@@ -694,6 +699,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		observersGroup = getNotificationCenter()
 			.createObserversGroup(this)
 			.add(NotificationCenter.didReceiveNewMessages)
+			.add(NotificationCenter.restrictedAccessChanged)
 			.add(NotificationCenter.messagesDeleted)
 			.add(NotificationCenter.activeGroupCallsUpdated)
 			.add(NotificationCenter.chatInfoDidLoad)
@@ -896,7 +902,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 
 		if (hasActiveCalls) {
 			for (Long chatId : activeGroupCalls) {
-				if (chatId == null) continue;
+				if (chatId == null || !RestrictedAccess.canAccess(currentAccount, -chatId)) continue;
 				final TLRPC.Chat chat = getMessagesController().getChat(chatId);
 				if (chat == null) continue;
 				items.add(GroupCallCell.Factory.of(chat, this::onGroupCallClick));
@@ -905,6 +911,9 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		}
 		if (hasCalls) {
 			for (CallLogRow row : calls) {
+				if (row.calls.isEmpty() || !RestrictedAccess.canAccess(currentAccount, MessageObject.getDialogId(row.calls.get(0)))) {
+					continue;
+				}
 				items.add(CallCell.Factory.of(row, onCallClick(row)).setChecked(isSelected(row.calls)));
 			}
 			if (!endReached) {

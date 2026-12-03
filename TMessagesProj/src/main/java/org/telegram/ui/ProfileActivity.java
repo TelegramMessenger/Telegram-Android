@@ -162,6 +162,7 @@ import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.SvgHelper;
@@ -2091,6 +2092,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     public boolean onFragmentCreate() {
         userId = arguments.getLong("user_id", 0);
         chatId = arguments.getLong("chat_id", 0);
+        if (userId != 0 && !RestrictedAccess.canAccess(currentAccount, userId)) {
+            return false;
+        }
         topicId = arguments.getLong("topic_id", 0);
         saved = arguments.getBoolean("saved", false);
         openSimilar = arguments.getBoolean("similar", false);
@@ -2178,6 +2182,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     return false;
                 }
             }
+            if (!RestrictedAccess.canAccess(currentAccount, -chatId)) {
+                return false;
+            }
             if (flagSecure != null) {
                 flagSecure.invalidate();
             }
@@ -2229,6 +2236,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         getNotificationCenter().addWeakObserver(this, NotificationCenter.updateInterfaces);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.didReceiveNewMessages);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.closeChats);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.restrictedAccessChanged);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.closeProfileActivity);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.topicsDidLoaded);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.updateSearchSettings);
@@ -2377,6 +2385,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         getNotificationCenter().removeObserver(this, NotificationCenter.updateInterfaces);
         getNotificationCenter().removeObserver(this, NotificationCenter.closeChats);
+        getNotificationCenter().removeObserver(this, NotificationCenter.restrictedAccessChanged);
         getNotificationCenter().removeObserver(this, NotificationCenter.closeProfileActivity);
         getNotificationCenter().removeObserver(this, NotificationCenter.didReceiveNewMessages);
         getNotificationCenter().removeObserver(this, NotificationCenter.topicsDidLoaded);
@@ -9319,7 +9328,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @SuppressWarnings("unchecked")
     @Override
     public void didReceivedNotification(int id, int account, final Object... args) {
-        if (id == NotificationCenter.uploadStoryEnd || id == NotificationCenter.chatWasBoostedByUser) {
+        if (id == NotificationCenter.restrictedAccessChanged) {
+            if ((userId != 0 || chatId != 0) && !RestrictedAccess.canAccess(currentAccount, userId != 0 ? userId : -chatId)) {
+                removeSelfFromStack();
+            }
+        } else if (id == NotificationCenter.uploadStoryEnd || id == NotificationCenter.chatWasBoostedByUser) {
             checkCanSendStoryForPosting();
         } else if (id == NotificationCenter.updateInterfaces) {
             int mask = (Integer) args[0];
@@ -9831,6 +9844,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        if ((userId != 0 || chatId != 0) && !RestrictedAccess.canAccess(currentAccount, userId != 0 ? userId : -chatId)) {
+            AndroidUtilities.runOnUIThread(this::removeSelfFromStack);
+            return;
+        }
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onResume();
         }

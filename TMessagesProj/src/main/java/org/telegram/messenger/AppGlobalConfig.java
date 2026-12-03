@@ -134,7 +134,11 @@ public class AppGlobalConfig {
     public final ConfigTime noForwardsRequestExpirePeriod = ConfigTime.builder().name("no_forwards_request_expire_period").unit(TimeUnit.SECONDS).defaultValue(86400).build(registry);
     public final ConfigTime pollClosePeriodMax = ConfigTime.builder().name("poll_close_period_max").unit(TimeUnit.SECONDS).defaultValue(86400 * 30).build(registry);
 
-    public final ConfigString musicSearchUsername = ConfigString.builder().name("music_search_username").build(registry);
+    private final ConfigString musicSearchUsername = ConfigString.builder().name("music_search_username").build(registry);
+
+    public String getMusicSearchUsername() {
+        return ConnectionsManager.PUBLIC_DISCOVERY_ENABLED ? musicSearchUsername.get() : null;
+    }
 
     public final ConfigInt pollAnswersMax = ConfigInt.builder().name("poll_answers_max").defaultValue(12).range(1, Integer.MAX_VALUE).build(registry);
     public final ConfigInt pollCountriesMax = ConfigInt.builder().name("poll_countries_max").defaultValue(12).range(1, Integer.MAX_VALUE).build(registry);

@@ -43,6 +43,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
@@ -252,7 +253,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
             HintDialogCell cell = (HintDialogCell) holder.itemView;
 
-            TLRPC.TL_topPeer peer = MediaDataController.getInstance(currentAccount).hints.get(position);
+            TLRPC.TL_topPeer peer = getAccessibleHints(currentAccount).get(position);
             TLRPC.Dialog dialog = new TLRPC.TL_dialog();
             TLRPC.Chat chat = null;
             TLRPC.User user = null;
@@ -279,11 +280,41 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
 
         @Override
         public int getItemCount() {
-            return MediaDataController.getInstance(currentAccount).hints.size();
+            return getAccessibleHints(currentAccount).size();
+        }
+    }
+
+    private static ArrayList<TLRPC.TL_topPeer> getAccessibleHints(int account) {
+        ArrayList<TLRPC.TL_topPeer> hints = new ArrayList<>();
+        for (TLRPC.TL_topPeer hint : MediaDataController.getInstance(account).hints) {
+            if (RestrictedAccess.canAccess(account, DialogObject.getPeerDialogId(hint.peer))) {
+                hints.add(hint);
+            }
+        }
+        return hints;
+    }
+
+    public void refreshRestrictedAccess() {
+        for (int i = searchResult.size() - 1; i >= 0; i--) {
+            if (!filter(searchResult.get(i))) {
+                searchResult.remove(i);
+                searchResultNames.remove(i);
+            }
+        }
+        searchResultMessages.removeIf(message -> !RestrictedAccess.canAccess(currentAccount, message.getDialogId()));
+        filterRecent(lastSearchText);
+        notifyDataSetChanged();
+        if (!TextUtils.isEmpty(lastSearchText)) {
+            String query = lastSearchText;
+            lastSearchText = null;
+            searchDialogs(query, folderId, ConnectionsManager.PUBLIC_DISCOVERY_ENABLED);
         }
     }
 
     private boolean filter(Object obj) {
+        if (!(obj instanceof TLObject) || !RestrictedAccess.canAccessPeer(currentAccount, (TLObject) obj)) {
+            return false;
+        }
         if (dialogsType != DialogsActivity.DIALOGS_TYPE_START_ATTACH_BOT) {
             return true;
         }
@@ -643,7 +674,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                                     continue;
                                 }
                             }
-                            searchResultMessages.add(msg);
+                            if (RestrictedAccess.canAccess(currentAccount, msg.getDialogId())) {
+                                searchResultMessages.add(msg);
+                            }
                             long dialog_id = MessageObject.getDialogId(message);
                             ConcurrentHashMap<Long, Integer> read_max = message.out ? MessagesController.getInstance(currentAccount).dialogs_read_outbox_max : MessagesController.getInstance(currentAccount).dialogs_read_inbox_max;
                             Integer value = read_max.get(dialog_id);
@@ -1008,12 +1041,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                 searchResultMessages.clear();
             }
             searchWas = true;
-            for (int i = 0; i < result.size(); ++i) {
-                if (!filter(result.get(i))) {
-                    result.remove(i);
-                    i--;
-                }
-            }
+            MessagesController.getInstance(currentAccount).putUsers(encUsers, true);
             final int recentCount = filtered2RecentSearchObjects.size();
             for (int a = 0; a < result.size(); a++) {
                 Object obj = result.get(a);
@@ -1029,6 +1057,13 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                 } else if (obj instanceof TLRPC.EncryptedChat) {
                     TLRPC.EncryptedChat chat = (TLRPC.EncryptedChat) obj;
                     MessagesController.getInstance(currentAccount).putEncryptedChat(chat, true);
+                }
+
+                if (!filter(obj)) {
+                    result.remove(a);
+                    names.remove(a);
+                    a--;
+                    continue;
                 }
 
                 if (dialogId != 0) {
@@ -1071,7 +1106,6 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                     }
                 }
             }
-            MessagesController.getInstance(currentAccount).putUsers(encUsers, true);
             searchResult = result;
             searchResultNames = names;
          //   searchContacts = contacts;
@@ -1724,7 +1758,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     }
 
     private boolean hasHints() {
-        return !searchWas && !MediaDataController.getInstance(currentAccount).hints.isEmpty() && (dialogsType != DialogsActivity.DIALOGS_TYPE_START_ATTACH_BOT || dialogsActivity.allowUsers);
+        return !searchWas && !getAccessibleHints(currentAccount).isEmpty() && (dialogsType != DialogsActivity.DIALOGS_TYPE_START_ATTACH_BOT || dialogsActivity.allowUsers);
     }
 
     private int messagesSectionPosition = -1;
