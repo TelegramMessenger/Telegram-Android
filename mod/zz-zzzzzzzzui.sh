@@ -1803,6 +1803,20 @@ public class TelegyouLookFragment extends TelegyouPage {
         bgs.addView(grid(c, 4, TelegyouTheme.BGS.length, true));
         list.addView(bgs);
         list.addView(TelegyouUi.note(c, "«Стекло» делает карточки полупрозрачными, а фон живым: цветные пятна медленно плывут и переливаются."));
+
+        // ---- иконка приложения
+        list.addView(TelegyouUi.section(c, "Иконка приложения"));
+        LinearLayout iconCard = TelegyouUi.card(c);
+        iconCard.addView(TelegyouUi.arrowRow(c, "Сменить иконку",
+                TelegyouIconFragment.name(TelegyouIconFragment.currentIndex(c)),
+                new TelegyouUi.OnClick() {
+            @Override
+            public void run() {
+                presentFragment(new TelegyouIconFragment());
+            }
+        }));
+        list.addView(iconCard);
+        list.addView(TelegyouUi.note(c, "Выбор из 11 иконок. После сохранения значок на рабочем столе сменится через несколько секунд."));
     }
 }
 

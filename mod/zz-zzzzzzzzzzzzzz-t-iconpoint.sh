@@ -14,31 +14,13 @@ except FileNotFoundError:
     print("WARNING iconpoint: нет страницы")
     raise SystemExit(0)
 
-if "telegyou:iconpoint" in h:
-    print("iconpoint: уже готово")
+if "telegyou:iconpoint-done" in h:
+    print("iconpoint: веб-страница уже чистая")
 else:
-    # 1) убираем блок меню иконок разработчика (avatar-grid) + мини-аватарку «Выбрана»
-    grid = h.find('<div class="avatar-grid">')
-    end = h.find('<div class="section-label">ЦВЕТ</div>')
-    if grid < 0 or end < 0 or end < grid:
-        print("WARNING iconpoint: место меню иконок не найдено")
-    else:
-        start = h.rfind('<div style="text-align:center;">', 0, grid)
-        if start < 0:
-            start = grid
-        button = '''        <div class="card row-card" onclick="nativeOpen('icon')">
-          <div class="icon-badge" style="margin:0;">🎨</div>
-          <div>
-            <div class="tile-title">Выбор иконки приложения</div>
-            <p class="subtext">Сменить значок Telegyou на рабочем столе</p>
-          </div>
-        </div>
-
-'''
-        h = h[:start] + button + h[end:]
-        h = h.replace("Аватар, цвет и фон — всё сразу.", "Цвет, фон и иконка приложения.")
-        open(P, "w", encoding="utf-8").write(h)
-        print("iconpoint: меню иконок разработчика заменено на пункт иконки")
+    # иконка перенесена в нативный интерфейс TelegyouLookFragment — веб-страницу не трогаем
+    h = h.replace("Цвет, фон и иконка приложения.", "Цвет и фон.")
+    open(P, "w", encoding="utf-8").write(h)
+    print("iconpoint: веб-страница чистая (иконка в нативном интерфейсе)")
 
 # 2) мост: nativeOpen('icon') -> TelegyouIconFragment
 p = "TMessagesProj/src/main/java/org/telegram/ui/TelegyouWebFragment.java"

@@ -22,7 +22,7 @@ public class TelegyouDesignFragment extends TelegyouPage {
     }
 
     public static String shortStatus() {
-        return TelegyouDesignSwitch.expressive() ? "M3 Expressive" : TelegyouLang.t("Дизайн разработчика");
+        return TelegyouDesignSwitch.expressive() ? "M3 Expressive" : "Glassmorphism";
     }
 
     private View designOption(Context c, final String mode, String title, String sub, String icon, boolean on) {
@@ -71,7 +71,7 @@ public class TelegyouDesignFragment extends TelegyouPage {
                 TelegyouUi.STAR, ex));
         card.addView(TelegyouUi.divider(c));
         card.addView(designOption(c, TelegyouDesignSwitch.LOOK,
-                TelegyouLang.t("Дизайн разработчика"),
+                "Glassmorphism",
                 TelegyouLang.t("Чёрное стекло, тема Black, перетаскиваемый пузырь"),
                 TelegyouUi.FIRE, !ex));
         list.addView(card);

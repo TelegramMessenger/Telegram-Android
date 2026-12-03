@@ -129,18 +129,8 @@ open(B + "messenger/TelegyouIcons.java", "w", encoding="ascii").write(to_ascii(j
 install("TelegyouIconFragment.java", B + "ui/")
 install("TelegyouIconFx.java", B + "ui/")
 
-# Telegram: «Иконка приложения» в «Оформлении» -> наша карточка со своей страницей
-p = B + "ui/ThemeActivity.java"
-s = open(p, encoding="utf-8").read()
-old = "view = new AppIconsSelectorCell(mContext, ThemeActivity.this, currentAccount);"
-if "TelegyouIconFragment.entryCell" in s:
-    print("icons: ThemeActivity уже готов")
-elif s.count(old) != 1:
-    print("WARNING icons: место AppIconsSelectorCell не найдено")
-else:
-    s = s.replace(old, "view = TelegyouIconFragment.entryCell(mContext, ThemeActivity.this);", 1)
-    open(p, "w", encoding="utf-8").write(s)
-    print("icons: пункт «Иконка приложения» заменён")
+# Telegram: иконка перенесена в наш интерфейс (TelegyouLookFragment) — нативное меню «Оформление» не трогаем.
+print("icons: иконка доступна в меню мода «Внешний вид»")
 
 # shrinkResources: картинки берутся по имени — просим их не выкидывать
 os.makedirs(RES + "raw", exist_ok=True)

@@ -62,6 +62,80 @@ public class TelegyouExpressive {
         return design() ? TelegyouTheme.onAccent() : Color.WHITE;
     }
 
+    // ---- чаты: пузыри сообщений ----
+
+    /** Цвет пузырька исходящего сообщения в стиле Telegyou (акцент + лёгкая затемнённая поверхность). */
+    public static int outBubble() {
+        if (!design()) {
+            return Theme.getColor(Theme.key_chat_outBubble);
+        }
+        int base = Theme.getColor(Theme.key_chat_outBubble);
+        return ColorUtils.blendARGB(base, TelegyouTheme.accent(), dark() ? 0.55f : 0.45f);
+    }
+
+    /** Цвет пузырька входящего сообщения: полупрозрачное стекло (surface container). */
+    public static int inBubble() {
+        if (!design()) {
+            return Theme.getColor(Theme.key_chat_inBubble);
+        }
+        int bg = Theme.getColor(Theme.key_windowBackgroundWhite);
+        return ColorUtils.blendARGB(bg, TelegyouTheme.accent(), dark() ? 0.06f : 0.04f);
+    }
+
+    /** Затенение под пузырем исходящего сообщения. */
+    public static int outBubbleShadow() {
+        if (!design()) {
+            return Theme.getColor(Theme.key_chat_outBubbleShadow);
+        }
+        return ColorUtils.setAlphaComponent(TelegyouTheme.accent(), 70);
+    }
+
+    /** Затенение под пузырем входящего сообщения. */
+    public static int inBubbleShadow() {
+        if (!design()) {
+            return Theme.getColor(Theme.key_chat_inBubbleShadow);
+        }
+        return 0x40000000;
+    }
+
+    /** Закругление пузырьков в стиле Telegyou (Material 3). */
+    public static float bubbleRadius(float sizeDp) {
+        return Math.max(AndroidUtilities.dp(16), sizeDp * 0.5f);
+    }
+
+    // ---- фон чата и шапка ----
+
+    /** Фон чата в стиле Telegyou: тёмное/светлое стекло с акцентным оттенком. */
+    public static void styleChatBackground(android.view.ViewGroup view) {
+        if (view == null || !design()) {
+            return;
+        }
+        try {
+            int bg = Theme.getColor(Theme.key_windowBackgroundWhite);
+            int color = ColorUtils.blendARGB(bg, TelegyouTheme.accent(), dark() ? 0.05f : 0.03f);
+            view.setBackgroundColor(color);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Шапка чата (ActionBar) в стиле Telegyou: стекло и закруглённые углы. */
+    public static void styleChatHeader(android.view.ViewGroup bar) {
+        if (bar == null || !design()) {
+            return;
+        }
+        try {
+            bar.setBackgroundColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_windowBackgroundWhite),
+                    TelegyouTheme.accent(), dark() ? 0.08f : 0.05f));
+            android.graphics.drawable.Drawable bg = bar.getBackground();
+            if (bg instanceof android.graphics.drawable.GradientDrawable) {
+                float r = TabsBg.squareRadius(bar.getMeasuredHeight());
+                ((android.graphics.drawable.GradientDrawable) bg).setCornerRadii(
+                        new float[]{r, r, 0, 0, 0, 0, 0, 0});
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     // ---- список чатов ----
 
     private static final int TAG = 0x7e1e9001;

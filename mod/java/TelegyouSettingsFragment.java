@@ -161,7 +161,7 @@ public class TelegyouSettingsFragment extends TelegyouPage {
                 presentFragment(new TelegyouLookFragment());
             }
         });
-        View g4 = tile(c, TelegyouUi.STAR, "Дизайн", TelegyouDesignSwitch.expressive() ? "M3 Expressive" : "Дизайн разработчика", new TelegyouUi.OnClick() {
+        View g4 = tile(c, TelegyouUi.STAR, "Дизайн", TelegyouDesignSwitch.expressive() ? "M3 Expressive" : "Glassmorphism", new TelegyouUi.OnClick() {
             @Override
             public void run() {
                 presentFragment(new TelegyouDesignFragment());
