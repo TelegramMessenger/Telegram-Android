@@ -28,6 +28,18 @@ public class TelegyouPython {
         return module(c).callAttr("engine_info").toString();
     }
 
+    public static String settings(Context c, String id) {
+        return module(c).callAttr("settings_json", id).toString();
+    }
+
+    public static void setSetting(Context c, String id, String key, String json) {
+        module(c).callAttr("set_setting", id, key, json);
+    }
+
+    public static void click(Context c, String id, int index) {
+        module(c).callAttr("click_setting", id, index);
+    }
+
     public static String logs(Context c) {
         return module(c).callAttr("logs").toString();
     }

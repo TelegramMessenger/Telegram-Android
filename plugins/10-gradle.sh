@@ -43,6 +43,12 @@ chaquopy {
 dst = "TMessagesProj_App/src/main/python"
 os.makedirs(dst, exist_ok=True)
 for f in os.listdir("plugins/python"):
-    shutil.copy(os.path.join("plugins/python", f), dst)
+    src = os.path.join("plugins/python", f)
+    if f == "__pycache__":
+        continue
+    if os.path.isdir(src):
+        shutil.copytree(src, os.path.join(dst, f), dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
+    else:
+        shutil.copy(src, dst)
 print("plugins-gradle: python-файлы скопированы:", ", ".join(sorted(os.listdir(dst))))
 PY

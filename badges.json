@@ -26,6 +26,12 @@
       "image": "badges/mainchannel.png",
       "svg": "badges/mainchannel.svg",
       "info": "Этот канал является официальным источником Telegyou"
+    },
+    "iconartist2": {
+      "label": "Icon Artist 2",
+      "icon": "🎨",
+      "image": "badges/iconartist2.png",
+      "info": "Этот человек нарисовал иконки приложения Telegyou"
     }
   },
   "users": {
@@ -33,7 +39,6 @@
     "7605552323": "iconartist",
     "8932335227": "tester",
     "8783861338": "tester"
-   
   },
   "channels": {
     "telegyoumod": "official"

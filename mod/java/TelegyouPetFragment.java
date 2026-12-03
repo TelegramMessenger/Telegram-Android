@@ -120,6 +120,25 @@ public class TelegyouPetFragment extends TelegyouPage {
             }
         })), 12);
 
+        add(list, TelegyouUi.section(c, "Характер"), 18);
+        LinearLayout chars = TelegyouUi.card(c);
+        final int curChar = NotificationsService.character(c);
+        for (int i = 0; i < NotificationsService.CHARACTERS.length; i++) {
+            final int idx = i;
+            if (i > 0) {
+                chars.addView(TelegyouUi.divider(c));
+            }
+            chars.addView(new TelegyouUi.SwitchRow(c, org.telegram.messenger.TelegyouLang.t(NotificationsService.CHARACTERS[i]),
+                    org.telegram.messenger.TelegyouLang.t(NotificationsService.CHARACTER_INFO[i]), i == curChar, new TelegyouUi.OnBool() {
+                @Override
+                public void on(boolean v) {
+                    NotificationsService.setCharacter(ApplicationLoader.applicationContext, idx);
+                    rebuild();
+                }
+            }), TelegyouUi.matchWrap());
+        }
+        add(list, chars, 6);
+
         add(list, TelegyouUi.section(c, "Имя"), 18);
         final EditText input = new EditText(c);
         input.setText(NotificationsService.petName(c));
