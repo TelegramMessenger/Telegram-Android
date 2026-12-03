@@ -14,12 +14,10 @@ s = open(p, encoding="utf-8").read()
 if "TelegyouDesignSwitch.expressive()" in s:
     print("switch: expressive уже подключён")
 else:
-    a = '''    /** Общий переключатель «Дизайн Telegyou». */
-    public static boolean design() {
+    a = '''    public static boolean design() {
         return prefs().getBoolean("design_on", true);
     }'''
-    n = '''    /** Общий переключатель «Дизайн Telegyou»: активен только в режиме expressive. */
-    public static boolean design() {
+    n = '''    public static boolean design() {
         return TelegyouDesignSwitch.expressive() && prefs().getBoolean("design_on", true);
     }'''
     if s.count(a) != 1:

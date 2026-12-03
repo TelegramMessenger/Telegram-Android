@@ -25,6 +25,7 @@ ICONS = [
     ("spring", "icons/spring.jpg", "TelegyouSpringIcon", "Весна"),
     ("gloss", "icons/gloss.jpg", "TelegyouGlossIcon", "Глянец"),
     ("midnight", "icons/midnight.jpg", "TelegyouMidnightIcon", "Полночь"),
+    ("soft", "mod/soft.jpg", "TelegyouSoftIcon", "Объёмная"),
 ]
 for d in ("mipmap-xxxhdpi", "mipmap-anydpi-v26", "drawable-nodpi"):
     os.makedirs(RES + d, exist_ok=True)

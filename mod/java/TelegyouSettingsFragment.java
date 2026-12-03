@@ -149,7 +149,7 @@ public class TelegyouSettingsFragment extends TelegyouPage {
         View g2 = tile(c, TelegyouUi.TRASH, "Архив", "Удалённые и изменения", new TelegyouUi.OnClick() {
             @Override
             public void run() {
-                presentFragment(new TelegyouDeletedFragment());
+                presentFragment(new TelegyouArchiveFragment());
             }
         });
         list.addView(row2(c, g1, g2));
