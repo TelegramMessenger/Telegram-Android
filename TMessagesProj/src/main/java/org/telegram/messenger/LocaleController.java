@@ -4782,6 +4782,9 @@ public class LocaleController {
     @Nullable
     private String getStringV2(String key, @StringRes int stringRes, String fallback) {
         final Context context = ApplicationLoader.applicationContext;
+        if (stringRes == R.string.AppName || stringRes == R.string.AppNameBeta) {
+            return context.getString(stringRes);
+        }
         String value;
 
         if (BuildVars.USE_CLOUD_STRINGS) {

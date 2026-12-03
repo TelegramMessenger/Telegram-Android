@@ -156,5 +156,3 @@ android {
 telegramApp {
     apkName = "app-huawei.apk"
 }
-
-apply plugin: 'com.google.gms.google-services'
