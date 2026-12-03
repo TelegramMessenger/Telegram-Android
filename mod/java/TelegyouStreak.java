@@ -184,6 +184,31 @@ public class TelegyouStreak {
         return e != null && e.days >= ACTIVATE_DAYS && e.brokenAt == 0;
     }
 
+    /** Кэшированная проверка для пилл в списке чатов (онDraw): не парсит JSON каждый раз. */
+    private static final java.util.HashMap<Long, Object[]> PILL_CACHE = new java.util.HashMap<>();
+    private static final long PILL_TTL = 4000L;
+    private static long pillCheckAt = 0L;
+
+    /** Вернуть true, если стрик активен. Результат кэшируется ~4 секунды. */
+    public static boolean pillActive(long dialogId) {
+        try {
+            long now = System.currentTimeMillis();
+            if (now - pillCheckAt > PILL_TTL) {
+                pillCheckAt = now;
+                PILL_CACHE.clear();
+            }
+            Object[] c = PILL_CACHE.get(dialogId);
+            if (c != null && now - (Long) c[1] < PILL_TTL) {
+                return (Boolean) c[0];
+            }
+            boolean v = active(get(dialogId));
+            PILL_CACHE.put(dialogId, new Object[]{v, now});
+            return v;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     /** Проверка обрыва: если за день не написали до середины ночи. */
     public static synchronized boolean checkBreak(long dialogId) {
         try {
@@ -289,14 +314,23 @@ public class TelegyouStreak {
         return s;
     }
 
+    /** Запишем день, с которого считаются дневные счётчики (для инкрементного подсчёта). */
+    private static final String STAT_DAY_KEY = "statDay_";
+
+    private static long statDay(long dialogId) {
+        try {
+            return prefs().getLong(STAT_DAY_KEY + dialogId, 0L);
+        } catch (Throwable t) {
+            return 0L;
+        }
+    }
+
+    /** Инкрементная запись статистики: +1 к счётчикам, пересчёт истории — только при смене дня. */
     public static synchronized void recordStats(long dialogId, boolean fromMe, long prevTime) {
         try {
             long now = System.currentTimeMillis();
             Stats s = stats(dialogId);
             long day = today();
-            Calendar c = Calendar.getInstance();
-            long weekStart = day - (c.get(Calendar.DAY_OF_WEEK) - 1);
-            long monthStart = day - (c.get(Calendar.DAY_OF_MONTH) - 1);
 
             if (fromMe && prevTime > 0) {
                 long reply = now - prevTime;
@@ -312,19 +346,34 @@ public class TelegyouStreak {
                 prefs().edit().putLong(sentKey(dialogId), now).apply();
             }
 
-            // пересчитаем дневные/недельные/месячные из истории
-            JSONArray hist = history(dialogId);
-            int today = 0, week = 0, month = 0;
-            for (int i = 0; i < hist.length(); i++) {
-                long t = hist.getLong(i);
-                long d = (t + TimeZone.getDefault().getRawOffset()) / 86400000L;
-                if (d == day) today++;
-                if (d >= weekStart) week++;
-                if (d >= monthStart) month++;
+            // инкремент: +1 в сегодняшний/недельный/месячный счётчик
+            long sd = statDay(dialogId);
+            if (sd != day) {
+                // новый день — пересчитаем всё из истории один раз
+                Calendar c = Calendar.getInstance();
+                long weekStart = day - (c.get(Calendar.DAY_OF_WEEK) - 1);
+                long monthStart = day - (c.get(Calendar.DAY_OF_MONTH) - 1);
+                JSONArray hist = history(dialogId);
+                int today = 0, week = 0, month = 0;
+                for (int i = 0; i < hist.length(); i++) {
+                    long t = hist.getLong(i);
+                    long d = (t + TimeZone.getDefault().getRawOffset()) / 86400000L;
+                    if (d == day) today++;
+                    if (d >= weekStart) week++;
+                    if (d >= monthStart) month++;
+                }
+                s.todayMsgs = today;
+                s.weekMsgs = week;
+                s.monthMsgs = month;
+                prefs().edit().putLong(STAT_DAY_KEY + dialogId, day).apply();
+            } else {
+                Calendar c = Calendar.getInstance();
+                long weekStart = day - (c.get(Calendar.DAY_OF_WEEK) - 1);
+                long monthStart = day - (c.get(Calendar.DAY_OF_MONTH) - 1);
+                s.todayMsgs++;
+                s.weekMsgs++;
+                s.monthMsgs++;
             }
-            s.todayMsgs = today;
-            s.weekMsgs = week;
-            s.monthMsgs = month;
 
             JSONObject o = new JSONObject();
             o.put("today", s.todayMsgs);
@@ -350,11 +399,13 @@ public class TelegyouStreak {
     public static synchronized void recordHistory(long dialogId) {
         try {
             long now = System.currentTimeMillis();
-            JSONArray arr = history(dialogId);
-            long last = arr.length() > 0 ? arr.getLong(arr.length() - 1) : 0;
+            // время последней записи храним отдельно — не читаем весь массив каждый раз
+            long last = prefs().getLong("histLast_" + dialogId, 0L);
             if (now - last < 60000) {
                 return;
             }
+            prefs().edit().putLong("histLast_" + dialogId, now).apply();
+            JSONArray arr = history(dialogId);
             arr.put(now);
             while (arr.length() > 3650) {
                 arr.remove(0);
