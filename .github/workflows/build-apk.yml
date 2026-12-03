@@ -1,0 +1,104 @@
+name: Build baseline standalone APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      APK_PATH: TMessagesProj_AppStandalone/build/outputs/apk/afat/standalone/app.apk
+    steps:
+      - name: Report disk space before checkout
+        run: df -h .
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Cache Gradle dependencies and wrapper
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: ${{ runner.os }}-gradle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle.properties', '**/*.gradle', '**/*.gradle.kts', '**/libs.versions.toml') }}
+          restore-keys: ${{ runner.os }}-gradle-
+
+      - name: Install missing Android SDK packages
+        shell: bash
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          packages=(
+            'platforms;android-36'
+            'build-tools;36.0.0'
+            'ndk;27.2.12479018'
+            'cmake;3.22.1'
+          )
+          missing=()
+          for package in "${packages[@]}"; do
+            if [[ ! -f "$ANDROID_HOME/${package/;/\/}/source.properties" ]]; then
+              missing+=("$package")
+            fi
+          done
+
+          if (( ${#missing[@]} )); then
+            (set +o pipefail; yes | "$sdkmanager" --licenses)
+            "$sdkmanager" --install "${missing[@]}"
+          fi
+
+      - name: Report disk space after dependency provisioning
+        run: df -h . "$ANDROID_HOME"
+
+      - name: Build standalone ARM64 APK
+        id: compile
+        run: ./gradlew --no-daemon --no-build-cache -PtelegramArm64Only=true :TMessagesProj_AppStandalone:assembleAfatStandalone
+
+      - name: Report disk space after compilation
+        if: ${{ always() && steps.compile.outcome != 'skipped' }}
+        run: df -h . "$ANDROID_HOME"
+
+      - name: Verify APK signature and ARM64 libraries
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK_PATH"
+          python3 - "$APK_PATH" <<'PY'
+          import sys
+          from zipfile import ZipFile
+
+          with ZipFile(sys.argv[1]) as apk:
+              libraries = [name for name in apk.namelist() if name.startswith("lib/") and name.endswith(".so")]
+              required = {"lib/arm64-v8a/libtmessages.49.so", "lib/arm64-v8a/libtwidget.so"}
+              if missing := required.difference(libraries):
+                  sys.exit(f"Missing ARM64 libraries: {', '.join(sorted(missing))}")
+
+              for name in libraries:
+                  with apk.open(name) as library:
+                      header = library.read(20)
+                  # ELF64 little-endian header with e_machine set to EM_AARCH64.
+                  if not (name.startswith("lib/arm64-v8a/")
+                          and header.startswith(b"\x7fELF\x02\x01")
+                          and header[18:20] == b"\xb7\x00"):
+                      sys.exit(f"Unexpected native library: {name}")
+              print(f"Verified {len(libraries)} ARM64 native libraries")
+          PY
+
+      - name: Label baseline test build
+        run: echo '**Baseline test build only.** Uses the checked-in upstream dummy credentials and signing.' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload baseline test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: telegramforkids-arm64-baseline-test-only
+          path: ${{ env.APK_PATH }}
+          if-no-files-found: error
+          retention-days: 7
