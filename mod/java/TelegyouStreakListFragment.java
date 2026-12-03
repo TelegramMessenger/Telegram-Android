@@ -77,6 +77,18 @@ public class TelegyouStreakListFragment extends TelegyouPage {
             list.addView(TelegyouUi.divider(c));
         }
 
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Настройки стриков")));
+        LinearLayout card2 = TelegyouUi.card(c);
+        card2.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Попуп за 2 часа"),
+                TelegyouLang.t("Сообщение, когда стрик заканчивается"),
+                TelegyouStreak.popupsEnabled(), new TelegyouUi.OnBool() {
+            @Override
+            public void on(boolean v) {
+                TelegyouStreak.setPopupsEnabled(v);
+            }
+        }));
+        list.addView(card2);
+
         list.addView(TelegyouUi.note(c, TelegyouLang.t("Стрик работает и с обычными пользователями Telegram: у собеседника самолёт не появится, но стрик ведётся у вас.")));
     }
 }

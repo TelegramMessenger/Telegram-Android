@@ -3,6 +3,9 @@ package org.telegram.messenger;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import android.app.NotificationManager;
+import android.content.Context;
+
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -388,6 +391,69 @@ public class TelegyouStreak {
             onMessage(dialogId, name, fromMe);
             recordStats(dialogId, fromMe, fromMe ? 0 : lastSent(dialogId));
             recordHistory(dialogId);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Последовательно обновить все стрики: проверить обрыв и отметить, что нужен попуп. */
+    public static synchronized void tickAll() {
+        try {
+            long now = System.currentTimeMillis();
+            long deadline = deadlineMs();
+            long twoHours = 2L * 3600 * 1000;
+            for (Entry e : all()) {
+                if (e.days < ACTIVATE_DAYS || e.brokenAt != 0) {
+                    continue;
+                }
+                checkBreak(e.dialogId);
+                Entry fresh = get(e.dialogId);
+                if (fresh == null || fresh.brokenAt != 0 || fresh.days < ACTIVATE_DAYS) {
+                    continue;
+                }
+                long left = deadline - now;
+                if (left < twoHours && left >= 0) {
+                    // уже предупреждали? ключ "warn_" + dialogId + "_" + day
+                    long day = today();
+                    String wk = "warn_" + fresh.dialogId + "_" + day;
+                    if (!prefs().getBoolean(wk, false)) {
+                        prefs().edit().putBoolean(wk, true).apply();
+                        notifyDeadline(fresh, left);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Показать в-апп сообщение о стрике, который заканчивается. */
+    private static void notifyDeadline(Entry e, long left) {
+        try {
+            String msg = "Стрик с " + (e.name != null && e.name.length() > 0 ? e.name : "чатом")
+                    + " заканчивается через " + formatDuration(left) + ". Не забудь написать до полуночи!";
+            NotificationManager nm = (NotificationManager) ApplicationLoader.applicationContext
+                    .getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) {
+                return;
+            }
+            android.app.Notification n = new android.app.Notification.Builder(ApplicationLoader.applicationContext)
+                    .setContentTitle(TelegyouLang.t("Стрик заканчивается"))
+                    .setContentText(msg)
+                    .setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setAutoCancel(true)
+                    .build();
+            nm.notify("telegyou_streak_" + e.dialogId, 700001, n);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Включить/выключить попуп-предупреждения (по умолчанию — включено). */
+    public static boolean popupsEnabled() {
+        return prefs().getBoolean("streak_popups", true);
+    }
+
+    public static void setPopupsEnabled(boolean v) {
+        try {
+            prefs().edit().putBoolean("streak_popups", v).apply();
         } catch (Throwable ignored) {
         }
     }
