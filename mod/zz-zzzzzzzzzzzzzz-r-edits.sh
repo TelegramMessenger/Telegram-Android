@@ -37,10 +37,10 @@ add = to_ascii('''
     public static synchronized Entries all() {
         Entries out = new Entries();
         try {
-            java.util.Map<String, String> all = prefs().getAll();
+            java.util.Map<String, ?> all = prefs().getAll();
             java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.getDefault());
             java.util.List<String[]> sorted = new java.util.ArrayList<>();
-            for (java.util.Map.Entry<String, String> en : all.entrySet()) {
+            for (java.util.Map.Entry<String, ?> en : all.entrySet()) {
                 String k = en.getKey();
                 if (!k.contains("_")) {
                     continue;
@@ -56,7 +56,7 @@ add = to_ascii('''
                 }
                 String arr;
                 try {
-                    arr = en.getValue();
+                    arr = (String) en.getValue();
                     JSONArray ja = new JSONArray(arr);
                     if (ja.length() < 2) {
                         continue;

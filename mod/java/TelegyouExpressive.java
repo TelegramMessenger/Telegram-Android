@@ -229,7 +229,7 @@ public class TelegyouExpressive {
         @Override
         public void draw(Canvas c) {
             Rect b = getBounds();
-            float rad = squareRadius(b.height());
+            float rad = TabsBg.squareRadius(b.height());
             p.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_windowBackgroundWhite), TelegyouTheme.accent(), dark() ? 0.16f : 0.10f));
             p.setAlpha(245);
             p.setShadowLayer(AndroidUtilities.dp(8), 0, AndroidUtilities.dp(2), 0x30000000);
@@ -263,7 +263,7 @@ public class TelegyouExpressive {
             android.graphics.drawable.Drawable bg = bar.getBackground();
             if (bg instanceof android.graphics.drawable.GradientDrawable) {
                 ((android.graphics.drawable.GradientDrawable) bg).setCornerRadii(
-                        new float[]{squareRadius(bar.getMeasuredHeight()), squareRadius(bar.getMeasuredHeight()), 0, 0, 0, 0, 0, 0});
+                        new float[]{TabsBg.squareRadius(bar.getMeasuredHeight()), TabsBg.squareRadius(bar.getMeasuredHeight()), 0, 0, 0, 0, 0, 0});
             }
         } catch (Throwable ignored) {
         }

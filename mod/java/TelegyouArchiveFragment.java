@@ -12,6 +12,7 @@ import android.widget.TextView;
 import org.json.JSONObject;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.TelegyouDeletedArchive;
+import org.telegram.messenger.TelegyouTheme;
 import org.telegram.messenger.Utilities;
 
 import java.util.ArrayList;
