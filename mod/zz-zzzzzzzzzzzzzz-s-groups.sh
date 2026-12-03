@@ -9,6 +9,7 @@ B = "TMessagesProj/src/main/java/org/telegram/"
 install("TelegyouSecurityFragment.java", B + "ui/")
 install("TelegyouEditsFragment.java", B + "ui/")
 install("TelegyouSettingsFragment.java", B + "ui/")
+install("TelegyouPluginsFragment.java", B + "ui/")
 install("TelegyouDesignSwitch.java", B + "messenger/")
 print("groups: фрагменты и переключатель установлены")
 PY

@@ -43,9 +43,40 @@ public class TelegyouTheme {
 
     public static int accentIndex() {
         try {
+            if (prefs().getBoolean("accent_auto", false)) {
+                return autoAccent();
+            }
             return clamp(prefs().getInt("accent", 0), ACCENTS.length);
         } catch (Throwable t) {
             return 0;
+        }
+    }
+
+    public static boolean accentAuto() {
+        try {
+            return prefs().getBoolean("accent_auto", false);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    public static void setAccentAuto(boolean on) {
+        try {
+            prefs().edit().putBoolean("accent_auto", on).apply();
+        } catch (Throwable ignored) {
+        }
+        version++;
+    }
+
+    /** Акцент, подходящий текущей теме (тёмная/светлая). */
+    public static int autoAccent() {
+        try {
+            android.content.res.Resources res = ApplicationLoader.applicationContext.getResources();
+            boolean dark = (res.getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                    == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+            return dark ? 0xFF9B5CFF : 0xFF38BDF8;
+        } catch (Throwable t) {
+            return ACCENTS[0];
         }
     }
 
@@ -1736,6 +1767,17 @@ public class TelegyouLookFragment extends TelegyouPage {
 
         // ---- цвет
         list.addView(TelegyouUi.section(c, "Цвет"));
+        LinearLayout autoCard = TelegyouUi.card(c);
+        autoCard.addView(new TelegyouUi.SwitchRow(c, "Цвет как у системы",
+                "Цвет мода подбирается под тёмную или светлую тему Telegram",
+                TelegyouTheme.accentAuto(), new TelegyouUi.OnBool() {
+            @Override
+            public void on(boolean v) {
+                TelegyouTheme.setAccentAuto(v);
+                apply();
+            }
+        }));
+        list.addView(autoCard);
         LinearLayout colors = TelegyouUi.card(c);
         colors.addView(grid(c, 3, TelegyouTheme.ACCENTS.length, false));
         list.addView(colors);
