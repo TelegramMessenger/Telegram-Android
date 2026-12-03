@@ -149,6 +149,11 @@ public class TelegyouExpressive {
             this.margin = margin;
         }
 
+        /** Радиус «более квадратного, но со скруглёнными углами» для M3 Expressive. */
+        public static float squareRadius(float heightDp) {
+            return Math.max(AndroidUtilities.dp(10), heightDp * 0.42f);
+        }
+
         @Override
         public void draw(Canvas c) {
             Rect b = getBounds();
@@ -199,6 +204,68 @@ public class TelegyouExpressive {
         @Override
         public int getOpacity() {
             return android.graphics.PixelFormat.TRANSLUCENT;
+        }
+    }
+
+    // ---- папки (FilterTabsView) ----
+
+    /** Стиль M3 Expressive для строки папок: квадратные табы с закруглёнными углами. */
+    public static void styleFolders(android.view.ViewGroup folders) {
+        if (folders == null || !design()) {
+            return;
+        }
+        folders.setBackground(new FoldersBg(folders));
+    }
+
+    private static class FoldersBg extends android.graphics.drawable.Drawable {
+        private final android.view.ViewGroup host;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+
+        FoldersBg(android.view.ViewGroup host) {
+            this.host = host;
+        }
+
+        @Override
+        public void draw(Canvas c) {
+            Rect b = getBounds();
+            float rad = squareRadius(b.height());
+            p.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_windowBackgroundWhite), TelegyouTheme.accent(), dark() ? 0.16f : 0.10f));
+            p.setAlpha(245);
+            p.setShadowLayer(AndroidUtilities.dp(8), 0, AndroidUtilities.dp(2), 0x30000000);
+            r.set(b.left, b.top, b.right, b.bottom);
+            c.drawRoundRect(r, rad, rad, p);
+            p.clearShadowLayer();
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+        }
+
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter cf) {
+        }
+
+        @Override
+        public int getOpacity() {
+            return android.graphics.PixelFormat.TRANSLUCENT;
+        }
+    }
+
+    // ---- шапка (ActionBar) ----
+
+    /** Меньше прозрачности и квадратные скруглённые углы для шапки списка чатов. */
+    public static void styleHeader(android.view.ViewGroup bar) {
+        if (bar == null || !design()) {
+            return;
+        }
+        try {
+            android.graphics.drawable.Drawable bg = bar.getBackground();
+            if (bg instanceof android.graphics.drawable.GradientDrawable) {
+                ((android.graphics.drawable.GradientDrawable) bg).setCornerRadii(
+                        new float[]{squareRadius(bar.getMeasuredHeight()), squareRadius(bar.getMeasuredHeight()), 0, 0, 0, 0, 0, 0});
+            }
+        } catch (Throwable ignored) {
         }
     }
 
