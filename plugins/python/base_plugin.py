@@ -76,6 +76,9 @@ class MethodReplacement(XposedHook):
         return None
 
 
+SETTINGS_DIR = None  # задаёт telegyou_plugins.load_all
+
+
 def _not_yet(what):
     android_utils.log("Telegyou: '%s' will be supported in a later stage" % what)
     return None
@@ -128,7 +131,8 @@ class BasePlugin:
         return _not_yet("add_hook")
 
     def add_on_send_message_hook(self, priority=0):
-        return _not_yet("add_on_send_message_hook")
+        self._send_hook = True
+        return None
 
     def hook_method(self, method, hook, priority=10):
         return _not_yet("hook_method")
@@ -149,11 +153,34 @@ class BasePlugin:
         return False
 
     # --- настройки
+    def _settings_path(self):
+        import os
+        d = os.path.join(SETTINGS_DIR or ".", "settings")
+        os.makedirs(d, exist_ok=True)
+        return os.path.join(d, "%s.json" % (self.id or self.__class__.__name__))
+
+    def _load_settings(self):
+        import json
+        try:
+            with open(self._settings_path(), encoding="utf-8") as f:
+                self._settings = json.load(f)
+        except Exception:
+            self._settings = {}
+
     def get_setting(self, key, default=None):
         return self._settings.get(key, default)
 
     def set_setting(self, key, value, reload_settings=False):
+        import json
         self._settings[key] = value
+        try:
+            with open(self._settings_path(), "w", encoding="utf-8") as f:
+                json.dump(self._settings, f, ensure_ascii=False)
+        except Exception as e:
+            android_utils.log("settings save: %s" % e)
+
+    def get_all_settings(self):
+        return dict(self._settings)
 
     def log(self, message):
         android_utils.log("[%s] %s" % (self.id or self.__class__.__name__, message))

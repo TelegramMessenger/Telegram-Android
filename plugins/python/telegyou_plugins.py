@@ -63,6 +63,7 @@ def _finish(module, meta, pid):
     inst = cls()
     inst.id = pid
     inst.name = str(meta.get("name", pid))
+    inst._load_settings()
     inst.on_plugin_load()
     _loaded[pid] = (module, inst)
 
@@ -199,6 +200,7 @@ def _load_elyx(root, refmap, meta, entry):
 def load_all(folder, disabled_json="[]"):
     """Загружает все включённые плагины из папки. Возвращает JSON со списком."""
     disabled = set(json.loads(disabled_json or "[]"))
+    base_plugin.SETTINGS_DIR = folder
     all_off = "*" in disabled
     for pid in list(_loaded):
         _unload(pid)
@@ -256,3 +258,66 @@ def engine_info():
 
 def logs():
     return android_utils.get_logs()
+
+
+# ---------- настройки плагинов (create_settings) ----------
+
+def _items(pid):
+    item = _loaded.get(pid)
+    if not item:
+        return None, []
+    inst = item[1]
+    try:
+        return inst, list(inst.create_settings() or [])
+    except Exception:
+        android_utils.log(traceback.format_exc())
+        return inst, []
+
+
+def settings_json(pid):
+    inst, items = _items(pid)
+    out = []
+    for i, it in enumerate(items):
+        t = getattr(it, "type", it.__class__.__name__.lower())
+        d = {"i": i, "type": t, "text": str(getattr(it, "text", "") or ""),
+             "subtext": str(getattr(it, "subtext", "") or "")}
+        key = getattr(it, "key", None)
+        if key is not None:
+            d["key"] = key
+            d["value"] = inst.get_setting(key, getattr(it, "default", None))
+        if t == "selector":
+            d["items"] = [str(x) for x in (getattr(it, "items", []) or [])]
+        if t == "text":
+            d["clickable"] = bool(getattr(it, "on_click", None))
+            d["accent"] = bool(getattr(it, "accent", False))
+            d["red"] = bool(getattr(it, "red", False))
+        out.append(d)
+    return json.dumps(out, ensure_ascii=False)
+
+
+def set_setting(pid, key, value_json):
+    inst, items = _items(pid)
+    if inst is None:
+        return
+    value = json.loads(value_json)
+    inst.set_setting(key, value)
+    for it in items:
+        if getattr(it, "key", None) == key and getattr(it, "on_change", None):
+            try:
+                it.on_change(value)
+            except Exception:
+                android_utils.log(traceback.format_exc())
+
+
+def click_setting(pid, index):
+    inst, items = _items(pid)
+    if 0 <= index < len(items):
+        cb = getattr(items[index], "on_click", None)
+        if cb:
+            try:
+                try:
+                    cb(None)
+                except TypeError:
+                    cb()
+            except Exception:
+                android_utils.log(traceback.format_exc())

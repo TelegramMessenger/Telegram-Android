@@ -119,8 +119,79 @@ public class NotificationsService extends Service {
         }
     }
 
-    /** Настроение: {рожица, текст}. */
+    // ---------- характер ----------
+    public static final String[] CHARACTERS = {"Добряк", "Соня", "Озорник", "Ворчун", "Обжора", "Скромник"};
+    public static final String[] CHARACTER_INFO = {
+            "Всегда рад тебе и редко грустит",
+            "Любит поспать: рано засыпает, поздно встаёт и дремлет днём",
+            "Непоседа: хочет играть и шалит",
+            "Ворчит, но на самом деле тебя любит",
+            "Постоянно думает о еде",
+            "Стесняется, но очень ценит внимание"
+    };
+    private static final String[][] CHAR_IDLE = {
+            {"Улыбается тебе", "Обнимашки?", "Сегодня отличный день!"},
+            {"Дремлет на солнышке", "Зевает и потягивается", "Ищет, где бы прилечь"},
+            {"Прыгает по экрану!", "Что-то задумал…", "Догони меня!"},
+            {"Хмм. Ну, привет", "Опять ты? Ладно, сиди", "Ворчит себе под нос"},
+            {"Мечтает о пирожке", "А что у нас на обед?", "Чем это пахнет?"},
+            {"Тихонько выглядывает", "Краснеет от смущения", "Рад, что ты здесь"}
+    };
+
+    public static int character(Context c) {
+        int v = prefs(c).getInt("character", 0);
+        return v < 0 || v >= CHARACTERS.length ? 0 : v;
+    }
+
+    public static void setCharacter(Context c, int v) {
+        prefs(c).edit().putInt("character", v).apply();
+        send(c, ACT_REFRESH);
+    }
+
+    /** Настроение с учётом характера и времени суток: вечером сонный, ночью спит. */
     public static String[] mood(Context c) {
+        SharedPreferences sp = prefs(c);
+        int ch = character(c);
+        long now = System.currentTimeMillis();
+        long actMin = (now - sp.getLong("act_time", 0)) / 60000L;
+        long feedMin = (now - sp.getLong("last_feed", now)) / 60000L;
+        Calendar cal = Calendar.getInstance();
+        int hour = cal.get(Calendar.HOUR_OF_DAY);
+        int min = cal.get(Calendar.MINUTE);
+        boolean active = actMin < 3;
+        int sleepFrom = ch == 1 ? 22 : ch == 2 ? 24 : 23;
+        int wakeAt = ch == 1 ? 9 : ch == 2 ? 7 : 7;
+        boolean asleep = hour >= sleepFrom || hour < wakeAt;
+        boolean sleepy = !asleep && (hour >= sleepFrom - 2 || (ch == 1 && hour >= 14 && hour < 15));
+        if (!active) {
+            if (asleep) {
+                String[] t = {"Сладко спит", "Крепко спит и видит сны", "Спит, но дёргает лапкой — снится игра", "Спит и ворчит во сне", "Спит, и ему снится торт", "Спит, свернувшись клубочком"};
+                return new String[]{(min % 2 == 0) ? "(-.-) zZ" : "(-_-) zzZ", t[ch]};
+            }
+            if (sleepy) {
+                String[] t = {"Сонный, скоро спать", "Глаза слипаются…", "Не хочет спать, но зевает", "Сонный и ещё более ворчливый", "Перед сном перекусить бы", "Тихонько зевает"};
+                return new String[]{"(￣o￣) .zZ", t[ch]};
+            }
+            if (ch == 4 && feedMin > 3 * 60) {
+                return new String[]{"(°ロ°)", "Требует еды! Срочно!"};
+            }
+        }
+        String[] m = moodBase(c);
+        if (!active && ("Всё хорошо".equals(m[1]) || "Скучает".equals(m[1]) || "Хочет поиграть".equals(m[1]) || "Думает о чём-то важном".equals(m[1]))) {
+            String[] idle = CHAR_IDLE[ch];
+            return new String[]{m[0], idle[(hour + cal.get(Calendar.DAY_OF_YEAR)) % idle.length]};
+        }
+        if (active && ch == 3 && "pet".equals(sp.getString("act", ""))) {
+            return new String[]{"(¬_¬)", "Ну ладно… можно ещё погладить"};
+        }
+        if (active && ch == 5 && "pet".equals(sp.getString("act", ""))) {
+            return new String[]{"(⁄ ⁄>⁄ ▽ ⁄<⁄ ⁄)", "Смущённо мурлычет"};
+        }
+        return m;
+    }
+
+    /** Базовое настроение: {рожица, текст}. */
+    public static String[] moodBase(Context c) {
         SharedPreferences sp = prefs(c);
         long now = System.currentTimeMillis();
         long lastPet = sp.getLong("last", 0);

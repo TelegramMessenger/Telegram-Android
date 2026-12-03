@@ -68,19 +68,22 @@ for key, src, alias, name in ICONS:
         done.append((key, alias, name, c1, c2))
         crop_classic = crop
     else:
-        # адаптивная иконка: картинка целиком в фоне
-        bg = crop.resize((432, 432), Image.LANCZOS).filter(ImageFilter.GaussianBlur(18))
-        bg.paste(crop.resize((320, 320), Image.LANCZOS), (56, 56))
-        bg.save(RES + "mipmap-xxxhdpi/tgy_ic_%s_bg.webp" % key, quality=88)
-        rounded(crop.resize((192, 192), Image.LANCZOS), 0.225).save(RES + "mipmap-xxxhdpi/tgy_ic_%s.png" % key, optimize=True)
-        circle(crop.resize((192, 192), Image.LANCZOS)).save(RES + "mipmap-xxxhdpi/tgy_ic_%s_round.png" % key, optimize=True)
+        # адаптивная иконка как у основной: чёрный фон + вся картинка 285/432 (не больше «Классики»)
+        full = rounded(im.resize((1024, 1024), Image.LANCZOS), 0.225)
+        corner = im.getpixel((3, 3))
+        Image.new("RGB", (432, 432), corner).save(RES + "mipmap-xxxhdpi/tgy_ic_%s_bg.webp" % key, quality=92)
+        fg = Image.new("RGBA", (432, 432), (0, 0, 0, 0))
+        fg.paste(full.resize((285, 285), Image.LANCZOS), ((432 - 285) // 2, (432 - 285) // 2))
+        fg.save(RES + "mipmap-xxxhdpi/tgy_ic_%s_fg.png" % key, optimize=True)
+        rounded(im.resize((192, 192), Image.LANCZOS), 0.225).save(RES + "mipmap-xxxhdpi/tgy_ic_%s.png" % key, optimize=True)
+        circle(im.resize((192, 192), Image.LANCZOS)).save(RES + "mipmap-xxxhdpi/tgy_ic_%s_round.png" % key, optimize=True)
         xml = ('<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
                '    <background android:drawable="@mipmap/tgy_ic_%s_bg" />\n'
-               '    <foreground android:drawable="@android:color/transparent" />\n</adaptive-icon>\n') % key
+               '    <foreground android:drawable="@mipmap/tgy_ic_%s_fg" />\n</adaptive-icon>\n') % (key, key)
         open(RES + "mipmap-anydpi-v26/tgy_ic_%s.xml" % key, "w").write(xml)
         open(RES + "mipmap-anydpi-v26/tgy_ic_%s_round.xml" % key, "w").write(xml)
         done.append((key, alias, name, c1, c2))
-    rounded(crop.resize((384, 384), Image.LANCZOS), 0.225).save(RES + "drawable-nodpi/tgy_ic_%s_preview.webp" % key, quality=90)
+    rounded(im.resize((384, 384), Image.LANCZOS), 0.225).save(RES + "drawable-nodpi/tgy_ic_%s_preview.webp" % key, quality=90)
 print("icons: картинки готовы:", len(done))
 
 # Манифест: alias для каждой новой иконки
@@ -123,6 +126,7 @@ public class TelegyouIcons {
 ''' % "\n".join(rows)
 open(B + "messenger/TelegyouIcons.java", "w", encoding="ascii").write(to_ascii(java))
 install("TelegyouIconFragment.java", B + "ui/")
+install("TelegyouIconFx.java", B + "ui/")
 
 # Telegram: «Иконка приложения» в «Оформлении» -> наша карточка со своей страницей
 p = B + "ui/ThemeActivity.java"

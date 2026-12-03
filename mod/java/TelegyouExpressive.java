@@ -74,26 +74,140 @@ public class TelegyouExpressive {
         list.addItemDecoration(new Cards());
     }
 
-    private static final ViewOutlineProvider OUTLINE = new ViewOutlineProvider() {
-        @Override
-        public void getOutline(View view, Outline outline) {
-            int g = AndroidUtilities.dp(GAP);
-            outline.setRoundRect(0, g, view.getWidth(), view.getHeight() - g, AndroidUtilities.dp(RADIUS));
-        }
-    };
+    private static final float SIDE = 10, GAP = 1.5f, RADIUS = 26, INNER = 8;
 
-    private static final float SIDE = 8, GAP = 2.5f, RADIUS = 22;
+    // форма карточки зависит от места в группе: верх / середина / низ / одиночная
+    private static final int POS_SINGLE = 0, POS_TOP = 1, POS_MID = 2, POS_BOTTOM = 3;
+    private static final int TAG_POS = 0x7e1e9002;
+
+    private static final ViewOutlineProvider[] OUTLINES = new ViewOutlineProvider[4];
+
+    static {
+        for (int i = 0; i < 4; i++) {
+            final int pos = i;
+            OUTLINES[i] = new ViewOutlineProvider() {
+                @Override
+                public void getOutline(View view, Outline outline) {
+                    int g = AndroidUtilities.dp(GAP);
+                    int R = AndroidUtilities.dp(RADIUS);
+                    int w = view.getWidth(), h = view.getHeight();
+                    if (pos == POS_TOP) {
+                        outline.setRoundRect(0, g, w, h + R, R);
+                    } else if (pos == POS_BOTTOM) {
+                        outline.setRoundRect(0, -R, w, h - g, R);
+                    } else if (pos == POS_MID) {
+                        outline.setRoundRect(0, g, w, h - g, AndroidUtilities.dp(INNER));
+                    } else {
+                        outline.setRoundRect(0, g, w, h - g, R);
+                    }
+                }
+            };
+        }
+    }
+
+    private static boolean dark() {
+        return ColorUtils.calculateLuminance(Theme.getColor(Theme.key_windowBackgroundWhite)) < 0.35;
+    }
 
     /** Тональный цвет карточки (surface container) из фона и акцента. */
     public static int cardColor() {
         int bg = Theme.getColor(Theme.key_windowBackgroundWhite);
-        boolean dark = ColorUtils.calculateLuminance(bg) < 0.35;
-        return ColorUtils.blendARGB(bg, TelegyouTheme.accent(), dark ? 0.10f : 0.06f);
+        return ColorUtils.blendARGB(bg, TelegyouTheme.accent(), dark() ? 0.11f : 0.07f);
+    }
+
+    /** Непрочитанный чат — насыщеннее (secondary container). */
+    public static int unreadColor() {
+        int bg = Theme.getColor(Theme.key_windowBackgroundWhite);
+        return ColorUtils.blendARGB(bg, TelegyouTheme.accent(), dark() ? 0.24f : 0.17f);
+    }
+
+    /** Закреплённый чат — промежуточный тон. */
+    public static int pinnedColor() {
+        int bg = Theme.getColor(Theme.key_windowBackgroundWhite);
+        return ColorUtils.blendARGB(bg, TelegyouTheme.accent(), dark() ? 0.16f : 0.11f);
+    }
+
+    // ---- нижняя панель (вкладки) ----
+
+    /** Нижняя панель в стиле M3 Expressive: тональный контейнер и акцентная «таблетка» под выбранной вкладкой. */
+    public static void styleTabs(final android.view.ViewGroup tabs, android.graphics.drawable.Drawable original, int marginDp) {
+        if (tabs == null || !design()) {
+            return;
+        }
+        tabs.setBackground(new TabsBg(tabs, AndroidUtilities.dp(marginDp)));
+    }
+
+    private static class TabsBg extends android.graphics.drawable.Drawable {
+        private final android.view.ViewGroup host;
+        private final int margin;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+        private float curX = -1, curW;
+
+        TabsBg(android.view.ViewGroup host, int margin) {
+            this.host = host;
+            this.margin = margin;
+        }
+
+        @Override
+        public void draw(Canvas c) {
+            Rect b = getBounds();
+            r.set(b.left + margin, b.top + margin, b.right - margin, b.bottom - margin);
+            float rad = r.height() / 2f;
+            p.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_windowBackgroundWhite), TelegyouTheme.accent(), dark() ? 0.18f : 0.12f));
+            p.setAlpha(250);
+            p.setShadowLayer(AndroidUtilities.dp(10), 0, AndroidUtilities.dp(3), 0x40000000);
+            c.drawRoundRect(r, rad, rad, p);
+            p.clearShadowLayer();
+            View sel = null;
+            for (int i = 0; i < host.getChildCount(); i++) {
+                View ch = host.getChildAt(i);
+                if (ch.getVisibility() == View.VISIBLE && ch instanceof org.telegram.ui.Components.glass.GlassTabView
+                        && ((org.telegram.ui.Components.glass.GlassTabView) ch).isTabSelected()) {
+                    sel = ch;
+                    break;
+                }
+            }
+            if (sel != null) {
+                float tx = sel.getLeft() + sel.getTranslationX() + AndroidUtilities.dp(4);
+                float tw = sel.getWidth() - AndroidUtilities.dp(8);
+                if (curX < 0) {
+                    curX = tx;
+                    curW = tw;
+                } else {
+                    curX += (tx - curX) * 0.25f;
+                    curW += (tw - curW) * 0.25f;
+                }
+                float top = sel.getTop() + AndroidUtilities.dp(5), bottom = sel.getBottom() - AndroidUtilities.dp(5);
+                p.setColor(ColorUtils.setAlphaComponent(TelegyouTheme.accent(), dark() ? 90 : 70));
+                r.set(curX, top, curX + curW, bottom);
+                c.drawRoundRect(r, r.height() / 2f, r.height() / 2f, p);
+                if (Math.abs(tx - curX) > 0.5f || Math.abs(tw - curW) > 0.5f) {
+                    host.postInvalidateOnAnimation();
+                }
+            }
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+        }
+
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter cf) {
+        }
+
+        @Override
+        public int getOpacity() {
+            return android.graphics.PixelFormat.TRANSLUCENT;
+        }
     }
 
     private static class Cards extends RecyclerView.ItemDecoration {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
+        private final android.graphics.Path path = new android.graphics.Path();
+        private final float[] radii = new float[8];
         private Boolean lastOn;
 
         @Override
@@ -104,20 +218,29 @@ public class TelegyouExpressive {
                 out.set(s, 0, s, 0);
             } else {
                 out.set(0, 0, 0, 0);
+                setClip(view, -1);
             }
-            setClip(view, on);
         }
 
-        private void setClip(View v, boolean on) {
-            if (on) {
-                if (v.getOutlineProvider() != OUTLINE) {
-                    v.setOutlineProvider(OUTLINE);
+        private void setClip(View v, int pos) {
+            if (pos >= 0) {
+                if (v.getOutlineProvider() != OUTLINES[pos]) {
+                    v.setOutlineProvider(OUTLINES[pos]);
                     v.setClipToOutline(true);
                 }
-            } else if (v.getOutlineProvider() == OUTLINE) {
-                v.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
-                v.setClipToOutline(false);
+            } else {
+                for (ViewOutlineProvider o : OUTLINES) {
+                    if (v.getOutlineProvider() == o) {
+                        v.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
+                        v.setClipToOutline(false);
+                        break;
+                    }
+                }
             }
+        }
+
+        private static boolean card(View v) {
+            return v instanceof DialogCell && v.getVisibility() == View.VISIBLE;
         }
 
         @Override
@@ -132,28 +255,57 @@ public class TelegyouExpressive {
                 });
             }
             lastOn = on;
+            int n = parent.getChildCount();
             if (!on) {
-                for (int i = 0, n = parent.getChildCount(); i < n; i++) {
-                    setClip(parent.getChildAt(i), false);
+                for (int i = 0; i < n; i++) {
+                    setClip(parent.getChildAt(i), -1);
                 }
                 return;
             }
-            paint.setColor(cardColor());
-            int base = paint.getAlpha();
+            // дети RecyclerView идут не по порядку — сортируем по высоте
+            View[] views = new View[n];
+            for (int i = 0; i < n; i++) {
+                views[i] = parent.getChildAt(i);
+            }
+            java.util.Arrays.sort(views, new java.util.Comparator<View>() {
+                @Override
+                public int compare(View a, View b) {
+                    return Float.compare(a.getTop() + a.getTranslationY(), b.getTop() + b.getTranslationY());
+                }
+            });
             int g = AndroidUtilities.dp(GAP);
-            float r = AndroidUtilities.dp(RADIUS);
-            for (int i = 0, n = parent.getChildCount(); i < n; i++) {
-                View v = parent.getChildAt(i);
-                if (!(v instanceof DialogCell) || v.getVisibility() != View.VISIBLE) {
+            float R = AndroidUtilities.dp(RADIUS), r = AndroidUtilities.dp(INNER);
+            int slop = AndroidUtilities.dp(3);
+            for (int i = 0; i < n; i++) {
+                View v = views[i];
+                if (!card(v)) {
                     continue;
                 }
-                setClip(v, true);
                 float ty = v.getTranslationY();
+                boolean prev = i > 0 && card(views[i - 1]) && Math.abs(views[i - 1].getBottom() + views[i - 1].getTranslationY() - (v.getTop() + ty)) < slop;
+                boolean next = i < n - 1 && card(views[i + 1]) && Math.abs(views[i + 1].getTop() + views[i + 1].getTranslationY() - (v.getBottom() + ty)) < slop;
+                int pos = prev && next ? POS_MID : prev ? POS_BOTTOM : next ? POS_TOP : POS_SINGLE;
+                setClip(v, pos);
+                float top = prev ? r : R, bot = next ? r : R;
+                radii[0] = radii[1] = radii[2] = radii[3] = top;
+                radii[4] = radii[5] = radii[6] = radii[7] = bot;
                 rect.set(v.getLeft(), v.getTop() + ty + g, v.getRight(), v.getBottom() + ty - g);
-                paint.setAlpha((int) (base * v.getAlpha()));
-                c.drawRoundRect(rect, r, r, paint);
+                path.reset();
+                path.addRoundRect(rect, radii, android.graphics.Path.Direction.CW);
+                DialogCell dc = (DialogCell) v;
+                boolean unread = dc.getHasUnread() && !dc.getIsMuted();
+                paint.setColor(unread ? unreadColor() : dc.getIsPinned() ? pinnedColor() : cardColor());
+                paint.setAlpha((int) (255 * v.getAlpha()));
+                c.drawPath(path, paint);
+                if (unread) {
+                    // акцентная полоска слева у непрочитанных
+                    bar.setColor(TelegyouTheme.accent());
+                    bar.setAlpha((int) (255 * v.getAlpha()));
+                    float cy = rect.centerY();
+                    float bh = AndroidUtilities.dp(18);
+                    c.drawRoundRect(rect.left + AndroidUtilities.dp(3), cy - bh, rect.left + AndroidUtilities.dp(6.5f), cy + bh, AndroidUtilities.dp(2), AndroidUtilities.dp(2), bar);
+                }
             }
-            paint.setAlpha(base);
         }
     }
 }

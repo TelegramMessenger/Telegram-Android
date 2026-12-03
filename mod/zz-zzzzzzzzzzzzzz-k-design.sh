@@ -1,7 +1,7 @@
 #!/bin/bash
 # Дизайн Telegyou (Material 3 Expressive в списке чатов) + переключатель + плитки «Дизайн» и «Расшифровка».
 python3 - <<'PY'
-import sys
+import sys, os
 sys.path.insert(0, "mod")
 from _ascii import to_ascii, install
 B = "TMessagesProj/src/main/java/org/telegram/"
@@ -62,4 +62,20 @@ else:
         print("WARNING design: место для плитки «Дизайн» не найдено")
     open(p, "w", encoding="utf-8").write(s)
     print("design: плиток добавлено =", n)
+
+# Нижняя панель вкладок: стиль M3 Expressive (тональный контейнер + акцентная таблетка)
+p = B + "ui/MainTabsActivity.java"
+if os.path.exists(p):
+    s = open(p, encoding="utf-8").read()
+    a = "        tabsView.setBackground(tabsViewBackground);\n"
+    if "TelegyouExpressive.styleTabs" in s:
+        print("design: нижняя панель уже готова")
+    elif s.count(a) != 1:
+        print("WARNING design: место нижней панели не найдено")
+    else:
+        s = s.replace(a, a + "        org.telegram.messenger.TelegyouExpressive.styleTabs(tabsView, tabsViewBackground, DialogsActivity.MAIN_TABS_MARGIN);\n", 1)
+        open(p, "w", encoding="utf-8").write(s)
+        print("design: нижняя панель M3 Expressive")
+else:
+    print("WARNING design: MainTabsActivity.java не найден")
 PY

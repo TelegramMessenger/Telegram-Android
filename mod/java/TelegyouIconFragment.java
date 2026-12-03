@@ -38,6 +38,7 @@ public class TelegyouIconFragment extends TelegyouPage {
     private TextView save;
     private final View[] cells = new View[TelegyouIcons.LIST.length];
     private ValueAnimator colorAnim;
+    private TelegyouIconFx fx;
 
     @Override
     protected String pageTitle() {
@@ -162,6 +163,9 @@ public class TelegyouIconFragment extends TelegyouPage {
         heroBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, heroColors);
         heroBg.setCornerRadius(TelegyouUi.dp(32));
         hero.setBackground(heroBg);
+        hero.setClipToOutline(true);
+        fx = new TelegyouIconFx(c);
+        hero.addView(fx, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         LinearLayout heroIn = new LinearLayout(c);
         heroIn.setOrientation(LinearLayout.VERTICAL);
         heroIn.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -271,6 +275,9 @@ public class TelegyouIconFragment extends TelegyouPage {
     private void update(boolean animated) {
         Context c = getParentActivity() != null ? getParentActivity() : ApplicationLoader.applicationContext;
         bigIcon.setImageDrawable(preview(c, selected));
+        if (fx != null) {
+            fx.setKey(TelegyouIcons.LIST[selected][0]);
+        }
         bigName.setText(name(selected));
         bigState.setText(selected == current ? TelegyouLang.t("Сейчас на рабочем столе") : TelegyouLang.t("Предпросмотр"));
         save.setAlpha(selected == current ? 0.45f : 1f);
