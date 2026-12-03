@@ -442,7 +442,7 @@ public class DialogsBotsAdapter extends UniversalAdapter {
 
         public boolean loading;
         private boolean cacheLoaded;
-        private boolean endReached;
+        private boolean endReached = !ConnectionsManager.PUBLIC_DISCOVERY_ENABLED;
 
         private long cacheTime;
         private String lastOffset;

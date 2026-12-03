@@ -3132,8 +3132,7 @@ public class StoriesController {
 
         @Override
         public boolean load(boolean force, int count, List<Integer> ids) {
-            if (loading) return false;
-            if (last_offset == null) return false;
+            if (!ConnectionsManager.PUBLIC_DISCOVERY_ENABLED || loading || last_offset == null) return false;
 
             TL_stories.TL_stories_searchPosts req = new TL_stories.TL_stories_searchPosts();
             req.offset = last_offset;

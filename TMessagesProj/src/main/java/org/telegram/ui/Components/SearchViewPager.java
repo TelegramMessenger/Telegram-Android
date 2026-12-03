@@ -42,6 +42,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.UserConfig;
+import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
@@ -736,7 +737,7 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
         } else if (view == searchContainer) {
             if (dialogId == 0 && communityId == 0 && minDate == 0 && maxDate == 0 || forumDialogId != 0) {
                 lastSearchScrolledToTop = false;
-                dialogsSearchAdapter.searchDialogs(query, includeFolder ? 1 : 0, true);
+                dialogsSearchAdapter.searchDialogs(query, includeFolder ? 1 : 0, ConnectionsManager.PUBLIC_DISCOVERY_ENABLED);
                 dialogsSearchAdapter.setFiltersDelegate(filteredSearchViewDelegate, false);
                 noMediaFiltersSearchView.animate().setListener(null).cancel();
                 noMediaFiltersSearchView.setDelegate(null, false);
@@ -836,7 +837,7 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
             tabsView.scrollToTab(0, 0);
         }
         if (dialogsSearchAdapter != null) {
-            dialogsSearchAdapter.searchDialogs(lastSearchString, includeFolder() ? 1 : 0, true);
+            dialogsSearchAdapter.searchDialogs(lastSearchString, includeFolder() ? 1 : 0, ConnectionsManager.PUBLIC_DISCOVERY_ENABLED);
         }
     }
 
@@ -1460,7 +1461,12 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
     }
 
     public void showDownloads() {
-        setPosition((expandedPublicPosts ? 1 : 0) + 5);
+        for (int i = 0; i < viewPagerAdapter.items.size(); i++) {
+            if (viewPagerAdapter.items.get(i).type == ViewPagerAdapter.DOWNLOADS_TYPE) {
+                setPosition(i);
+                return;
+            }
+        }
     }
 
     public int getPositionForType(int initialSearchType) {
@@ -1541,7 +1547,9 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
             }
             items.add(new Item(CHANNELS_TYPE));
             items.add(new Item(BOTS_TYPE));
-            items.add(new Item(POSTS_TYPE));
+            if (ConnectionsManager.PUBLIC_DISCOVERY_ENABLED) {
+                items.add(new Item(POSTS_TYPE));
+            }
             if (!showOnlyDialogsAdapter) {
                 Item item = new Item(FILTER_TYPE);
                 item.filterIndex = 0;

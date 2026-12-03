@@ -172,7 +172,7 @@ public class SelectAudioAlert extends BottomSheetWithRecyclerListView implements
                     }
                     if (!TextUtils.equals(lastLoadingGlobalAudioQuery, query == null ? "" : query)) {
                         cancelLoadingGlobalAudio();
-                        willLoadGlobalAudio = query != null && query.length() > 3 && !TextUtils.isEmpty(MessagesController.getInstance(currentAccount).config.musicSearchUsername.get());
+                        willLoadGlobalAudio = query != null && query.length() > 3 && !TextUtils.isEmpty(MessagesController.getInstance(currentAccount).config.getMusicSearchUsername());
                     }
 
 //                    if (!TextUtils.isEmpty(lastQuery) && TextUtils.isEmpty(query)) {
@@ -559,7 +559,7 @@ public class SelectAudioAlert extends BottomSheetWithRecyclerListView implements
     }
     private Runnable loadGlobalAudioRunnable = this::loadGlobalAudio;
     private void loadGlobalAudio() {
-        final String botUsername = MessagesController.getInstance(currentAccount).config.musicSearchUsername.get();
+        final String botUsername = MessagesController.getInstance(currentAccount).config.getMusicSearchUsername();
         if (TextUtils.isEmpty(botUsername)) return;
 
         if (!TextUtils.equals(lastLoadingGlobalAudioQuery, query == null ? "" : query)) {
