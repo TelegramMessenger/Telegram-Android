@@ -15,6 +15,7 @@ import androidx.collection.LongSparseArray;
 import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.SQLite.SQLitePreparedStatement;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.ContactsController;
@@ -295,7 +296,7 @@ public class SearchAdapterHelper {
                     phoneSearchMap.put(user.id, user);
                 }
             }
-            if (!hasFullMatch) {
+            if (RestrictedAccess.CONTACT_ADD_ENABLED && !hasFullMatch) {
                 phonesSearch.add("section");
                 phonesSearch.add(phone);
             }

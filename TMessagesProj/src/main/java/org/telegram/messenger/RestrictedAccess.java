@@ -2,11 +2,24 @@ package org.telegram.messenger;
 
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.tl.TL_account;
+import org.telegram.tgnet.tl.TL_bots;
+import org.telegram.tgnet.tl.TL_chatlists;
 import org.telegram.tgnet.tl.TL_ephemeral;
 import org.telegram.tgnet.tl.TL_phone;
+import org.telegram.tgnet.tl.TL_stars;
 
 /** Conversation access based on the account's synchronized Telegram contacts and chats. */
 public final class RestrictedAccess {
+    public static final boolean CONTACT_ADD_ENABLED = false;
+    public static final boolean CHAT_JOIN_ENABLED = false;
+    public static final boolean CHAT_CREATION_ENABLED = false;
+    public static final boolean INVITE_PRIVACY_EDITING_ENABLED = false;
+    public static final boolean PHONEBOOK_SYNC_ENABLED = false;
+    public static final boolean BOTS_ENABLED = false;
+    public static final boolean ACCOUNT_SWITCHING_ENABLED = false;
+    public static final boolean SESSION_AUTHORIZATION_ENABLED = false;
+
     private RestrictedAccess() {
     }
 
@@ -52,14 +65,122 @@ public final class RestrictedAccess {
                 ? UserConfig.getInstance(account).getClientUserId() : user.user_id);
     }
 
+    public static boolean canAuthenticate(int account) {
+        return account == UserConfig.selectedAccount && !UserConfig.getInstance(account).isClientActivated();
+    }
+
+    private static boolean changesAccess(int account, TLObject request) {
+        if (request instanceof TL_account.setPrivacy) {
+            return ((TL_account.setPrivacy) request).key instanceof TLRPC.TL_inputPrivacyKeyChatInvite;
+        }
+        if (request instanceof TLRPC.TL_contacts_addContact) {
+            TLRPC.InputUser user = ((TLRPC.TL_contacts_addContact) request).id;
+            return user == null || !ContactsController.getInstance(account).isContact(user.user_id);
+        }
+        if (request instanceof TLRPC.TL_messages_addChatUser) {
+            return !canInviteUser(account, ((TLRPC.TL_messages_addChatUser) request).user_id);
+        }
+        if (request instanceof TLRPC.TL_channels_inviteToChannel) {
+            for (TLRPC.InputUser user : ((TLRPC.TL_channels_inviteToChannel) request).users) {
+                if (!canInviteUser(account, user)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (request instanceof TLRPC.TL_payments_getPaymentForm) {
+            return ((TLRPC.TL_payments_getPaymentForm) request).invoice instanceof TLRPC.TL_inputInvoiceChatInviteSubscription;
+        }
+        if (request instanceof TLRPC.TL_payments_sendPaymentForm) {
+            return ((TLRPC.TL_payments_sendPaymentForm) request).invoice instanceof TLRPC.TL_inputInvoiceChatInviteSubscription;
+        }
+        if (request instanceof TL_stars.TL_payments_sendStarsForm) {
+            return ((TL_stars.TL_payments_sendStarsForm) request).invoice instanceof TLRPC.TL_inputInvoiceChatInviteSubscription;
+        }
+        if (request instanceof TL_stars.TL_fulfillStarsSubscription) {
+            return !canAccessInputPeer(account, ((TL_stars.TL_fulfillStarsSubscription) request).peer);
+        }
+        return request instanceof TLRPC.TL_contacts_importContacts
+                || request instanceof TLRPC.TL_contacts_importContactToken
+                || request instanceof TLRPC.TL_contacts_importCard
+                || request instanceof TLRPC.TL_contacts_acceptContact
+                || request instanceof TLRPC.TL_contacts_resetSaved
+                || request instanceof TLRPC.TL_messages_importChatInvite
+                || request instanceof TLRPC.TL_channels_joinChannel
+                || request instanceof TL_chatlists.TL_chatlists_joinChatlistInvite
+                || request instanceof TL_chatlists.TL_chatlists_joinChatlistUpdates
+                || request instanceof TLRPC.TL_messages_createChat
+                || request instanceof TLRPC.TL_channels_createChannel
+                || request instanceof TLRPC.TL_messages_migrateChat
+                || request instanceof TL_bots.createBot;
+    }
+
+    private static boolean canInviteUser(int account, TLRPC.InputUser user) {
+        if (user == null || user instanceof TLRPC.TL_inputUserSelf
+                || user.user_id == UserConfig.getInstance(account).getClientUserId()) {
+            return false;
+        }
+        TLRPC.User invitee = MessagesController.getInstance(account).getUser(user.user_id);
+        return invitee != null && !invitee.bot;
+    }
+
+    private static boolean authorizesSession(TLObject request) {
+        return request instanceof TLRPC.TL_auth_acceptLoginToken
+                || request instanceof TLRPC.TL_messages_requestUrlAuth
+                || request instanceof TLRPC.TL_messages_acceptUrlAuth
+                || request instanceof TL_account.getAuthorizationForm
+                || request instanceof TL_account.acceptAuthorization
+                || request instanceof TL_account.changeAuthorizationSettings
+                    && ((TL_account.changeAuthorizationSettings) request).confirmed;
+    }
+
+    private static boolean interactsWithBot(TLObject request) {
+        return request instanceof TLRPC.TL_messages_startBot
+                || request instanceof TLRPC.TL_messages_getInlineBotResults
+                || request instanceof TLRPC.TL_messages_sendInlineBotResult
+                || request instanceof TLRPC.TL_messages_getBotCallbackAnswer
+                || request instanceof TLRPC.TL_messages_getBotWidgetQueryAnswer
+                || request instanceof TLRPC.TL_messages_sendBotRequestedPeer
+                || request instanceof TLRPC.TL_messages_inviteUsersToBot
+                || request instanceof TLRPC.TL_messages_getAttachMenuBots
+                || request instanceof TLRPC.TL_messages_getAttachMenuBot
+                || request instanceof TLRPC.TL_messages_toggleBotInAttachMenu
+                || request instanceof TLRPC.TL_messages_getBotApp
+                || request instanceof TLRPC.TL_messages_requestWebView
+                || request instanceof TLRPC.TL_messages_requestMainWebView
+                || request instanceof TLRPC.TL_messages_requestAppWebView
+                || request instanceof TLRPC.TL_messages_requestSimpleWebView
+                || request instanceof TLRPC.TL_messages_requestChatJoinWebView
+                || request instanceof TLRPC.TL_messages_prolongWebView
+                || request instanceof TLRPC.TL_messages_sendWebViewData
+                || request instanceof TLRPC.TL_messages_getWebViewResult
+                || request instanceof TL_bots.getRequestedWebViewButton
+                || request instanceof TL_bots.invokeWebViewCustomMethod
+                || request instanceof TL_account.updateConnectedBot
+                || request instanceof TL_account.confirmBotConnection;
+    }
+
     // Recheck at dispatch for delayed uploads, retries, and callers outside SendMessagesHelper.
     public static boolean canDispatch(int account, TLObject request) {
+        if (changesAccess(account, request)
+                || !SESSION_AUTHORIZATION_ENABLED && authorizesSession(request)
+                || !BOTS_ENABLED && interactsWithBot(request)) {
+            return false;
+        }
+        if (request instanceof TLRPC.TL_auth_sendCode
+                || request instanceof TLRPC.TL_auth_signIn
+                || request instanceof TLRPC.TL_auth_signUp
+                || request instanceof TL_account.initPasskeyLogin
+                || request instanceof TL_account.finishPasskeyLogin) {
+            return canAuthenticate(account);
+        }
         if (request instanceof TLRPC.TL_messages_sendMessage) {
             return canAccessInputPeer(account, ((TLRPC.TL_messages_sendMessage) request).peer);
         } else if (request instanceof TL_ephemeral.TL_sendMessage) {
             return canAccessInputPeer(account, ((TL_ephemeral.TL_sendMessage) request).peer);
         } else if (request instanceof TLRPC.TL_messages_sendMedia) {
-            return canAccessInputPeer(account, ((TLRPC.TL_messages_sendMedia) request).peer);
+            TLRPC.TL_messages_sendMedia sendMedia = (TLRPC.TL_messages_sendMedia) request;
+            return !(sendMedia.media instanceof TLRPC.TL_inputMediaGame) && canAccessInputPeer(account, sendMedia.peer);
         } else if (request instanceof TLRPC.TL_messages_sendMultiMedia) {
             return canAccessInputPeer(account, ((TLRPC.TL_messages_sendMultiMedia) request).peer);
         } else if (request instanceof TLRPC.TL_messages_forwardMessages) {
@@ -78,9 +199,6 @@ public final class RestrictedAccess {
             return canAccessInputPeer(account, ((TLRPC.TL_messages_sendReaction) request).peer);
         } else if (request instanceof TLRPC.TL_messages_sendPaidReaction) {
             return canAccessInputPeer(account, ((TLRPC.TL_messages_sendPaidReaction) request).peer);
-        } else if (request instanceof TLRPC.TL_messages_sendInlineBotResult ||
-                request instanceof TLRPC.TL_messages_startBot || request instanceof TLRPC.TL_messages_sendWebViewData) {
-            return false;
         } else if (request instanceof TLRPC.TL_messages_sendEncrypted) {
             return canSendEncrypted(account, ((TLRPC.TL_messages_sendEncrypted) request).peer);
         } else if (request instanceof TLRPC.TL_messages_sendEncryptedFile) {

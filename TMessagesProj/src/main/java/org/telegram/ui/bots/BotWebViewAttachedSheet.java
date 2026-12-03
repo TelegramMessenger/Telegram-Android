@@ -57,6 +57,7 @@ import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
@@ -1002,6 +1003,9 @@ public class BotWebViewAttachedSheet implements NotificationCenter.NotificationC
     Drawable verifiedDrawable;
 
     public void requestWebView(BaseFragment fragment, WebViewRequestProps props) {
+        if (!RestrictedAccess.BOTS_ENABLED) {
+            return;
+        }
         this.requestProps = props;
         this.currentAccount = props.currentAccount;
         this.peerId = props.peerId;
@@ -1424,6 +1428,9 @@ public class BotWebViewAttachedSheet implements NotificationCenter.NotificationC
         show(lowBounce, false);
     }
     public void show(boolean lowBounce, boolean instant) {
+        if (!RestrictedAccess.BOTS_ENABLED) {
+            return;
+        }
         if (!AndroidUtilities.isSafeToShow(getContext())) return;
 
         windowView.setAlpha(0f);

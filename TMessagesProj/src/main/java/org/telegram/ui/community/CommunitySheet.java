@@ -38,6 +38,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.utils.FBool;
@@ -524,7 +525,7 @@ public class CommunitySheet extends BottomSheet implements NotificationCenter.No
             }
 
             dismiss();
-        } else if (communityChatType == CommunityChatType.YouCanSendJoinRequest) {
+        } else if (RestrictedAccess.CHAT_JOIN_ENABLED && communityChatType == CommunityChatType.YouCanSendJoinRequest) {
             new JoinGroupAlert(getContext(), chat, null, parentFragment, resourcesProvider)
                 .setBulletinFactory(BulletinFactory.of((FrameLayout) containerView, resourcesProvider))
                 .show();

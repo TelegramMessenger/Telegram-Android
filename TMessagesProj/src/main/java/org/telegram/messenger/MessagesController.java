@@ -91,7 +91,6 @@ import org.telegram.ui.Cells.CheckBoxCell;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.ChatReactionsEditActivity;
 import org.telegram.ui.ChatRightsEditActivity;
-import org.telegram.ui.ContactAddActivity;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.BulletinFactory;
@@ -14281,6 +14280,9 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void performLogout(int type) {
+        if (!RestrictedAccess.ACCOUNT_SWITCHING_ENABLED && type == 1) {
+            return;
+        }
         if (type == 1) {
             GramWalletStorage.wipeForUser(ApplicationLoader.applicationContext, currentAccount, getUserConfig().getClientUserId());
             unregistedPush();
@@ -14312,7 +14314,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
             }
         }
-        if (shouldHandle) {
+        if (shouldHandle && RestrictedAccess.ACCOUNT_SWITCHING_ENABLED) {
             if (UserConfig.selectedAccount == currentAccount) {
                 int account = -1;
                 for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
@@ -18557,7 +18559,11 @@ public class MessagesController extends BaseController implements NotificationCe
                     } else if (baseUpdate instanceof TL_update.TL_updateFavedStickers) {
                         getMediaDataController().loadRecents(MediaDataController.TYPE_FAVE, false, false, true);
                     } else if (baseUpdate instanceof TL_update.TL_updateContactsReset) {
-                        getContactsController().forceImportContacts();
+                        if (RestrictedAccess.PHONEBOOK_SYNC_ENABLED) {
+                            getContactsController().forceImportContacts();
+                        } else {
+                            getContactsController().loadContacts(false, 0);
+                        }
                     } else if (baseUpdate instanceof TL_update.TL_updateNewStickerSet) {
                         TL_update.TL_updateNewStickerSet update = (TL_update.TL_updateNewStickerSet) baseUpdate;
                         getMediaDataController().addNewStickerSet(update.stickerset);
@@ -21170,53 +21176,11 @@ public class MessagesController extends BaseController implements NotificationCe
         return true;
     }
 
-    public void offerContactAdd(TLRPC.User user, BaseFragment fragment) {
-        if (fragment == null || fragment.getParentActivity() == null || UserObject.isDeleted(user)
-                || user.bot || getContactsController().isContact(user.id)) {
-            return;
-        }
-        fragment.showDialog(new AlertDialog.Builder(fragment.getParentActivity())
-                .setTitle(UserObject.getUserName(user))
-                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
-                .setPositiveButton(LocaleController.getString(R.string.AddToContacts), (dialog, which) -> {
-                    Bundle args = new Bundle();
-                    args.putLong("user_id", user.id);
-                    args.putBoolean("addContact", true);
-                    fragment.presentFragment(new ContactAddActivity(args, fragment.getResourceProvider()));
-                })
-                .create());
-    }
-
-    public void offerRestrictedChatJoin(TLRPC.Chat chat, BaseFragment fragment) {
-        if (fragment == null || fragment.getParentActivity() == null || chat == null || chat.min
-                || !chat.left || ChatObject.isKickedFromChat(chat) || !ChatObject.isChannel(chat) || !ChatObject.isPublic(chat)) {
-            return;
-        }
-        int joinLabel = chat.join_request
-                ? (chat.megagroup ? R.string.RequestToJoinGroup : R.string.RequestToJoinChannel)
-                : R.string.ChannelJoinNoCaps;
-        fragment.showDialog(new AlertDialog.Builder(fragment.getParentActivity())
-                .setTitle(chat.title)
-                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
-                .setPositiveButton(LocaleController.getString(joinLabel), (dialog, which) ->
-                        addUserToChat(chat.id, getUserConfig().getCurrentUser(), 0, null, fragment, () -> {
-                            if (RestrictedAccess.canAccess(currentAccount, -chat.id)) {
-                                openChatOrProfileWith(null, getChat(chat.id), fragment, 1, false);
-                            }
-                        }))
-                .create());
-    }
-
     public void openChatOrProfileWith(TLRPC.User user, TLRPC.Chat chat, BaseFragment fragment, int type, boolean closeLast) {
         if (fragment == null) {
             return;
         }
         if (!RestrictedAccess.canAccessPeer(currentAccount, chat != null ? chat : user)) {
-            if (chat != null) {
-                offerRestrictedChatJoin(chat, fragment);
-            } else {
-                offerContactAdd(user, fragment);
-            }
             return;
         }
         String reason;
@@ -22920,6 +22884,12 @@ public class MessagesController extends BaseController implements NotificationCe
         openApp(_fragment, bot, param, classGuid, progress, false, false);
     }
     public void openApp(BaseFragment _fragment, TLRPC.User bot, String param, int classGuid, Browser.Progress progress, boolean botCompact, boolean botFullscreen) {
+        if (!RestrictedAccess.BOTS_ENABLED) {
+            if (progress != null) {
+                progress.end();
+            }
+            return;
+        }
         if (bot == null) return;
 
         boolean[] cancelled = new boolean[] { false };

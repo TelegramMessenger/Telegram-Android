@@ -46,6 +46,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.TopicsController;
 import org.telegram.messenger.UserConfig;
@@ -1396,6 +1397,12 @@ public class StarsController {
     }
 
     public void subscribeTo(String hash, TLRPC.ChatInvite chatInvite, Utilities.Callback2<String, Long> whenAllDone) {
+        if (!RestrictedAccess.CHAT_JOIN_ENABLED) {
+            if (whenAllDone != null) {
+                whenAllDone.run("cancelled", 0L);
+            }
+            return;
+        }
         if (chatInvite == null || chatInvite.subscription_pricing == null) return;
 
         final Context context = LaunchActivity.instance != null ? LaunchActivity.instance : ApplicationLoader.applicationContext;

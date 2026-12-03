@@ -46,6 +46,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.utils.PhotoUtilities;
@@ -150,13 +151,16 @@ public class ContactAddActivity extends BaseFragment implements NotificationCent
 
     @Override
     public boolean onFragmentCreate() {
-        getNotificationCenter().addWeakObserver(this, NotificationCenter.updateInterfaces);
-        getNotificationCenter().addWeakObserver(this, NotificationCenter.dialogPhotosUpdate);
         user_id = getArguments().getLong("user_id", 0);
         phone = getArguments().getString("phone");
         firstNameFromCard = getArguments().getString("first_name_card");
         lastNameFromCard = getArguments().getString("last_name_card");
         addContact = getArguments().getBoolean("addContact", false);
+        if (!RestrictedAccess.CONTACT_ADD_ENABLED && (addContact || !getContactsController().isContact(user_id))) {
+            return false;
+        }
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.updateInterfaces);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.dialogPhotosUpdate);
         focusNotes = getArguments().getBoolean("focus_notes", false);
         needAddException = MessagesController.getNotificationsSettings(currentAccount).getBoolean("dialog_bar_exception" + user_id, false);
         TLRPC.User user = null;

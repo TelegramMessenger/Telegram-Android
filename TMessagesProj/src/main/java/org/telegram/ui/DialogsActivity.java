@@ -3800,7 +3800,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             });
         }
 
-        if (allowSwitchAccount && UserConfig.getActivatedAccountsCount() > 1) {
+        if (RestrictedAccess.ACCOUNT_SWITCHING_ENABLED && allowSwitchAccount && UserConfig.getActivatedAccountsCount() > 1) {
             switchItem = menu.addItemWithWidth(11, 0, dp(56));
             AvatarDrawable avatarDrawable = new AvatarDrawable();
             avatarDrawable.setTextSize(dp(12));
@@ -4623,7 +4623,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
                 @Override
                 protected boolean showOpenBotButton() {
-                    return initialDialogsType == DIALOGS_TYPE_DEFAULT;
+                    return RestrictedAccess.BOTS_ENABLED && initialDialogsType == DIALOGS_TYPE_DEFAULT;
                 }
                 @Override
                 protected void onOpenBot(TLRPC.User bot) {
@@ -6315,6 +6315,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         final boolean isVisible = !isInPreviewMode()
             && folderId == 0 && communityId == 0 && initialDialogsType == DIALOGS_TYPE_DEFAULT
+            && RestrictedAccess.SESSION_AUTHORIZATION_ENABLED
             && !getMessagesController().getUnconfirmedAuthController().auths.isEmpty()
             && (rightSlidingDialogContainer == null || !rightSlidingDialogContainer.hasFragment())
             && !animatorSearchVisible.getValue();
@@ -7940,7 +7941,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             } else if (object instanceof TLRPC.TL_recentMeUrlChatInvite) {
                 TLRPC.TL_recentMeUrlChatInvite chatInvite = (TLRPC.TL_recentMeUrlChatInvite) object;
                 TLRPC.ChatInvite invite = chatInvite.chat_invite;
-                if (invite.chat == null && (!invite.channel || invite.megagroup) || invite.chat != null && (!ChatObject.isChannel(invite.chat) || invite.chat.megagroup)) {
+                if (!RestrictedAccess.CHAT_JOIN_ENABLED && !RestrictedAccess.isMember(invite.chat)) {
+                    return;
+                }
+                if (RestrictedAccess.CHAT_JOIN_ENABLED && (invite.chat == null && (!invite.channel || invite.megagroup) || invite.chat != null && (!ChatObject.isChannel(invite.chat) || invite.chat.megagroup))) {
                     String hash = chatInvite.url;
                     int index = hash.indexOf('/');
                     if (index > 0) {
@@ -8004,7 +8008,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 if (searchViewPager != null && searchViewPager.dialogsSearchAdapter.isHashtagSearch()) {
                     fragmentSearchField.editText.setText(str);
                     fragmentSearchField.editText.setSelection(str.length());
-                } else if (!str.equals("section")) {
+                } else if (RestrictedAccess.CONTACT_ADD_ENABLED && !str.equals("section")) {
                     NewContactBottomSheet activity = new NewContactBottomSheet(DialogsActivity.this, getContext());
                     activity.setInitialPhoneNumber(str, true);
 //                    presentFragment(activity);
@@ -8154,7 +8158,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
 
                     if (communityChatType == CommunityChatType.YouCanSendJoinRequest) {
-                        showDialog(new JoinGroupAlert(getContext(), chat, null, this, resourceProvider));
+                        if (RestrictedAccess.CHAT_JOIN_ENABLED) {
+                            showDialog(new JoinGroupAlert(getContext(), chat, null, this, resourceProvider));
+                        }
                     } else if (communityChatType == CommunityChatType.HiddenUnavailable) {
                         BulletinFactory.of(this).createSimpleBulletin(R.raw.e_hand_2, getString(isChannel ?
                             R.string.CommunityHiddenChannelUnavailable :
@@ -13666,10 +13672,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             presentFragment(new CallLogActivity());
         });
         io.addGap();
-        io.add(R.drawable.outline_groups_24, getString(R.string.NewGroup), () -> {
-            Bundle args = new Bundle();
-            presentFragment(new GroupCreateActivity(args));
-        });
+        if (RestrictedAccess.CHAT_CREATION_ENABLED) {
+            io.add(R.drawable.outline_groups_24, getString(R.string.NewGroup), () ->
+                    presentFragment(new GroupCreateActivity(new Bundle())));
+        }
         io.add(R.drawable.outline_saved_24, getString(R.string.SavedMessages), () -> {
             Bundle args = new Bundle();
             args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
@@ -14312,6 +14318,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private boolean openAccountSelector(View view) {
+        if (!RestrictedAccess.ACCOUNT_SWITCHING_ENABLED) {
+            return false;
+        }
         final ArrayList<Integer> accountNumbers = new ArrayList<>();
 
         accountNumbers.clear();

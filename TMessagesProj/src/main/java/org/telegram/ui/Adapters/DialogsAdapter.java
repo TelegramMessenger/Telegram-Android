@@ -41,6 +41,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
@@ -1742,7 +1743,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
         }
 
         hasChatlistHint = false;
-        if (dialogsType == 7 || dialogsType == 8) {
+        if (RestrictedAccess.CHAT_JOIN_ENABLED && (dialogsType == 7 || dialogsType == 8)) {
             if (filter != null && filter.isChatlist()) {
                 messagesController.checkChatlistFolderUpdate(filter.id, false);
                 TL_chatlists.TL_chatlists_chatlistUpdates updates = messagesController.getChatlistFolderUpdates(filter.id);
@@ -1823,12 +1824,14 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             itemInternals.add(new ItemInternal(VIEW_TYPE_DIVIDER));
         } else if (dialogsType == DialogsActivity.DIALOGS_TYPE_IMPORT_HISTORY_GROUPS || dialogsType == DialogsActivity.DIALOGS_TYPE_IMPORT_HISTORY) {
             itemInternals.add(new ItemInternal(VIEW_TYPE_HEADER));
-            itemInternals.add(new ItemInternal(VIEW_TYPE_TEXT));
+            if (RestrictedAccess.CHAT_CREATION_ENABLED) {
+                itemInternals.add(new ItemInternal(VIEW_TYPE_TEXT));
+            }
         } else if (dialogsType == DialogsActivity.DIALOGS_TYPE_IMPORT_HISTORY_USERS) {
             itemInternals.add(new ItemInternal(VIEW_TYPE_HEADER));
         }
 
-        if ((requestPeerType instanceof TLRPC.TL_requestPeerTypeBroadcast || requestPeerType instanceof TLRPC.TL_requestPeerTypeChat) && dialogsCount > 0) {
+        if (RestrictedAccess.CHAT_CREATION_ENABLED && (requestPeerType instanceof TLRPC.TL_requestPeerTypeBroadcast || requestPeerType instanceof TLRPC.TL_requestPeerTypeChat) && dialogsCount > 0) {
             itemInternals.add(new ItemInternal(VIEW_TYPE_TEXT));
         }
 

@@ -126,6 +126,7 @@ import org.telegram.utils.code.highlight.PrismaTokenStyles;
 import org.telegram.messenger.DownloadController;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.FileLoader;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.RichMessageLayout;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.FileStreamLoadOperation;
@@ -13365,7 +13366,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
             textView.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
             addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 39, Gravity.RIGHT | Gravity.TOP));
             textView.setOnClickListener(v -> {
-                if (currentState != 0) {
+                if (!RestrictedAccess.CHAT_JOIN_ENABLED || currentState != 0) {
                     return;
                 }
                 setState(1, true);
@@ -13414,6 +13415,9 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
         }
 
         public void setState(int state, boolean animated) {
+            if (!RestrictedAccess.CHAT_JOIN_ENABLED) {
+                state = 4;
+            }
             if (currentAnimation != null) {
                 currentAnimation.cancel();
             }

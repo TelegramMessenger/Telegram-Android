@@ -134,6 +134,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.RichMessageLayout;
 import org.telegram.messenger.RichQuote;
 import org.telegram.messenger.SendMessagesHelper;
@@ -10117,7 +10118,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             drawContinueBotTopic = false;
 
             final BotInlineKeyboard.Source inlineButtons;
-            if (lastInChatList && isAllChats && isBotForum && !isPinnedChat && lastSendState == 0) {
+            if (!RestrictedAccess.BOTS_ENABLED) {
+                inlineButtons = null;
+            } else if (lastInChatList && isAllChats && isBotForum && !isPinnedChat && lastSendState == 0) {
                 if (messageObject.getTopicId() > 0) {
                     BotInlineKeyboard.Builder b = new BotInlineKeyboard.Builder();
                     b.addKeyboardSource(messageObject.getInlineBotButtons());

@@ -31,6 +31,7 @@ import org.telegram.messenger.DownloadController;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.ui.ActionBar.ActionBar;
@@ -74,11 +75,14 @@ public class LogoutActivity extends BaseFragment {
 
     @Override
     public boolean onFragmentCreate() {
+        if (!RestrictedAccess.ACCOUNT_SWITCHING_ENABLED) {
+            return false;
+        }
         super.onFragmentCreate();
 
         rowCount = 0;
         alternativeHeaderRow = rowCount++;
-        if (UserConfig.getActivatedAccountsCount() < UserConfig.MAX_ACCOUNT_COUNT) {
+        if (RestrictedAccess.ACCOUNT_SWITCHING_ENABLED && UserConfig.getActivatedAccountsCount() < UserConfig.MAX_ACCOUNT_COUNT) {
             addAccountRow = rowCount++;
         } else {
             addAccountRow = -1;

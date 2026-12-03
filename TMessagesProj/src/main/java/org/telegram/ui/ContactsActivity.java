@@ -61,6 +61,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SecretChatHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
@@ -209,6 +210,14 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         } else {
             needPhonebook = true;
         }
+
+        if (!RestrictedAccess.PHONEBOOK_SYNC_ENABLED) {
+            needPhonebook = false;
+        }
+        if (!RestrictedAccess.CHAT_CREATION_ENABLED && !needPhonebook) {
+            onlyUsers = true;
+        }
+        allowBots &= RestrictedAccess.BOTS_ENABLED;
 
         if (!createSecretChat && !returnAsResult) {
             sortByName = SharedConfig.sortContactsByName;
@@ -488,7 +497,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                     }
                 } else if (object instanceof String) {
                     String str = (String) object;
-                    if (!str.equals("section")) {
+                    if (RestrictedAccess.CONTACT_ADD_ENABLED && !str.equals("section")) {
                         if (MessagesController.getInstance(currentAccount).isFrozen()) {
                             AccountFrozenAlert.show(currentAccount);
                             return;
@@ -759,7 +768,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
             }
         });
 
-        if (!createSecretChat && !returnAsResult) {
+        if (RestrictedAccess.CONTACT_ADD_ENABLED && !createSecretChat && !returnAsResult) {
             floatingButton = new FragmentFloatingButton(context, resourceProvider);
             contentView.addView(floatingButton, FragmentFloatingButton.createDefaultLayoutParams());
             floatingButton.setOnClickListener(v -> {
@@ -1074,7 +1083,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
     @Override
     public void onBecomeFullyVisible() {
         super.onBecomeFullyVisible();
-        if (checkPermission && Build.VERSION.SDK_INT >= 23) {
+        if (RestrictedAccess.PHONEBOOK_SYNC_ENABLED && checkPermission && Build.VERSION.SDK_INT >= 23) {
             Activity activity = getParentActivity();
             if (activity != null) {
                 checkPermission = false;

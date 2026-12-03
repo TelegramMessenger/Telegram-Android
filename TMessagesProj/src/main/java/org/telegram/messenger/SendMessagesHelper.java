@@ -4068,6 +4068,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     public void sendCallback(final boolean cache, final MessageObject messageObject, final TL_keyboard.KeyboardButtonProto button, TLRPC.InputCheckPasswordSRP srp, TwoStepVerificationActivity passwordFragment, final ChatActivity parentFragment) {
+        if (!RestrictedAccess.BOTS_ENABLED) {
+            return;
+        }
         if (messageObject == null || button == null || parentFragment == null) {
             return;
         }

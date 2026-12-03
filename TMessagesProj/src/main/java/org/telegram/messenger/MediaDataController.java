@@ -52,6 +52,7 @@ import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.SQLite.SQLiteDatabase;
 import org.telegram.SQLite.SQLiteException;
 import org.telegram.SQLite.SQLitePreparedStatement;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.ringtone.RingtoneDataStore;
 import org.telegram.messenger.ringtone.RingtoneUploader;
 import org.telegram.messenger.utils.EphemeralMessagesHelper;
@@ -529,6 +530,12 @@ public class MediaDataController extends BaseController {
         loadAttachMenuBots(cache, force, null);
     }
     public void loadAttachMenuBots(boolean cache, boolean force, Runnable onDone) {
+        if (!RestrictedAccess.BOTS_ENABLED) {
+            if (onDone != null) {
+                onDone.run();
+            }
+            return;
+        }
         isLoadingMenuBots = true;
         if (cache) {
             getMessagesStorage().getStorageQueue().postRunnable(() -> {

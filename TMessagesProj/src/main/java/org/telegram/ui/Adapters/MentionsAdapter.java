@@ -46,6 +46,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
@@ -85,7 +86,7 @@ import java.util.LinkedHashMap;
 public class MentionsAdapter extends RecyclerListView.SelectionAdapter implements NotificationCenter.NotificationCenterDelegate {
 
     private boolean allowStickers = true;
-    private boolean allowBots = true;
+    private boolean allowBots = RestrictedAccess.BOTS_ENABLED;
     private boolean allowChats = true;
 
     public interface MentionsAdapterDelegate {
@@ -133,7 +134,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
     private int lastPosition;
     private ArrayList<MessageObject> messages;
     private boolean needUsernames = true;
-    private boolean needBotContext = true;
+    private boolean needBotContext = RestrictedAccess.BOTS_ENABLED;
     private boolean isDarkTheme;
     private int botsCount;
     private boolean inlineMediaEnabled = true;
@@ -517,11 +518,11 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
     }
 
     public void setNeedBotContext(boolean value) {
-        needBotContext = value;
+        needBotContext = RestrictedAccess.BOTS_ENABLED && value;
     }
 
     public void setBotInfo(LongSparseArray<TL_bots.BotInfo> info) {
-        botInfo = info;
+        botInfo = RestrictedAccess.BOTS_ENABLED ? info : null;
     }
 
     public void setBotsCount(int count) {
@@ -2103,7 +2104,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
     }
 
     public void setAllowBots(boolean allowBots) {
-        this.allowBots = allowBots;
+        this.allowBots = RestrictedAccess.BOTS_ENABLED && allowBots;
     }
 
     public void setAllowChats(boolean allowChats) {
