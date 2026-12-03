@@ -2926,9 +2926,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                             NotificationCenter.getInstance(intentAccount[0]).postNotificationName(NotificationCenter.closeChats);
                                             push_user_id = userId;
                                             String mimeType = cursor.getString(cursor.getColumnIndex(ContactsContract.Data.MIMETYPE));
-                                            if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.org.telegram.messenger.android.call")) {
+                                            if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.org.telegramforkids.messenger.android.call")) {
                                                 audioCallUser = true;
-                                            } else if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.org.telegram.messenger.android.call.video")) {
+                                            } else if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.org.telegramforkids.messenger.android.call.video")) {
                                                 videoCallUser = true;
                                             }
                                         }
@@ -2939,7 +2939,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             }
                         }
                     }
-                } else if (intent.getAction().equals("org.telegram.messenger.OPEN_ACCOUNT")) {
+                } else if (intent.getAction().equals("org.telegramforkids.messenger.OPEN_ACCOUNT")) {
                     open_settings = 1;
                 } else if (intent.getAction().equals("new_dialog")) {
                     open_new_dialog = 1;
@@ -7070,7 +7070,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     private final int instanceId = System.identityHashCode(this);
 
-    // debug builds only: adb shell am broadcast -a org.telegram.messenger.DEBUG_THEME -p <package> [--es mode toggle|day|night|keys|rebuild] [--es style reveal|fade|instant]
+    // debug builds only: adb shell am broadcast -a org.telegramforkids.messenger.DEBUG_THEME -p <package> [--es mode toggle|day|night|keys|rebuild] [--es style reveal|fade|instant]
     // see Tools/theme_toggle.sh
     private void registerDebugThemeReceiver() {
         debugThemeReceiver = new BroadcastReceiver() {
@@ -7081,7 +7081,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 AndroidUtilities.runOnUIThread(() -> debugSetTheme(mode, style));
             }
         };
-        final IntentFilter filter = new IntentFilter("org.telegram.messenger.DEBUG_THEME");
+        final IntentFilter filter = new IntentFilter("org.telegramforkids.messenger.DEBUG_THEME");
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(debugThemeReceiver, filter, Context.RECEIVER_EXPORTED);
         } else {

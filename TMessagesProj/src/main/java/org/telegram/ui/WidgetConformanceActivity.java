@@ -24,8 +24,8 @@ import org.telegram.utils.twidget.WidgetStressRunner;
  *
  * <pre>
  * adb push packages/conformance/manifest.json packages/conformance/auto \
- *     /sdcard/Android/data/org.telegram.messenger.beta/files/conformance/
- * adb shell am start -n org.telegram.messenger.beta/org.telegram.ui.WidgetConformanceActivity \
+ *     /sdcard/Android/data/org.telegramforkids.messenger.beta/files/conformance/
+ * adb shell am start -n org.telegramforkids.messenger.beta/org.telegram.ui.WidgetConformanceActivity \
  *     [--ei width 390] [--ez dark true] [--es filter 16-sdk]
  * adb logcat -s WidgetConformance
  * </pre>

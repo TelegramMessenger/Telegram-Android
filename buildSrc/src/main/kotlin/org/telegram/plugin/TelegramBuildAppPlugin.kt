@@ -4,6 +4,7 @@ import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import com.android.build.api.variant.ApplicationVariant
+import com.android.build.api.variant.ResValue
 import com.android.build.gradle.internal.res.LinkApplicationAndroidResourcesTask
 import org.gradle.api.Plugin
 import org.gradle.api.Project
@@ -43,13 +44,19 @@ class TelegramBuildAppPlugin : Plugin<Project> {
         }
 
         androidComponents.onVariants { variant ->
+            val appVariant = variant as ApplicationVariant
+            // Android account metadata lives in resource XML, where manifest placeholders are unavailable.
+            appVariant.resValues.put(
+                appVariant.makeResValueKey("string", "fork_application_id"),
+                appVariant.applicationId.map { ResValue(it, "Installed application ID") }
+            )
             val flavor = variant.productFlavors.single { it.first == "minApi" }.second
             val abiVersionCode = ABI_VERSION_CODES[flavor]
                 ?: error("No version code digit for flavor '$flavor' in ${project.path}")
             val baseVersionCode = project.extensions.getByType(ApplicationExtension::class.java)
                 .defaultConfig.versionCode
                 ?: error("defaultConfig.versionCode is not set in ${project.path}")
-            (variant as ApplicationVariant).outputs.forEach { output ->
+            appVariant.outputs.forEach { output ->
                 output.versionCode.set(baseVersionCode * 10 + abiVersionCode)
                 if (telegramApp.apkName.isPresent) {
                     output.outputFileName.set(telegramApp.apkName)

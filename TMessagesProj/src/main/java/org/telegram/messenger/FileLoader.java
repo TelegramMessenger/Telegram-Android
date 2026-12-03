@@ -173,6 +173,8 @@ public class FileLoader extends BaseController {
         void fileLoadProgressChanged(FileLoadOperation operation, String location, long uploadedSize, long totalSize);
     }
 
+    public static final String MEDIA_DIRECTORY_NAME = "TelegramForKids";
+
     public static final int MEDIA_DIR_IMAGE = 0;
     public static final int MEDIA_DIR_AUDIO = 1;
     public static final int MEDIA_DIR_VIDEO = 2;
