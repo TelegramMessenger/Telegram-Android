@@ -520,6 +520,9 @@ public class TelegyouUi {
     public static final String FIRE = "M13.5,0.67s0.74,2.65 0.74,4.8c0,2.06 -1.35,3.73 -3.41,3.73 -2.07,0 -3.63,-1.67 -3.63,-3.73l0.03,-0.36C5.21,7.51 4,10.62 4,14c0,4.42 3.58,8 8,8s8,-3.58 8,-8C20,8.61 17.41,3.8 13.5,0.67zM11.71,19c-1.78,0 -3.22,-1.4 -3.22,-3.14 0,-1.62 1.05,-2.76 2.81,-3.12 1.77,-0.36 3.6,-1.21 4.62,-2.58 0.39,1.29 0.59,2.65 0.59,4.04 0,2.65 -2.15,4.8 -4.8,4.8z";
     public static final String DASH = "M3,13h8V3H3v10zm0,8h8v-6H3v6zm10,0h8V11h-8v10zm0,-18v6h8V3h-8z";
     public static final String SEND = "M2.01,21L23,12 2.01,3 2,10l15,2 -15,2z";
+    public static final String PLUGIN = "M9,2h6l1,2h3v15a2,2 0 0,1-2,2H5a2,2 0 0,1-2-2V4h3V2zM8,8h8v2H8V8zm0,4h8v2H8v-2zm0,4h5v2H8v-2z";
+    public static final String ELYX = "M12,2l3,6 6,1-4.5,4.5L17,20l-5,-3-5,3 1.5,-6.5L3,9l6,-1z";
+    public static final String EAF = "M4,4h16v12H4V4zm0,14h16v2H4v-2zM7,7h10v2H7V7zm0,4h7v2h-7v-2z";
 
     public interface OnBool {
         void on(boolean v);
