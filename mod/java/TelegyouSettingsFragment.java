@@ -129,7 +129,7 @@ public class TelegyouSettingsFragment extends TelegyouPage {
             @Override
             public void onClick(View v) {
                 TelegyouUi.tick(v);
-                presentFragment(new TelegyouStatsFragment());
+                presentFragment(new TelegyouStreakListFragment());
             }
         });
         TelegyouUi.press(pill);
@@ -173,7 +173,7 @@ public class TelegyouSettingsFragment extends TelegyouPage {
         View g5 = tile(c, TelegyouUi.CHART, "Стрики", "Дней в моде: " + TelegyouTheme.totalDays(), new TelegyouUi.OnClick() {
             @Override
             public void run() {
-                presentFragment(new TelegyouStatsFragment());
+                presentFragment(new TelegyouStreakListFragment());
             }
         });
         View g6 = tile(c, TelegyouUi.SEND, "Наш канал", "t.me/telegyoumod", new TelegyouUi.OnClick() {
