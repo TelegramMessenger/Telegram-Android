@@ -64,6 +64,7 @@ import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
@@ -368,7 +369,11 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
         open(UserConfig.selectedAccount, context, storyItem, peerIds, position, storiesList, userStories, placeProvider, reversed);
     }
     public void open(int account, Context context, TL_stories.StoryItem storyItem, ArrayList<Long> peerIds, int position, StoriesController.StoriesList storiesList, TL_stories.PeerStories userStories, PlaceProvider placeProvider, boolean reversed) {
-        if (!isContextSafe(context)) {
+        if (!isContextSafe(context) || peerIds == null || position < 0 || position >= peerIds.size()
+                || !RestrictedAccess.canAccess(account, peerIds.get(position))
+                || storyItem != null && storyItem.dialogId != 0 && !RestrictedAccess.canAccess(account, storyItem.dialogId)
+                || storiesList != null && !RestrictedAccess.canAccess(account, storiesList.dialogId)
+                || userStories != null && !RestrictedAccess.canAccess(account, DialogObject.getPeerDialogId(userStories.peer))) {
             doOnAnimationReadyRunnables.clear();
             return;
         }
@@ -377,6 +382,14 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
             openCloseAnimator = null;
         }
         if (isShowing) {
+            doOnAnimationReadyRunnables.clear();
+            return;
+        }
+        long selectedPeer = peerIds.get(position);
+        ArrayList<Long> allowedPeers = new ArrayList<>(peerIds);
+        allowedPeers.removeIf(peerId -> !RestrictedAccess.canAccess(account, peerId));
+        int allowedPosition = allowedPeers.indexOf(selectedPeer);
+        if (allowedPosition < 0) {
             doOnAnimationReadyRunnables.clear();
             return;
         }
@@ -1144,6 +1157,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
                     NotificationCenter.getInstance(currentAccount).addWeakObserver(StoryViewer.this, NotificationCenter.articleClosed);
                     NotificationCenter.getInstance(currentAccount).addWeakObserver(StoryViewer.this, NotificationCenter.openArticle);
                     NotificationCenter.getInstance(currentAccount).addWeakObserver(StoryViewer.this, NotificationCenter.storyDeleted);
+                    NotificationCenter.getInstance(currentAccount).addWeakObserver(StoryViewer.this, NotificationCenter.restrictedAccessChanged);
                 }
 
                 @Override
@@ -1155,6 +1169,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
                     NotificationCenter.getInstance(currentAccount).removeObserver(StoryViewer.this, NotificationCenter.articleClosed);
                     NotificationCenter.getInstance(currentAccount).removeObserver(StoryViewer.this, NotificationCenter.openArticle);
                     NotificationCenter.getInstance(currentAccount).removeObserver(StoryViewer.this, NotificationCenter.storyDeleted);
+                    NotificationCenter.getInstance(currentAccount).removeObserver(StoryViewer.this, NotificationCenter.restrictedAccessChanged);
                 }
 
                 @Override
@@ -1314,7 +1329,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
                             });
                         }
                     } else {
-                        ArrayList<Long> newPeers = new ArrayList<>(peerIds);
+                        ArrayList<Long> newPeers = new ArrayList<>(storiesViewPager.getDialogIds());
                         int index = newPeers.indexOf(storiesViewPager.getCurrentPeerView().getCurrentPeer());
                         if (index >= 0) {
                             newPeers.remove(index);
@@ -1736,7 +1751,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
         if (storiesList != null) {
             storiesViewPager.setDays(storiesList.dialogId, storiesList.getDays(), currentAccount);
         } else {
-            storiesViewPager.setPeerIds(peerIds, currentAccount, position);
+            storiesViewPager.setPeerIds(allowedPeers, currentAccount, allowedPosition);
         }
 
         windowManager = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
@@ -2933,7 +2948,15 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (id == NotificationCenter.storiesListUpdated) {
+        if (id == NotificationCenter.restrictedAccessChanged) {
+            if (isShowing && !isClosed) {
+                ArrayList<Long> peers = storiesViewPager.getDialogIds();
+                if (storiesList != null ? !RestrictedAccess.canAccess(account, storiesList.dialogId)
+                        : peers != null && peers.stream().anyMatch(peerId -> !RestrictedAccess.canAccess(account, peerId))) {
+                    instantClose();
+                }
+            }
+        } else if (id == NotificationCenter.storiesListUpdated) {
             StoriesController.StoriesList list = (StoriesController.StoriesList) args[0];
             if (storiesList == list) {
                 PeerStoriesView peerStoriesView = getCurrentPeerView();

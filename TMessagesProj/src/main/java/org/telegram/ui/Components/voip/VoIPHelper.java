@@ -76,6 +76,10 @@ public class VoIPHelper {
 	private static final int VOIP_SUPPORT_ID = 4244000;
 
 	public static void startCall(TLRPC.User user, boolean videoCall, boolean canVideoCall, final Activity activity, TLRPC.UserFull userFull, AccountInstance accountInstance) {
+		int account = accountInstance == null ? UserConfig.selectedAccount : accountInstance.getCurrentAccount();
+		if (!RestrictedAccess.canAccessPeer(account, user)) {
+			return;
+		}
 		if (accountInstance == null ? MessagesController.getInstance(UserConfig.selectedAccount).isFrozen() : accountInstance.getMessagesController().isFrozen()) {
 			AccountFrozenAlert.show(accountInstance == null ? UserConfig.selectedAccount : accountInstance.getCurrentAccount());
 			return;
@@ -128,7 +132,7 @@ public class VoIPHelper {
 	}
 
 	public static void startCall(TLRPC.Chat chat, TLRPC.InputPeer peer, String hash, boolean createCall, Boolean checkJoiner, Activity activity, BaseFragment fragment, AccountInstance accountInstance) {
-		if (activity == null) {
+		if (activity == null || !RestrictedAccess.canAccessPeer(accountInstance.getCurrentAccount(), chat)) {
 			return;
 		}
 		if (ConnectionsManager.getInstance(UserConfig.selectedAccount).getConnectionState() != ConnectionsManager.ConnectionStateConnected) {
@@ -252,7 +256,7 @@ public class VoIPHelper {
 		joinConference(activity, account, inputGroupCall, videoCall, preloadedCall, null);
 	}
 	public static void joinConference(Activity activity, int account, TLRPC.InputGroupCall inputGroupCall, boolean videoCall, TLRPC.GroupCall preloadedCall, HashSet<Long> inviteUsers) {
-		if (activity == null) {
+		if (!RestrictedAccess.CONFERENCE_CALLS_ENABLED || activity == null) {
 			return;
 		}
 

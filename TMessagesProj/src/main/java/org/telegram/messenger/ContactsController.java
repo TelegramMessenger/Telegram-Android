@@ -1598,7 +1598,8 @@ public class ContactsController extends BaseController {
                 if (BuildVars.LOGS_ENABLED) {
                     FileLog.d("done loading contacts");
                 }
-                if (from == 1 && (contactsArr.isEmpty() || Math.abs(System.currentTimeMillis() / 1000 - getUserConfig().lastContactsSyncTime) >= 24 * 60 * 60)) {
+                if (from == 1 && (!RestrictedAccess.PHONEBOOK_SYNC_ENABLED || contactsArr.isEmpty()
+                        || Math.abs(System.currentTimeMillis() / 1000 - getUserConfig().lastContactsSyncTime) >= 24 * 60 * 60)) {
                     loadContacts(false, getContactsHash(contactsArr));
                     if (contactsArr.isEmpty()) {
                         AndroidUtilities.runOnUIThread(() -> {
@@ -2182,8 +2183,11 @@ public class ContactsController extends BaseController {
             } else {
                 getMessagesController().putUser(user, true);
             }
-            if (user == null || TextUtils.isEmpty(user.phone)) {
+            if (user == null || RestrictedAccess.PHONEBOOK_SYNC_ENABLED && TextUtils.isEmpty(user.phone)) {
                 reloadContacts = true;
+                continue;
+            }
+            if (!RestrictedAccess.PHONEBOOK_SYNC_ENABLED) {
                 continue;
             }
 
@@ -2202,6 +2206,9 @@ public class ContactsController extends BaseController {
 
         for (int a = 0; a < contactsTD.size(); a++) {
             final Long uid = contactsTD.get(a);
+            if (!RestrictedAccess.PHONEBOOK_SYNC_ENABLED) {
+                continue;
+            }
             Utilities.phoneBookQueue.postRunnable(() -> deleteContactFromPhoneBook(uid));
 
             TLRPC.User user = null;
@@ -2239,7 +2246,8 @@ public class ContactsController extends BaseController {
 
         if (reloadContacts) {
             Utilities.stageQueue.postRunnable(() -> loadContacts(false, 0));
-        } else {
+        }
+        if (!reloadContacts || !RestrictedAccess.PHONEBOOK_SYNC_ENABLED) {
             final ArrayList<TLRPC.TL_contact> newContacts = newC;
             final ArrayList<Long> contactsToDelete = contactsTD;
             AndroidUtilities.runOnUIThread(() -> {
@@ -2550,7 +2558,7 @@ public class ContactsController extends BaseController {
     }
 
     public void deleteContactsUndoable(Context context, BaseFragment fragment, final ArrayList<TLRPC.User> users) {
-        if (users == null || users.isEmpty()) {
+        if (!RestrictedAccess.CONTACT_DELETE_ENABLED || users == null || users.isEmpty()) {
             return;
         }
 
@@ -2596,7 +2604,7 @@ public class ContactsController extends BaseController {
     }
 
     public void deleteContact(final ArrayList<TLRPC.User> users, boolean showBulletin) {
-        if (users == null || users.isEmpty()) {
+        if (!RestrictedAccess.CONTACT_DELETE_ENABLED || users == null || users.isEmpty()) {
             return;
         }
         TLRPC.TL_contacts_deleteContacts req = new TLRPC.TL_contacts_deleteContacts();

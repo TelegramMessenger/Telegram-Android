@@ -3587,7 +3587,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     private int runCommentRequest(int intentAccount, Runnable dismissLoading, Integer messageId, Integer commentId, Long threadId, Integer taskId, byte[] pollOptionId, TLRPC.Chat chat, Runnable onOpened, String quote, int fromMessageId, int quoteOffset) {
-        if (chat == null) {
+        if (chat == null || !RestrictedAccess.canAccess(intentAccount, -chat.id)) {
+            if (dismissLoading != null) {
+                dismissLoading.run();
+            }
             return 0;
         }
         TLRPC.TL_messages_getDiscussionMessage req = new TLRPC.TL_messages_getDiscussionMessage();
@@ -3634,8 +3637,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                 chatActivity.setHighlightMessageId(messageId);
                             }
                         }
-                        presentFragment(chatActivity);
-                        chatOpened = true;
+                        if (RestrictedAccess.canAccess(intentAccount, arrayList.get(0).getDialogId())) {
+                            chatOpened = getActionBarLayout().presentFragment(chatActivity);
+                        }
                     }
                 }
             }
@@ -4185,14 +4189,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             }).show();
             return;
         } else if (code != null) {
-            if (NotificationCenter.getGlobalInstance().hasObservers(NotificationCenter.didReceiveSmsCode)) {
+            if (RestrictedAccess.canAuthenticate(intentAccount)) {
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didReceiveSmsCode, code);
-            } else {
-                AlertDialog.Builder builder = new AlertDialog.Builder(LaunchActivity.this);
-                builder.setTitle(LocaleController.getString(R.string.AppName));
-                builder.setMessage(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.OtherLoginCode, code)));
-                builder.setPositiveButton(LocaleController.getString(R.string.OK), null);
-                showAlertDialog(builder);
             }
             return;
         } else if (loginToken != null) {
@@ -4424,6 +4422,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                         .setMessage(LocaleController.getString(R.string.AffiliateLinkExpiredText))
                         .setNegativeButton(LocaleController.getString(R.string.OK), null)
                         .show();
+                    return;
+                }
+                if (peerId != null && !RestrictedAccess.canAccess(intentAccount, peerId)) {
+                    dismissLoading.run();
                     return;
                 }
                 if (!LaunchActivity.this.isFinishing()) {
@@ -6030,6 +6032,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     private void openForumFromLink(long dialogId, Integer messageId, String quote, Integer taskId, byte[] pollOptionId, Runnable onOpened, int fromMessageId, int quoteOffset) {
+        if (!RestrictedAccess.canAccess(currentAccount, dialogId)) {
+            if (onOpened != null) {
+                onOpened.run();
+            }
+            return;
+        }
         if (messageId == null) {
             Bundle bundle = new Bundle();
             bundle.putLong("chat_id", -dialogId);
@@ -9160,6 +9168,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     private void openStory(long dialogId, final int storyId, boolean openViews) {
+        if (!RestrictedAccess.canAccess(currentAccount, dialogId)) {
+            return;
+        }
         StoriesController storiesController = MessagesController.getInstance(currentAccount).getStoriesController();
         TL_stories.PeerStories peerStories = storiesController.getStories(dialogId);
         TL_stories.StoryItem storyItem = null;

@@ -33,7 +33,7 @@ public class FeedWidgetService extends RemoteViewsService {
 
 class FeedRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactory, NotificationCenter.NotificationCenterDelegate {
 
-    private ArrayList<MessageObject> messages = new ArrayList<>();
+    private volatile ArrayList<MessageObject> messages = new ArrayList<>();
     private Context mContext;
     private long dialogId;
     private int classGuid;
@@ -60,7 +60,11 @@ class FeedRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactory, N
     }
 
     public int getCount() {
-        return messages.size();
+        return canShowFeed() ? messages.size() : 0;
+    }
+
+    private boolean canShowFeed() {
+        return accountInstance != null && RestrictedAccess.canAccess(accountInstance.getCurrentAccount(), dialogId);
     }
 
     protected void grantUriAccessToWidget(Context context, Uri uri) {
@@ -74,8 +78,14 @@ class FeedRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactory, N
     }
 
     public RemoteViews getViewAt(int position) {
-        MessageObject messageObject = messages.get(position);
-        String name;
+        ArrayList<MessageObject> snapshot = messages;
+        if (!canShowFeed() || position < 0 || position >= snapshot.size()) {
+            return null;
+        }
+        MessageObject messageObject = snapshot.get(position);
+        if (!RestrictedAccess.canAccess(accountInstance.getCurrentAccount(), messageObject.getDialogId())) {
+            return null;
+        }
 
         RemoteViews rv = new RemoteViews(mContext.getPackageName(), R.layout.feed_widget_item);
         if (messageObject.type == MessageObject.TYPE_TEXT) {
@@ -134,8 +144,8 @@ class FeedRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactory, N
     }
 
     public void onDataSetChanged() {
-        if (accountInstance == null || !accountInstance.getUserConfig().isClientActivated()) {
-            messages.clear();
+        if (!canShowFeed()) {
+            messages = new ArrayList<>();
             return;
         }
         AndroidUtilities.runOnUIThread(() -> {
@@ -158,9 +168,8 @@ class FeedRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactory, N
         if (id == NotificationCenter.messagesDidLoad) {
             int guid = (Integer) args[10];
             if (guid == classGuid) {
-                messages.clear();
-                ArrayList<MessageObject> messArr = (ArrayList<MessageObject>) args[2];
-                messages.addAll(messArr);
+                ArrayList<MessageObject> loaded = (ArrayList<MessageObject>) args[2];
+                messages = canShowFeed() ? new ArrayList<>(loaded) : new ArrayList<>();
                 countDownLatch.countDown();
             }
         }
