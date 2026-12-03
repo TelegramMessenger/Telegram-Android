@@ -56,14 +56,7 @@ def _unload(pid):
     sys.modules.pop("telegyou_plugin_" + pid, None)
 
 
-def _load(path, meta):
-    pid = str(meta.get("id"))
-    with open(path, encoding="utf-8") as f:
-        code = compile(f.read(), path, "exec")
-    module = types.ModuleType("telegyou_plugin_" + pid)
-    module.__file__ = path
-    sys.modules[module.__name__] = module
-    exec(code, module.__dict__)
+def _finish(module, meta, pid):
     cls = _find_plugin_class(module)
     if cls is None:
         raise RuntimeError("no BasePlugin subclass in plugin")
@@ -74,9 +67,139 @@ def _load(path, meta):
     _loaded[pid] = (module, inst)
 
 
+def _load(path, meta):
+    pid = str(meta.get("id"))
+    with open(path, encoding="utf-8-sig") as f:
+        code = compile(f.read(), path, "exec")
+    module = types.ModuleType("telegyou_plugin_" + pid)
+    module.__file__ = path
+    sys.modules[module.__name__] = module
+    exec(code, module.__dict__)
+    _finish(module, meta, pid)
+
+
+# ---------- архивы .elyx / .eaf (формат exteraGram) ----------
+
+def _simple_yaml(text):
+    """Очень простой разбор YAML вида «ключ: значение» (вложенность не нужна)."""
+    try:
+        import yaml  # если есть PyYAML
+        v = yaml.safe_load(text)
+        return v if isinstance(v, dict) else {}
+    except Exception:
+        pass
+    out = {}
+    for line in text.splitlines():
+        line = line.split(" #", 1)[0].rstrip()
+        if not line or line.lstrip().startswith("#") or line.startswith((" ", "\t", "-")) or ":" not in line:
+            continue
+        k, v = line.split(":", 1)
+        v = v.strip()
+        if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+            v = v[1:-1]
+        out[k.strip()] = v
+    return out
+
+
+def _read_map(path):
+    if path.endswith(".py"):
+        return _read_meta(path)
+    with open(path, encoding="utf-8-sig") as f:
+        text = f.read()
+    if path.endswith(".json"):
+        v = json.loads(text)
+        return v if isinstance(v, dict) else {}
+    return _simple_yaml(text)
+
+
+def _first(folder, names):
+    for n in names:
+        p = os.path.join(folder, n)
+        if os.path.exists(p):
+            return p
+    return None
+
+
+def _safe_join(root, rel):
+    p = os.path.realpath(os.path.join(root, str(rel)))
+    if not (p == os.path.realpath(root) or p.startswith(os.path.realpath(root) + os.sep)):
+        raise RuntimeError("path outside plugin: %s" % rel)
+    return p
+
+
+def _elyx_info(root):
+    """Возвращает (refmap, meta, entry_path)."""
+    rp = _first(root, ("refmap.yaml", "refmap.yml", "refmap.json"))
+    refmap = _read_map(rp) if rp else {}
+    entry = _safe_join(root, refmap["main"]) if refmap.get("main") else \
+        _first(root, ("main.py", "main.pyc"))
+    if not entry or not os.path.exists(entry):
+        raise RuntimeError("entry file (main.py) not found")
+    mp = _safe_join(root, refmap["metainfo"]) if refmap.get("metainfo") else \
+        _first(root, ("metainfo.yaml", "metainfo.yml", "metainfo.json"))
+    meta = {}
+    if mp and os.path.exists(mp):
+        raw = _read_map(mp)
+        for k, v in raw.items():
+            meta[str(k).strip("_")] = v
+    elif entry.endswith(".py"):
+        meta = _read_meta(entry)
+    return refmap, meta, entry
+
+
+class _Assets(object):
+    def __init__(self, folder):
+        self.path = folder
+
+    def get_path(self, name):
+        return _safe_join(self.path, name)
+
+    def read(self, name, mode="rb"):
+        with open(self.get_path(name), mode) as f:
+            return f.read()
+
+    def __truediv__(self, name):
+        return self.get_path(name)
+
+
+def _load_elyx(root, refmap, meta, entry):
+    pid = str(meta.get("id"))
+    assets_dir = _safe_join(root, refmap.get("assets", "assets"))
+    elyx = types.ModuleType("elyx")
+    elyx.assets = _Assets(assets_dir)
+    elyx.refmap = dict(refmap)
+    elyx.root = root
+    sys.modules["elyx"] = elyx
+    paths = [root]
+    wheels = _safe_join(root, refmap.get("wheels", "wheels"))
+    if os.path.isdir(wheels):
+        paths += [os.path.join(wheels, w) for w in sorted(os.listdir(wheels)) if w.endswith(".whl")]
+    for p in reversed(paths):
+        if p not in sys.path:
+            sys.path.insert(0, p)
+    name = "telegyou_plugin_" + pid
+    if entry.endswith(".pyc"):
+        import importlib.machinery
+        import importlib.util
+        loader = importlib.machinery.SourcelessFileLoader(name, entry)
+        spec = importlib.util.spec_from_loader(name, loader)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        loader.exec_module(module)
+    else:
+        with open(entry, encoding="utf-8-sig") as f:
+            code = compile(f.read(), entry, "exec")
+        module = types.ModuleType(name)
+        module.__file__ = entry
+        sys.modules[name] = module
+        exec(code, module.__dict__)
+    _finish(module, meta, pid)
+
+
 def load_all(folder, disabled_json="[]"):
     """Загружает все включённые плагины из папки. Возвращает JSON со списком."""
     disabled = set(json.loads(disabled_json or "[]"))
+    all_off = "*" in disabled
     for pid in list(_loaded):
         _unload(pid)
     result = []
@@ -94,7 +217,7 @@ def load_all(folder, disabled_json="[]"):
                 meta["id"] = info["id"]
             info.update({k: str(meta.get(k, info.get(k, ""))) for k in
                          ("id", "name", "author", "version", "description")})
-            if info["id"] in disabled:
+            if all_off or info["id"] in disabled:
                 info["error"] = ""
             else:
                 _load(path, meta)
@@ -103,6 +226,27 @@ def load_all(folder, disabled_json="[]"):
             info["error"] = "%s: %s" % (type(e).__name__, e)
             android_utils.log(traceback.format_exc())
         result.append(info)
+    elyx_root = os.path.join(folder, "ElyxPlugins")
+    if os.path.isdir(elyx_root):
+        for d in sorted(os.listdir(elyx_root)):
+            root = os.path.join(elyx_root, d)
+            if not os.path.isdir(root):
+                continue
+            info = {"file": "ElyxPlugins/" + d, "id": d, "name": d, "author": "",
+                    "version": "", "description": "", "enabled": False, "error": ""}
+            try:
+                refmap, meta, entry = _elyx_info(root)
+                if not meta.get("id"):
+                    meta["id"] = d
+                info.update({k: str(meta.get(k, info.get(k, ""))) for k in
+                             ("id", "name", "author", "version", "description")})
+                if not (all_off or info["id"] in disabled):
+                    _load_elyx(root, refmap, meta, entry)
+                    info["enabled"] = True
+            except Exception as e:
+                info["error"] = "%s: %s" % (type(e).__name__, e)
+                android_utils.log(traceback.format_exc())
+            result.append(info)
     return json.dumps(result, ensure_ascii=False)
 
 

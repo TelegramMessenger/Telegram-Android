@@ -219,7 +219,8 @@ public class NotificationsService extends Service {
         PendingIntent openPi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         String[] m = mood(this);
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL);
-        b.setSmallIcon(android.R.drawable.stat_notify_chat);
+        int telegyouIcon = getResources().getIdentifier("telegyou_notify", "drawable", getPackageName());
+        b.setSmallIcon(telegyouIcon != 0 ? telegyouIcon : R.drawable.notification);
         b.setOngoing(true);
         b.setAutoCancel(false);
         b.setOnlyAlertOnce(true);

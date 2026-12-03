@@ -33,7 +33,25 @@ public class TelegyouLang {
     }
 
     /** 0 = русский, 1 = английский, 2 = украинский. */
+    private static int lastLang = -1;
+
     public static int lang() {
+        int l = lang0();
+        if (l != lastLang) {
+            boolean changed = lastLang != -1;
+            lastLang = l;
+            if (changed) {
+                try {
+                    if (MessagesController.getGlobalNotificationsSettings().getBoolean("pushService", true))
+                    NotificationsService.send(ApplicationLoader.applicationContext, NotificationsService.ACT_REFRESH);
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return l;
+    }
+
+    private static int lang0() {
         String s = null;
         try {
             LocaleController.LocaleInfo li = LocaleController.getInstance().getCurrentLocaleInfo();
@@ -70,7 +88,7 @@ public class TelegyouLang {
 """ % "\n".join(lines)
 open(ROOT + "messenger/TelegyouLang.java", "w", encoding="ascii").write(to_ascii(java))
 
-INC = lambda f: f.startswith("Telegyou") and f != "TelegyouLang.java" or f in (
+INC = lambda f: f.startswith("Telegyou") and f not in ("TelegyouLang.java", "TelegyouIcons.java") or f in (
     "EditHistory.java", "GhostMode.java", "NotificationsService.java", "SettingsActivity.java",
     "ChatActivity.java", "AlertsCreator.java", "BadgeManager.java")
 lit_re = re.compile(r'"((?:[^"\\\n]|\\.)*)"')

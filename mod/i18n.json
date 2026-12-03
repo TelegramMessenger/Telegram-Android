@@ -798,5 +798,405 @@
  "Оставить у меня": [
   "Keep for me",
   "Залишити в мене"
+ ],
+ "Расшифровка": [
+  "Transcription",
+  "Розшифрування"
+ ],
+ "Как превратить сообщение в текст?": [
+  "How to turn the message into text?",
+  "Як перетворити повідомлення на текст?"
+ ],
+ "Бесплатная расшифровка сейчас недоступна: Telegram не дал модели распознавания для этого аккаунта": [
+  "Free transcription is unavailable right now: Telegram did not provide a recognition model for this account",
+  "Безкоштовне розшифрування зараз недоступне: Telegram не надав модель розпізнавання для цього акаунта"
+ ],
+ "Бесплатно": [
+  "Free",
+  "Безкоштовно"
+ ],
+ "Прямо на телефоне, без Premium. Звук никуда не отправляется. В первый раз Telegram скачает модель языка.": [
+  "Right on your phone, no Premium. Audio is not sent anywhere. The first time, Telegram will download a language model.",
+  "Просто на телефоні, без Premium. Звук нікуди не надсилається. Першого разу Telegram завантажить мовну модель."
+ ],
+ "Официальная расшифровка на серверах Telegram. Нужен Premium или бесплатные попытки недели.": [
+  "Official transcription on Telegram servers. Requires Premium or the weekly free tries.",
+  "Офіційне розшифрування на серверах Telegram. Потрібен Premium або безкоштовні спроби тижня."
+ ],
+ "Запомнить выбор (изменить можно в настройках мода)": [
+  "Remember my choice (can be changed in mod settings)",
+  "Запам’ятати вибір (змінити можна в налаштуваннях мода)"
+ ],
+ "Классика": [
+  "Classic",
+  "Класика"
+ ],
+ "Снежная": [
+  "Snowy",
+  "Сніжна"
+ ],
+ "Тропики": [
+  "Tropics",
+  "Тропіки"
+ ],
+ "Пушистик": [
+  "Fluffy",
+  "Пухнастик"
+ ],
+ "Яркая": [
+  "Bright",
+  "Яскрава"
+ ],
+ "Неон": [
+  "Neon",
+  "Неон"
+ ],
+ "Капля": [
+  "Drop",
+  "Крапля"
+ ],
+ "Весна": [
+  "Spring",
+  "Весна"
+ ],
+ "Глянец": [
+  "Gloss",
+  "Глянець"
+ ],
+ "Иконка приложения": [
+  "App icon",
+  "Іконка застосунку"
+ ],
+ "Нажмите, чтобы выбрать из 10 иконок": [
+  "Tap to choose from 10 icons",
+  "Натисніть, щоб вибрати з 10 іконок"
+ ],
+ "Выберите иконку": [
+  "Choose an icon",
+  "Виберіть іконку"
+ ],
+ "Сохранить": [
+  "Save",
+  "Зберегти"
+ ],
+ "Готово! Иконка на рабочем столе сменится через несколько секунд": [
+  "Done! The home screen icon will change in a few seconds",
+  "Готово! Іконка на робочому столі зміниться за кілька секунд"
+ ],
+ "Некоторые лаунчеры обновляют иконку не сразу. Если иконка пропала — подождите немного или перезагрузите телефон.": [
+  "Some launchers update the icon with a delay. If the icon disappeared, wait a bit or restart the phone.",
+  "Деякі лаунчери оновлюють іконку не одразу. Якщо іконка зникла — зачекайте трохи або перезавантажте телефон."
+ ],
+ "Сейчас на рабочем столе": [
+  "Now on the home screen",
+  "Зараз на робочому столі"
+ ],
+ "Предпросмотр": [
+  "Preview",
+  "Попередній перегляд"
+ ],
+ "Дизайн": [
+  "Design",
+  "Дизайн"
+ ],
+ "Обычный Telegram": [
+  "Standard Telegram",
+  "Звичайний Telegram"
+ ],
+ "Дизайн Telegyou": [
+  "Telegyou design",
+  "Дизайн Telegyou"
+ ],
+ "Наш вид в окнах Telegram: карточки в списке чатов и цвет поля ввода": [
+  "Our look in Telegram screens: cards in the chat list and the input field color",
+  "Наш вигляд у вікнах Telegram: картки в списку чатів і колір поля введення"
+ ],
+ "Карточки в списке чатов": [
+  "Cards in the chat list",
+  "Картки в списку чатів"
+ ],
+ "Скруглённые карточки в стиле Material 3 Expressive": [
+  "Rounded cards in Material 3 Expressive style",
+  "Заокруглені картки в стилі Material 3 Expressive"
+ ],
+ "Если какой-то плагин конфликтует с нашим дизайном, выключите его здесь. Настройки мода и меню плагинов всегда остаются в стиле Telegyou.": [
+  "If a plugin conflicts with our design, turn it off here. Mod settings and the plugins menu always keep the Telegyou style.",
+  "Якщо якийсь плагін конфліктує з нашим дизайном, вимкніть його тут. Налаштування мода й меню плагінів завжди лишаються в стилі Telegyou."
+ ],
+ "Спрашивать": [
+  "Ask every time",
+  "Питати"
+ ],
+ "Всегда Telegyou (бесплатно)": [
+  "Always Telegyou (free)",
+  "Завжди Telegyou (безкоштовно)"
+ ],
+ "Распознавание прямо на телефоне, без Premium": [
+  "Recognition right on the phone, no Premium",
+  "Розпізнавання просто на телефоні, без Premium"
+ ],
+ "Всегда Telegram": [
+  "Always Telegram",
+  "Завжди Telegram"
+ ],
+ "Серверная расшифровка: Premium или пробные попытки": [
+  "Server transcription: Premium or trial tries",
+  "Серверне розшифрування: Premium або пробні спроби"
+ ],
+ "Если оба выключены — при нажатии «Расшифровать» появится меню выбора. Бесплатный способ использует встроенный распознаватель Telegram: при первом запуске он скачает модель языка.": [
+  "If both are off, tapping “Transcribe” shows a choice menu. The free way uses Telegram’s built-in recognizer: on first use it downloads a language model.",
+  "Якщо обидва вимкнені — після натискання «Розшифрувати» з’явиться меню вибору. Безкоштовний спосіб використовує вбудований розпізнавач Telegram: під час першого запуску він завантажить мовну модель."
+ ],
+ "Выдача бейджей": [
+  "Give badges",
+  "Видача бейджів"
+ ],
+ "Сначала вставьте токен GitHub": [
+  "Paste a GitHub token first",
+  "Спочатку вставте токен GitHub"
+ ],
+ "Загружаю список…": [
+  "Loading the list…",
+  "Завантажую список…"
+ ],
+ "Список загружен": [
+  "List loaded",
+  "Список завантажено"
+ ],
+ "Ошибка: ": [
+  "Error: ",
+  "Помилка: "
+ ],
+ "Сохраняю…": [
+  "Saving…",
+  "Зберігаю…"
+ ],
+ "Готово! Другие пользователи увидят изменения в течение 30 минут": [
+  "Done! Other users will see the change within 30 minutes",
+  "Готово! Інші користувачі побачать зміни протягом 30 хвилин"
+ ],
+ "Ищу…": [
+  "Searching…",
+  "Шукаю…"
+ ],
+ "Найдено": [
+  "Found",
+  "Знайдено"
+ ],
+ "Не найдено": [
+  "Not found",
+  "Не знайдено"
+ ],
+ "Эта страница доступна только владельцу мода.": [
+  "This page is only for the mod owner.",
+  "Ця сторінка доступна лише власнику мода."
+ ],
+ "Доступ к GitHub": [
+  "GitHub access",
+  "Доступ до GitHub"
+ ],
+ "Токен сохранён": [
+  "Token saved",
+  "Токен збережено"
+ ],
+ "Сохранить токен": [
+  "Save token",
+  "Зберегти токен"
+ ],
+ "Fine-grained токен: только репозиторий Telegyou, право Contents — Read and write. Хранится только на этом телефоне.": [
+  "Fine-grained token: only the Telegyou repository, Contents — Read and write. Stored only on this phone.",
+  "Fine-grained токен: лише репозиторій Telegyou, право Contents — Read and write. Зберігається лише на цьому телефоні."
+ ],
+ "Кому выдать": [
+  "Give to",
+  "Кому видати"
+ ],
+ "@ник или ID": [
+  "@username or ID",
+  "@нік або ID"
+ ],
+ "Найти": [
+  "Find",
+  "Знайти"
+ ],
+ "Выдать: ": [
+  "Give: ",
+  "Видати: "
+ ],
+ "Снять бейдж": [
+  "Remove badge",
+  "Зняти бейдж"
+ ],
+ "Уже выданы": [
+  "Already given",
+  "Уже видані"
+ ],
+ "ID и статистика": [
+  "ID and statistics",
+  "ID і статистика"
+ ],
+ "Скопировано": [
+  "Copied",
+  "Скопійовано"
+ ],
+ "да": [
+  "yes",
+  "так"
+ ],
+ "Аккаунт": [
+  "Account",
+  "Акаунт"
+ ],
+ "Регистрация (оценка по ID)": [
+  "Registered (estimate by ID)",
+  "Реєстрація (оцінка за ID)"
+ ],
+ "Дата-центр": [
+  "Data center",
+  "Дата-центр"
+ ],
+ "Бот": [
+  "Bot",
+  "Бот"
+ ],
+ "Подтверждён": [
+  "Verified",
+  "Підтверджений"
+ ],
+ "Бейдж Telegyou": [
+  "Telegyou badge",
+  "Бейдж Telegyou"
+ ],
+ "Общие группы": [
+  "Groups in common",
+  "Спільні групи"
+ ],
+ "Переписка (на этом телефоне)": [
+  "Chat history (on this phone)",
+  "Листування (на цьому телефоні)"
+ ],
+ "Считаю…": [
+  "Counting…",
+  "Рахую…"
+ ],
+ "Всего сообщений": [
+  "Total messages",
+  "Усього повідомлень"
+ ],
+ "От него": [
+  "From them",
+  "Від нього"
+ ],
+ "От вас": [
+  "From you",
+  "Від вас"
+ ],
+ "С медиа": [
+  "With media",
+  "З медіа"
+ ],
+ "Первое сообщение": [
+  "First message",
+  "Перше повідомлення"
+ ],
+ "Последнее сообщение": [
+  "Last message",
+  "Останнє повідомлення"
+ ],
+ "Счётчики берутся из сообщений, которые уже загружены на этот телефон. Дата регистрации — примерная оценка по номеру ID. Рейтинг пользователей появится, когда у мода будет свой сервер.": [
+  "Counters use messages already loaded on this phone. The registration date is a rough estimate by ID. User ratings will appear when the mod has its own server.",
+  "Лічильники беруться з повідомлень, уже завантажених на цей телефон. Дата реєстрації — приблизна оцінка за ID. Рейтинг користувачів з’явиться, коли в мода буде власний сервер."
+ ],
+ "только для владельца": [
+  "owner only",
+  "лише для власника"
+ ],
+ "Плагины": [
+  "Plugins",
+  "Плагіни"
+ ],
+ "функция exteraGram": [
+  "an exteraGram feature",
+  "функція exteraGram"
+ ],
+ "Не удалось открыть выбор файла": [
+  "Could not open the file picker",
+  "Не вдалося відкрити вибір файлу"
+ ],
+ "Нужен файл .plugin, .py, .elyx или .eaf (до 8 МБ)": [
+  "Need a .plugin, .py, .elyx or .eaf file (up to 8 MB)",
+  "Потрібен файл .plugin, .py, .elyx або .eaf (до 8 МБ)"
+ ],
+ "Установлен: ": [
+  "Installed: ",
+  "Встановлено: "
+ ],
+ "Плагины включены": [
+  "Plugins enabled",
+  "Плагіни увімкнено"
+ ],
+ "Некоторые плагины могут конфликтовать с нашим дизайном интерфейса. Вы можете отключить наш вид дизайна в любой момент в настройках мода.": [
+  "Some plugins may conflict with our interface design. You can turn off our design at any time in the mod settings.",
+  "Деякі плагіни можуть конфліктувати з нашим дизайном інтерфейсу. Ви можете вимкнути наш дизайн будь-коли в налаштуваннях мода."
+ ],
+ "Выключите, чтобы ни один плагин не запускался": [
+  "Turn off so that no plugin runs",
+  "Вимкніть, щоб жоден плагін не запускався"
+ ],
+ "Установить из файла": [
+  "Install from file",
+  "Встановити з файлу"
+ ],
+ "Перезапустить плагины": [
+  "Restart plugins",
+  "Перезапустити плагіни"
+ ],
+ "Загрузка Python...": [
+  "Loading Python...",
+  "Завантаження Python..."
+ ],
+ "Ошибка движка: ": [
+  "Engine error: ",
+  "Помилка рушія: "
+ ],
+ "Движок: ": [
+  "Engine: ",
+  "Рушій: "
+ ],
+ "Движок ещё не запускался": [
+  "Engine has not started yet",
+  "Рушій ще не запускався"
+ ],
+ "Установленные": [
+  "Installed",
+  "Встановлені"
+ ],
+ "Пока пусто. Скачай файл .plugin и нажми «Установить из файла».": [
+  "Empty for now. Download a .plugin file and tap “Install from file”.",
+  "Поки порожньо. Завантаж файл .plugin і натисни «Встановити з файлу»."
+ ],
+ "Удерживай плагин, чтобы удалить.": [
+  "Long-press a plugin to delete it.",
+  "Утримуй плагін, щоб видалити."
+ ],
+ "Ставь плагины только от тех, кому доверяешь: плагин работает внутри приложения и видит твои чаты. Сейчас готов первый этап: загрузка и включение плагинов. Хуки и меню появятся в следующих версиях.": [
+  "Install plugins only from people you trust: a plugin runs inside the app and sees your chats. The first stage is ready: loading and enabling plugins. Hooks and menus will come in later versions.",
+  "Став плагіни лише від тих, кому довіряєш: плагін працює всередині застосунку й бачить твої чати. Зараз готовий перший етап: завантаження й увімкнення плагінів. Хуки й меню з’являться в наступних версіях."
+ ],
+ "Плагины — функция exteraGram": [
+  "Plugins are an exteraGram feature",
+  "Плагіни — функція exteraGram"
+ ],
+ "Код системы плагинов взят из exteraGram (GPL-3.0). Telegyou распространяется под той же лицензией с открытым кодом.": [
+  "The plugin system code comes from exteraGram (GPL-3.0). Telegyou is distributed under the same open-source license.",
+  "Код системи плагінів узято з exteraGram (GPL-3.0). Telegyou поширюється під тією ж ліцензією з відкритим кодом."
+ ],
+ "Удалить плагин?": [
+  "Delete plugin?",
+  "Видалити плагін?"
+ ],
+ "Удалить": [
+  "Delete",
+  "Видалити"
  ]
 }
