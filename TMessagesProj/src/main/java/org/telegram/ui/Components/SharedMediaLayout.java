@@ -93,6 +93,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SavedMessagesController;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.SharedConfig;
@@ -10281,7 +10282,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         }
 
         private boolean hasCreateRow() {
-            if (chats.isEmpty()) {
+            if (!RestrictedAccess.CHAT_CREATION_ENABLED || chats.isEmpty()) {
                 return false;
             }
             TLRPC.User user = profileActivity.getMessagesController().getUser(getUserId());

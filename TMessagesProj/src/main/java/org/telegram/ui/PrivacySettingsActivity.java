@@ -47,6 +47,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
@@ -766,7 +767,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         giftsRow = rowCount++;
         bioRow = rowCount++;
         musicRow = rowCount++;
-        groupsRow = rowCount++;
+        groupsRow = RestrictedAccess.INVITE_PRIVACY_EDITING_ENABLED ? rowCount++ : -1;
         privacyShadowRow = rowCount++;
 
         if (getMessagesController().config.autoarchiveAvailable.get() || getUserConfig().isPremium()) {
@@ -803,8 +804,8 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
             botsAndWebsitesShadowRow = rowCount++;
         }
         contactsSectionRow = rowCount++;
-        contactsDeleteRow = rowCount++;
-        contactsSyncRow = rowCount++;
+        contactsDeleteRow = RestrictedAccess.PHONEBOOK_SYNC_ENABLED ? rowCount++ : -1;
+        contactsSyncRow = RestrictedAccess.PHONEBOOK_SYNC_ENABLED ? rowCount++ : -1;
         contactsSuggestRow = rowCount++;
         contactsDetailRow = rowCount++;
         secretSectionRow = rowCount++;

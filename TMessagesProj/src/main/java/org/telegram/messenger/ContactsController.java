@@ -388,6 +388,12 @@ public class ContactsController extends BaseController {
 
     public void checkAppAccount() {
         systemAccount = null;
+        if (!RestrictedAccess.PHONEBOOK_SYNC_ENABLED) {
+            if (getUserConfig().isClientActivated()) {
+                readContacts();
+            }
+            return;
+        }
         Utilities.globalQueue.postRunnable(() -> {
             AccountManager am = AccountManager.get(ApplicationLoader.applicationContext);
             try {
@@ -464,6 +470,9 @@ public class ContactsController extends BaseController {
     }
 
     public void checkContacts() {
+        if (!RestrictedAccess.PHONEBOOK_SYNC_ENABLED) {
+            return;
+        }
         Utilities.globalQueue.postRunnable(() -> {
             if (checkContactsInternal()) {
                 if (BuildVars.LOGS_ENABLED) {
@@ -475,6 +484,9 @@ public class ContactsController extends BaseController {
     }
 
     public void forceImportContacts() {
+        if (!RestrictedAccess.PHONEBOOK_SYNC_ENABLED) {
+            return;
+        }
         Utilities.globalQueue.postRunnable(() -> {
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d("force import contacts");
@@ -630,7 +642,7 @@ public class ContactsController extends BaseController {
     }
 
     public HashMap<String, Contact> readContactsFromPhoneBook() {
-        if (!getUserConfig().syncContacts) {
+        if (!RestrictedAccess.PHONEBOOK_SYNC_ENABLED || !getUserConfig().syncContacts) {
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d("contacts sync disabled");
             }
@@ -1041,7 +1053,7 @@ public class ContactsController extends BaseController {
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d("start read contacts from phone");
             }
-            if (!schedule) {
+            if (RestrictedAccess.PHONEBOOK_SYNC_ENABLED && !schedule) {
                 checkContactsInternal();
             }
             final HashMap<String, Contact> contactsMap = readContactsFromPhoneBook();
@@ -1758,7 +1770,12 @@ public class ContactsController extends BaseController {
                             return;
                         }
                         contactsSyncInProgress = true;
-                        getMessagesStorage().getCachedPhoneBook(false);
+                        if (RestrictedAccess.PHONEBOOK_SYNC_ENABLED) {
+                            getMessagesStorage().getCachedPhoneBook(false);
+                        } else {
+                            // Complete contact loading and release queued server updates with an empty phonebook.
+                            performSyncPhoneBook(new HashMap<>(), false, true, true, false, false, false);
+                        }
                     });
                 } else {
                     contactsLoaded = true;
@@ -2293,7 +2310,7 @@ public class ContactsController extends BaseController {
     }
 
     public long addContactToPhoneBook(TLRPC.User user, boolean check) {
-        if (systemAccount == null || user == null) {
+        if (!RestrictedAccess.PHONEBOOK_SYNC_ENABLED || systemAccount == null || user == null) {
             return -1;
         }
         if (!hasContactsWritePermission()) {

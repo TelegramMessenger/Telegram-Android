@@ -31,6 +31,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.SharedPrefsHelper;
 import org.telegram.messenger.UserConfig;
@@ -148,9 +149,13 @@ public class DebugSettingsActivity extends UniversalFragment {
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.add(UItem.asHeader("Contacts and chats"));
-        items.add(UItem.asButton(ID_IMPORT_CONTACTS, getString(R.string.DebugMenuImportContacts)));
+        if (RestrictedAccess.PHONEBOOK_SYNC_ENABLED) {
+            items.add(UItem.asButton(ID_IMPORT_CONTACTS, getString(R.string.DebugMenuImportContacts)));
+        }
         items.add(UItem.asButton(ID_RELOAD_CONTACTS, getString(R.string.DebugMenuReloadContacts)));
-        items.add(UItem.asButton(ID_RESET_CONTACTS, getString(R.string.DebugMenuResetContacts)));
+        if (RestrictedAccess.PHONEBOOK_SYNC_ENABLED) {
+            items.add(UItem.asButton(ID_RESET_CONTACTS, getString(R.string.DebugMenuResetContacts)));
+        }
         items.add(UItem.asButton(ID_RESET_DIALOGS, getString(R.string.DebugMenuResetDialogs)));
         items.add(UItem.asButton(ID_READ_ALL_DIALOGS, getString(R.string.DebugMenuReadAllDialogs)));
         items.add(UItem.asShadow(null));
@@ -257,6 +262,9 @@ public class DebugSettingsActivity extends UniversalFragment {
     protected void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
             case ID_IMPORT_CONTACTS:
+                if (!RestrictedAccess.PHONEBOOK_SYNC_ENABLED) {
+                    break;
+                }
                 getUserConfig().syncContacts = true;
                 getUserConfig().saveConfig(false);
                 getContactsController().forceImportContacts();

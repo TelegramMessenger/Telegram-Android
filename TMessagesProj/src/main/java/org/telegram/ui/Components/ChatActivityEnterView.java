@@ -136,6 +136,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.RichMessageLayout;
 import org.telegram.messenger.MessageSuggestionParams;
 import org.telegram.messenger.MessagesController;
@@ -16169,6 +16170,9 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public void setButtons(MessageObject messageObject, boolean openBotKeyboard, boolean openKeyboard) {
+        if (!RestrictedAccess.BOTS_ENABLED) {
+            return;
+        }
         if (replyingMessageObject != null && replyingMessageObject == botButtonsMessageObject && replyingMessageObject != messageObject) {
             botMessageObject = messageObject;
             return;
@@ -16251,6 +16255,9 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public boolean didPressedBotButton(final TL_keyboard.KeyboardButtonProto button, final MessageObject replyMessageObject, final MessageObject messageObject, final Browser.Progress progress) {
+        if (!RestrictedAccess.BOTS_ENABLED) {
+            return false;
+        }
         if (button == null || messageObject == null) {
             return false;
         }

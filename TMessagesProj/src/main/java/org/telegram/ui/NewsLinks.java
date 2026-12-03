@@ -27,6 +27,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
@@ -610,7 +611,7 @@ public class NewsLinks {
             });
             subOptions.add(R.drawable.menu_contact_existing, getString(R.string.AddToExistingContact), () -> addToContacts.run(false));
 
-            if (contact == null && (user == null || !contacts.contactsDict.containsKey(user.id))) {
+            if (RestrictedAccess.CONTACT_ADD_ENABLED && contact == null && (user == null || !contacts.contactsDict.containsKey(user.id))) {
                 options.add(R.drawable.msg_contact_add, getString(R.string.AddToContacts), () -> options.openSwipeback(subOptions));
                 options.addGap();
             }

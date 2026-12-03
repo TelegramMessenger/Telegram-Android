@@ -84,6 +84,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SvgHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
@@ -5052,7 +5053,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
         linearLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 14, 15, 14, 7));
 
         if (now < subscription.until_date) {
-            if (subscription.can_refulfill) {
+            if (subscription.can_refulfill && (RestrictedAccess.CHAT_JOIN_ENABLED || RestrictedAccess.canAccess(currentAccount, did))) {
                 textView = new LinkSpanDrawable.LinksTextView(context, resourcesProvider);
                 ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider);
                 ThemeBind.linkTextColor(textView, Theme.key_chat_messageLinkIn, resourcesProvider);
@@ -5113,7 +5114,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
                 textView.setGravity(Gravity.CENTER);
                 linearLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 26, 7, 26, 15));
 
-                if (subscription.chat_invite_hash != null || subscription.invoice_slug != null) {
+                if (subscription.chat_invite_hash == null ? subscription.invoice_slug != null : RestrictedAccess.CHAT_JOIN_ENABLED) {
                     ButtonWithCounterView button = new ButtonWithCounterView(context, true, resourcesProvider);
                     button.setText(getString(R.string.StarsSubscriptionRenew), false);
                     linearLayout.addView(button, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
@@ -5193,7 +5194,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
             textView.setGravity(Gravity.CENTER);
             linearLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 26, 7, 26, 15));
 
-            if (subscription.chat_invite_hash != null || subscription.invoice_slug != null) {
+            if (subscription.chat_invite_hash == null ? subscription.invoice_slug != null : RestrictedAccess.CHAT_JOIN_ENABLED) {
                 ButtonWithCounterView button = new ButtonWithCounterView(context, true, resourcesProvider).setRound();
                 button.setText(getString(R.string.StarsSubscriptionAgain), false);
                 linearLayout.addView(button, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));

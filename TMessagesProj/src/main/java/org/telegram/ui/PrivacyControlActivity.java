@@ -58,6 +58,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
@@ -506,6 +507,9 @@ public class PrivacyControlActivity extends BaseFragment implements Notification
 
     @Override
     public boolean onFragmentCreate() {
+        if (!RestrictedAccess.INVITE_PRIVACY_EDITING_ENABLED && rulesType == PRIVACY_RULES_TYPE_INVITE) {
+            return false;
+        }
         super.onFragmentCreate();
         checkPrivacy();
         updateRows(false);

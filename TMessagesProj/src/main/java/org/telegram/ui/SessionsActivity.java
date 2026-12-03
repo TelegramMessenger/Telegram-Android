@@ -53,6 +53,7 @@ import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.SvgHelper;
 import org.telegram.messenger.UserConfig;
@@ -800,7 +801,7 @@ public class SessionsActivity extends BaseFragment implements NotificationCenter
         ttlRow = -1;
         ttlDivideRow = -1;
 
-        if (currentType == 0 && getMessagesController().config.qrLoginCamera.get()) {
+        if (RestrictedAccess.SESSION_AUTHORIZATION_ENABLED && currentType == 0 && getMessagesController().config.qrLoginCamera.get()) {
             qrCodeRow = rowCount++;
             qrCodeDividerRow = rowCount++;
         }

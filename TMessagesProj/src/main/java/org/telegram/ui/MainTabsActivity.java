@@ -334,7 +334,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         checkOptionalTabs();
         checkReplacedFragments(false);
 
-        showAccountChangeHint();
+        if (RestrictedAccess.ACCOUNT_SWITCHING_ENABLED) {
+            showAccountChangeHint();
+        }
     }
 
     private void checkContactsTabBadge() {
@@ -384,7 +386,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabs[INDEX_CHATS].setOnLongClickListener(this::openFoldersSelector);
         tabs[INDEX_CONTACTS].setOnLongClickListener(this::openContactsSelector);
         tabs[INDEX_CALLS].setOnLongClickListener(this::openCallsSelector);
-        tabs[INDEX_PROFILE].setOnLongClickListener(this::openAccountSelector);
+        if (RestrictedAccess.ACCOUNT_SWITCHING_ENABLED) {
+            tabs[INDEX_PROFILE].setOnLongClickListener(this::openAccountSelector);
+        }
 
         tabsView.addTabToIgnoreClick(tabs[INDEX_CHATS]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_NEWS]);
@@ -483,9 +487,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     public boolean openContactsSelector(View anchor) {
         if (getContext() == null || getParentActivity() == null) return false;
         final ItemOptions o = ItemOptions.makeOptions(this, anchor);
-        o.add(R.drawable.msg_contact_add, getString(R.string.NewContact), () -> {
-            new NewContactBottomSheet(this, getContext()).show();
-        });
+        if (RestrictedAccess.CONTACT_ADD_ENABLED) {
+            o.add(R.drawable.msg_contact_add, getString(R.string.NewContact), () ->
+                    new NewContactBottomSheet(this, getContext()).show());
+        }
         o.add(R.drawable.msg_calls, getString(R.string.VoipChatRecentCalls), () -> {
             Bundle args = new Bundle();
             args.putBoolean("needFinishFragment", false);
@@ -665,6 +670,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     public boolean openAccountSelector(View button) {
+        if (!RestrictedAccess.ACCOUNT_SWITCHING_ENABLED) {
+            return false;
+        }
         final ArrayList<Integer> accountNumbers = new ArrayList<>();
 
         accountNumbers.clear();

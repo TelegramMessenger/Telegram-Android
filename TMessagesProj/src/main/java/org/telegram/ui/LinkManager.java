@@ -23,6 +23,7 @@ import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
@@ -234,6 +235,7 @@ public class LinkManager {
 
         if ("new".equalsIgnoreCase(first)) {
             if ("group".equalsIgnoreCase(second)) {
+                if (!RestrictedAccess.CHAT_CREATION_ENABLED) return true;
                 presentFragment(new GroupCreateActivity(new Bundle()), false);
                 return true;
             }
@@ -242,6 +244,7 @@ public class LinkManager {
                 return true;
             }
             if ("channel".equalsIgnoreCase(second)) {
+                if (!RestrictedAccess.CHAT_CREATION_ENABLED) return true;
                 SharedPreferences preferences = MessagesController.getGlobalMainSettings();
                 if (!BuildVars.DEBUG_VERSION && preferences.getBoolean("channel_intro", false)) {
                     Bundle args = new Bundle();
@@ -345,7 +348,7 @@ public class LinkManager {
         }
         if ("devices".equalsIgnoreCase(first)) { // open_settings = 3;
             final SessionsActivity f = new SessionsActivity(0);
-            if ("link-desktop".equalsIgnoreCase(second))
+            if (RestrictedAccess.SESSION_AUTHORIZATION_ENABLED && "link-desktop".equalsIgnoreCase(second))
                 f.setHighlightLinkDesktopDevice();
             presentFragment(f);
             if ("terminate-sessions".equalsIgnoreCase(second))
@@ -1346,6 +1349,7 @@ public class LinkManager {
     }
 
     private boolean handleOAuth(Uri uri, String token) {
+        if (!RestrictedAccess.SESSION_AUTHORIZATION_ENABLED) return true;
         if (!isExternalIntent) return true;
         if (isEmpty(token)) return false;
 
@@ -1374,6 +1378,7 @@ public class LinkManager {
     }
 
     private boolean handleNewBot(String managerUsername, String username, String title) {
+        if (!RestrictedAccess.BOTS_ENABLED) return true;
         final TLRPC.TL_requestPeerTypeCreateBot peer_type = new TLRPC.TL_requestPeerTypeCreateBot();
         peer_type.bot_managed = true;
         if (!TextUtils.isEmpty(title)) {
@@ -1436,6 +1441,7 @@ public class LinkManager {
     }
 
     private boolean handleBotInvite(String botUsername) {
+        if (!RestrictedAccess.BOTS_ENABLED) return true;
         if (TextUtils.isEmpty(botUsername)) return true;
 
         init();

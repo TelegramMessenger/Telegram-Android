@@ -7659,7 +7659,7 @@ public class ChatActivity extends BaseFragment implements
             if (object instanceof MentionsAdapter.EphemeralCommand) {
                 MentionsAdapter.EphemeralCommand ephemeralCommand = (MentionsAdapter.EphemeralCommand) object;
                 if (mentionContainer.getAdapter().isBotCommands()) {
-                    if (URLSpanBotCommand.enabled) {
+                    if (RestrictedAccess.BOTS_ENABLED && URLSpanBotCommand.enabled) {
                         chatActivityEnterView.setFieldText("");
                         chatActivityEnterView.setCommand(null, ephemeralCommand.command, true, currentChat != null && currentChat.megagroup);
                         return true;
@@ -7668,7 +7668,7 @@ public class ChatActivity extends BaseFragment implements
                 }
             } else if (object instanceof String) {
                 if (mentionContainer.getAdapter().isBotCommands()) {
-                    if (URLSpanBotCommand.enabled) {
+                    if (RestrictedAccess.BOTS_ENABLED && URLSpanBotCommand.enabled) {
                         chatActivityEnterView.setFieldText("");
                         chatActivityEnterView.setCommand(null, (String) object, true, currentChat != null && currentChat.megagroup);
                         return true;
@@ -26543,6 +26543,9 @@ public class ChatActivity extends BaseFragment implements
     }
 
     public boolean processSwitchButton(TL_keyboard.TL_inlineButtonTypeSwitchInline button) {
+        if (!RestrictedAccess.BOTS_ENABLED) {
+            return false;
+        }
         if (inlineReturn == 0 || button.same_peer || parentLayout == null) {
             return false;
         }
@@ -28971,6 +28974,9 @@ public class ChatActivity extends BaseFragment implements
     }
 
     public void openAttachBotLayout(String botUsername) {
+        if (!RestrictedAccess.BOTS_ENABLED) {
+            return;
+        }
         TLRPC.TL_contacts_resolveUsername req = new TLRPC.TL_contacts_resolveUsername();
         req.username = botUsername;
         getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(()->{
@@ -29073,6 +29079,9 @@ public class ChatActivity extends BaseFragment implements
     }
 
     public void openAttachBotLayout(long botId, String startCommand, boolean justAdded) {
+        if (!RestrictedAccess.BOTS_ENABLED) {
+            return;
+        }
         openAttachMenu();
         if (chatAttachAlert != null) {
             chatAttachAlert.showBotLayout(botId, startCommand, justAdded, false);
@@ -30598,7 +30607,7 @@ public class ChatActivity extends BaseFragment implements
         boolean showShare = preferences.getBoolean("dialog_bar_share" + did, false) || DEBUG_TOP_PANELS;
         boolean showReport = preferences.getBoolean("dialog_bar_report" + did, false) || DEBUG_TOP_PANELS;
         boolean showBlock = preferences.getBoolean("dialog_bar_block" + did, false) || DEBUG_TOP_PANELS;
-        boolean showAdd = preferences.getBoolean("dialog_bar_add" + did, false) || DEBUG_TOP_PANELS;
+        boolean showAdd = RestrictedAccess.CONTACT_ADD_ENABLED && (preferences.getBoolean("dialog_bar_add" + did, false) || DEBUG_TOP_PANELS);
         boolean showArchive = preferences.getBoolean("dialog_bar_archived" + dialog_id, false) || DEBUG_TOP_PANELS;
         boolean showGeo = preferences.getBoolean("dialog_bar_location" + did, false);
         String chatWithAdmin = preferences.getString("dialog_bar_chat_with_admin_title" + did, null);
@@ -30665,7 +30674,7 @@ public class ChatActivity extends BaseFragment implements
                 !getMessagesController().premiumFeaturesBlocked() && preferences.getInt("dialog_show_translate_count" + did, 5) <= 0
         ) || DEBUG_TOP_PANELS;
         boolean showAddProfilePicture = UserObject.isBot(currentUser) && currentUser.bot_can_edit && currentUser.photo == null;
-        boolean showBizBot = currentEncryptedChat == null && preferences.getLong("dialog_botid" + did, 0) != 0 || DEBUG_TOP_PANELS;
+        boolean showBizBot = RestrictedAccess.BOTS_ENABLED && (currentEncryptedChat == null && preferences.getLong("dialog_botid" + did, 0) != 0 || DEBUG_TOP_PANELS);
         boolean showBotAd = currentUser != null && currentUser.bot && messages.size() >= 2 && botSponsoredMessage != null;
         if (showRestartTopic) {
             shownRestartTopic = true;
@@ -30909,7 +30918,7 @@ public class ChatActivity extends BaseFragment implements
                 if (topChatPanelView == null) {
                     return;
                 }
-                addContactItem.setVisibility(user.contact ? View.GONE : View.VISIBLE);
+                addContactItem.setVisibility(!RestrictedAccess.CONTACT_ADD_ENABLED || user.contact ? View.GONE : View.VISIBLE);
                 addContactItem.setText(LocaleController.getString(R.string.AddToContacts));
                 reportSpamButton.setVisibility(View.VISIBLE);
                 addToContactsButton.setText(LocaleController.getString(R.string.NotSpamNoCaps));
@@ -38305,7 +38314,7 @@ public class ChatActivity extends BaseFragment implements
                     cell.resetPressedLink(-1);
                 }
             } else if (messageObject != null && str.startsWith("/")) {
-                if (URLSpanBotCommand.enabled) {
+                if (RestrictedAccess.BOTS_ENABLED && URLSpanBotCommand.enabled) {
                     chatActivityEnterView.setCommand(messageObject, str, longPress, currentChat != null && currentChat.megagroup);
                     if (!longPress && chatActivityEnterView.getFieldText() == null) {
                         hideFieldPanel(false);
@@ -41743,6 +41752,9 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public void didPressBotButton(ChatMessageCell cell, TL_keyboard.KeyboardButtonProto button) {
+            if (!RestrictedAccess.BOTS_ENABLED) {
+                return;
+            }
             if (isQuickRepliesOrWelcomeMessagesMode()) return;
 
             final TL_keyboard.TL_inlineButtonTypeUrl buttonTypeUrl = TLKeyboardHelper.getType(button, TL_keyboard.TL_inlineButtonTypeUrl.class);
@@ -42858,6 +42870,9 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public void didPressViaBot(ChatMessageCell cell, String username) {
+            if (!RestrictedAccess.BOTS_ENABLED) {
+                return;
+            }
             if (bottomChannelButtonsLayout != null && bottomChannelButtonsLayout.getVisibility() == View.VISIBLE || bottomOverlay != null && bottomOverlay.getVisibility() == View.VISIBLE) {
                 return;
             }
@@ -46506,7 +46521,7 @@ public class ChatActivity extends BaseFragment implements
             });
             subOptions.add(R.drawable.menu_contact_existing, getString(R.string.AddToExistingContact), () -> addToContacts.run(false));
 
-            if (contact == null && (user == null || !getContactsController().contactsDict.containsKey(user.id))) {
+            if (RestrictedAccess.CONTACT_ADD_ENABLED && contact == null && (user == null || !getContactsController().contactsDict.containsKey(user.id))) {
                 options.add(R.drawable.msg_contact_add, getString(R.string.AddToContacts), () -> options.openSwipeback(subOptions));
                 options.addGap();
             }
@@ -47634,7 +47649,7 @@ public class ChatActivity extends BaseFragment implements
                     if (uid != 0) {
                         user = MessagesController.getInstance(currentAccount).getUser(uid);
                     }
-                    if (user != null && user.id != getUserConfig().getClientUserId() && getContactsController().contactsDict.get(user.id) == null) {
+                    if (RestrictedAccess.CONTACT_ADD_ENABLED && user != null && user.id != getUserConfig().getClientUserId() && getContactsController().contactsDict.get(user.id) == null) {
                         items.add(LocaleController.getString(R.string.AddContactTitle));
                         options.add(OPTION_ADD_CONTACT);
                         icons.add(R.drawable.msg_addcontact);
@@ -47825,7 +47840,7 @@ public class ChatActivity extends BaseFragment implements
                     if (uid != 0) {
                         user = MessagesController.getInstance(currentAccount).getUser(uid);
                     }
-                    if (user != null && user.id != getUserConfig().getClientUserId() && getContactsController().contactsDict.get(user.id) == null) {
+                    if (RestrictedAccess.CONTACT_ADD_ENABLED && user != null && user.id != getUserConfig().getClientUserId() && getContactsController().contactsDict.get(user.id) == null) {
                         items.add(LocaleController.getString(R.string.AddContactTitle));
                         options.add(OPTION_ADD_CONTACT);
                         icons.add(R.drawable.msg_addcontact);

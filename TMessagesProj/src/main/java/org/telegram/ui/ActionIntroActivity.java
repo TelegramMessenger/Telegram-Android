@@ -43,6 +43,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.LocationController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
@@ -111,6 +112,13 @@ public class ActionIntroActivity extends BaseFragment implements LocationControl
 
     public interface ActionIntroQRLoginDelegate {
         void didFindQRCode(String code);
+    }
+
+    @Override
+    public boolean onFragmentCreate() {
+        return (RestrictedAccess.CHAT_CREATION_ENABLED || currentType != ACTION_TYPE_CHANNEL_CREATE)
+                && (RestrictedAccess.SESSION_AUTHORIZATION_ENABLED || currentType != ACTION_TYPE_QR_LOGIN)
+                && super.onFragmentCreate();
     }
 
     public ActionIntroActivity(@ActionType int type) {

@@ -33,6 +33,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
@@ -261,6 +262,11 @@ public class ExternalActionActivity extends Activity implements INavigationLayou
             return false;
         }
         if ("org.telegram.passport.AUTHORIZE".equals(intent.getAction())) {
+            if (!RestrictedAccess.SESSION_AUTHORIZATION_ENABLED) {
+                setResult(RESULT_CANCELED);
+                finish();
+                return false;
+            }
             if (state == 0) {
                 int activatedAccountsCount = UserConfig.getActivatedAccountsCount();
                 if (activatedAccountsCount == 0) {
@@ -291,7 +297,7 @@ public class ExternalActionActivity extends Activity implements INavigationLayou
                     builder.show();
 
                     return true;
-                } else if (activatedAccountsCount >= 2) {
+                } else if (RestrictedAccess.ACCOUNT_SWITCHING_ENABLED && activatedAccountsCount >= 2) {
                     AlertDialog alertDialog = AlertsCreator.createAccountSelectDialog(this, account -> {
                         if (account != intentAccount) {
                             switchToAccount(account);
@@ -411,7 +417,7 @@ public class ExternalActionActivity extends Activity implements INavigationLayou
     }
 
     public void switchToAccount(int account) {
-        if (account == UserConfig.selectedAccount) {
+        if (!RestrictedAccess.ACCOUNT_SWITCHING_ENABLED || account == UserConfig.selectedAccount) {
             return;
         }
         ConnectionsManager.getInstance(UserConfig.selectedAccount).setAppPaused(true, false);

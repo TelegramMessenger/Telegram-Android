@@ -21,6 +21,7 @@ import android.view.Gravity;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import org.telegram.messenger.RestrictedAccess;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.LocaleController;
@@ -58,7 +59,7 @@ public class ContactsEmptyView extends LinearLayout {
         titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
         ThemeBind.textColor(titleTextView, Theme.key_windowBackgroundWhiteBlackText);
         titleTextView.setGravity(Gravity.CENTER_HORIZONTAL);
-        titleTextView.setText(LocaleController.getString(R.string.NoContactsYet3));
+        titleTextView.setText(LocaleController.getString(RestrictedAccess.CONTACT_ADD_ENABLED ? R.string.NoContactsYet3 : R.string.NoContacts));
         titleTextView.setTypeface(AndroidUtilities.bold());
         addView(titleTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 15, 0, 7));
 
@@ -80,6 +81,10 @@ public class ContactsEmptyView extends LinearLayout {
         ssb.append("  ").append(getString(R.string.NewContact));
         button.setText(ssb, false);
         addView(button, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 44, Gravity.CENTER_HORIZONTAL | Gravity.TOP));
+        if (!RestrictedAccess.CONTACT_ADD_ENABLED) {
+            subtitleTextView.setVisibility(GONE);
+            button.setVisibility(GONE);
+        }
     }
 
     protected void onInviteClick() {

@@ -1226,7 +1226,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     public void switchToAccount(int account, boolean removeAll, GenericProvider<Void, MainTabsActivity> dialogsActivityProvider) {
-        if (account == UserConfig.selectedAccount || !UserConfig.isValidAccount(account)) {
+        if (!RestrictedAccess.ACCOUNT_SWITCHING_ENABLED || account == UserConfig.selectedAccount || !UserConfig.isValidAccount(account)) {
             return;
         }
         switchingAccount = true;
@@ -1274,7 +1274,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     private void switchToAvailableAccountOrLogout() {
         int account = -1;
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            if (UserConfig.getInstance(a).isClientActivated()) {
+            if (RestrictedAccess.ACCOUNT_SWITCHING_ENABLED && UserConfig.getInstance(a).isClientActivated()) {
                 account = a;
                 break;
             }
@@ -1341,7 +1341,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             .add(NotificationCenter.needShowAlert)
             .add(NotificationCenter.wasUnableToFindCurrentLocation)
             .add(NotificationCenter.openArticle)
-            .add(NotificationCenter.hasNewContactsToImport)
             .add(NotificationCenter.needShowPlayServicesAlert)
             .add(NotificationCenter.fileLoaded)
             .add(NotificationCenter.fileLoadFailed)
@@ -1573,7 +1572,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
         int flags = intent.getFlags();
         String action = intent.getAction();
-        final int[] intentAccount = new int[]{intent.getIntExtra("currentAccount", UserConfig.selectedAccount)};
+        final int[] intentAccount = {RestrictedAccess.ACCOUNT_SWITCHING_ENABLED
+                ? intent.getIntExtra("currentAccount", UserConfig.selectedAccount) : UserConfig.selectedAccount};
         switchToAccount(intentAccount[0], true);
         final boolean isVoipIntent = action != null && action.equals("voip");
         final boolean isVoipAnswerIntent = action != null && action.equals("voip_answer");
@@ -2617,7 +2617,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                                 push_msg_id = Integer.parseInt(msgID);
                                             } catch (NumberFormatException ignore) {}
                                         }
-                                        if (accountUserID != null) {
+                                        if (RestrictedAccess.ACCOUNT_SWITCHING_ENABLED && accountUserID != null) {
                                             try {
                                                 long wantUserId = Long.parseLong(accountUserID);
                                                 for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
@@ -2915,7 +2915,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                         if (cursor.moveToFirst()) {
                                             long userId = cursor.getLong(cursor.getColumnIndex(ContactsContract.Data.DATA4));
                                             int accountId = Utilities.parseInt(cursor.getString(cursor.getColumnIndex(ContactsContract.RawContacts.ACCOUNT_NAME)));
-                                            for (int a = -1; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                                            for (int a = -1; RestrictedAccess.ACCOUNT_SWITCHING_ENABLED && a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                                                 int i = a == -1 ? intentAccount[0] : a;
                                                 if ((a == -1 && MessagesStorage.getInstance(i).containsLocalDialog(userId)) || UserConfig.getInstance(i).getClientUserId() == accountId) {
                                                     intentAccount[0] = i;
@@ -2954,7 +2954,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     int widgetId = intent.getIntExtra("appWidgetId", 0);
                     long topicId = intent.getLongExtra("topicId", 0);
                     final String oauth_url = intent.getStringExtra("oauth_url");
-                    if (oauth_url != null) {
+                    if (RestrictedAccess.SESSION_AUTHORIZATION_ENABLED && oauth_url != null) {
                         final TLRPC.TL_messages_requestUrlAuth req = new TLRPC.TL_messages_requestUrlAuth();
                         req.url = oauth_url;
                         req.flags |= 4;
@@ -3144,6 +3144,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 if (!actionBarLayout.getFragmentStack().isEmpty()) {
                     BaseFragment fragment = actionBarLayout.getFragmentStack().get(0);
                     fragment.showDialog(new SharingLocationsAlert(this, info -> {
+                        if (!RestrictedAccess.ACCOUNT_SWITCHING_ENABLED && info.messageObject.currentAccount != currentAccount) {
+                            return;
+                        }
                         intentAccount[0] = info.messageObject.currentAccount;
                         switchToAccount(intentAccount[0], true);
 
@@ -3278,7 +3281,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     rightActionBarLayout.rebuildFragments(INavigationLayout.REBUILD_FLAG_REBUILD_LAST);
                 }
                 pushOpened = true;
-            } else if (scanQr) {
+            } else if (RestrictedAccess.SESSION_AUTHORIZATION_ENABLED && scanQr) {
                 ActionIntroActivity fragment = new ActionIntroActivity(ActionIntroActivity.ACTION_TYPE_QR_LOGIN);
                 fragment.setQrLoginDelegate(code -> {
                     AlertDialog progressDialog = new AlertDialog(LaunchActivity.this, AlertDialog.ALERT_TYPE_SPINNER);
@@ -3305,7 +3308,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 pushOpened = true;
             } else if (!TextUtils.isEmpty(conferenceSlug)) {
                 GroupCallSheet.show(this, currentAccount, 0, conferenceSlug, progress);
-            } else if (newContact) {
+            } else if (RestrictedAccess.CONTACT_ADD_ENABLED && newContact) {
                 final NewContactBottomSheet fragment = new NewContactBottomSheet(actionBarLayout.getLastFragment(), this);
                 if (newContactName != null) {
                     final String[] names = newContactName.split(" ", 2);
@@ -3326,7 +3329,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 if (GroupCallActivity.groupCallInstance != null) {
                     GroupCallActivity.groupCallUiVisible = true;
                 }
-            } else if (newContactAlert) {
+            } else if (RestrictedAccess.CONTACT_ADD_ENABLED && newContactAlert) {
                 final BaseFragment lastFragment = actionBarLayout.getLastFragment();
                 if (lastFragment != null && lastFragment.getParentActivity() != null) {
                     final String finalNewContactName = newContactName;
@@ -4027,6 +4030,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     /** t.me/contact/…?free=… (tg://contact?token=…&free=…): the user of the contact token, then the free token. */
     private void openNoPaidMessagesContactLink(final int account, final String contactToken, final String token, final Browser.Progress progress) {
+        if (!RestrictedAccess.CONTACT_ADD_ENABLED) {
+            if (progress != null) {
+                progress.end();
+            }
+            return;
+        }
         if (progress != null) {
             progress.init();
         }
@@ -4150,6 +4159,17 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         boolean openDirect,
         byte[] pollOptionId
     ) {
+        if ((!RestrictedAccess.CONTACT_ADD_ENABLED && contactToken != null)
+                || (!RestrictedAccess.CHAT_JOIN_ENABLED && folderSlug != null)
+                || (!RestrictedAccess.SESSION_AUTHORIZATION_ENABLED && (loginToken != null || auth != null))
+                || (!RestrictedAccess.BOTS_ENABLED && (botUser != null || botChat != null || botChannel != null
+                    || game != null || setAsAttachBot != null || attachMenuBotToOpen != null
+                    || botAppStartParam != null))) {
+            if (progress != null) {
+                progress.end();
+            }
+            return;
+        }
         if (state == 0 && ChatActivity.SCROLL_DEBUG_DELAY && progress != null) {
             Runnable runnable = () -> runLinkRequest(intentAccount, username, group, sticker, emoji, botUser, botChat, botChannel, botChatAdminParams, message, contactToken, folderSlug, text, hasUrl, messageId, channelId, threadId, commentId, game, auth, lang, unsupportedUrl, code, loginToken, wallPaper, inputInvoiceSlug, uniqueGiftSlug, theme, voicechat, videochat, livestream, 1, videoTimestamp, setAsAttachBot, attachMenuBotToOpen, attachMenuBotChoose, botAppMaybe, botAppStartParam, progress, forceNotInternalForApps, storyId, liveStory, storyAlbumId, giftCollectionId, auctionSlug, stargiftPreviewSlug, isBoost, chatLinkSlug, botCompact, botFullscreen, openedTelegram, openProfile, forceRequest, referrer, taskId, openDirect, pollOptionId);
             progress.init();
@@ -4496,7 +4516,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             presentFragment(fragment);
                         });
                     } else if (peerId != null && actionBarLayout != null && (game == null && voicechat == null || game != null && peerId > 0 || voicechat != null && peerId > 0 || videochat && peerId < 0 || livestream != null && peerId < 0)) {
-                        if (!TextUtils.isEmpty(botAppMaybe)) {
+                        if (RestrictedAccess.BOTS_ENABLED && !TextUtils.isEmpty(botAppMaybe)) {
                             final TLRPC.User user = MessagesController.getInstance(intentAccount).getUser(peerId);
                             if (user != null && user.bot) {
                                 if (user.bot_attach_menu && !MediaDataController.getInstance(intentAccount).botInAttachMenu(user.id)) {
@@ -4889,14 +4909,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                 args.putString("attach_bot_start_command", setAsAttachBot);
                             }
                             BaseFragment lastFragment = !mainFragmentsStack.isEmpty() && voicechat == null ? mainFragmentsStack.get(mainFragmentsStack.size() - 1) : null;
-                            if (!RestrictedAccess.canAccess(intentAccount, dialog_id)) {
-                                MessagesController controller = MessagesController.getInstance(intentAccount);
-                                if (dialog_id < 0) {
-                                    controller.offerRestrictedChatJoin(controller.getChat(-dialog_id), getSafeLastFragment());
-                                } else {
-                                    controller.offerContactAdd(controller.getUser(dialog_id), getSafeLastFragment());
-                                }
-                            } else if (MessagesController.getInstance(intentAccount).checkCanOpenChat(args, lastFragment)) {
+                            if (RestrictedAccess.canAccess(intentAccount, dialog_id)
+                                    && MessagesController.getInstance(intentAccount).checkCanOpenChat(args, lastFragment)) {
                                 final boolean sameDialogId = lastFragment instanceof ChatActivity && ((ChatActivity) lastFragment).getDialogId() == dialog_id;
                                 if (isBot && sameDialogId) {
                                     minimizeBotWebViews(lastFragment, dialog_id);
@@ -5122,7 +5136,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                     }
 
                                 }
-                            } else if (invite.subscription_pricing != null && !invite.can_refulfill_subscription) {
+                            } else if (RestrictedAccess.CHAT_JOIN_ENABLED && invite.subscription_pricing != null && !invite.can_refulfill_subscription) {
                                 final long stars = invite.subscription_pricing.amount;
                                 MessagesController.getInstance(intentAccount).putChat(invite.chat, false);
                                 StarsController.getInstance(currentAccount).subscribeTo(group, invite, (status, dialogId) -> {
@@ -5142,7 +5156,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                         });
                                     }
                                 });
-                            } else {
+                            } else if (RestrictedAccess.CHAT_JOIN_ENABLED) {
                                 BaseFragment fragment = mainFragmentsStack.get(mainFragmentsStack.size() - 1);
                                 fragment.showDialog(new JoinGroupAlert(LaunchActivity.this, invite, group, fragment, (fragment instanceof ChatActivity ? ((ChatActivity) fragment).themeDelegate : null)));
                             }
@@ -5172,7 +5186,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                         }
                     }
                 }), ConnectionsManager.RequestFlagFailOnServerErrors);
-            } else if (state == 1) {
+            } else if (RestrictedAccess.CHAT_JOIN_ENABLED && state == 1) {
                 TLRPC.TL_messages_importChatInvite req = new TLRPC.TL_messages_importChatInvite();
                 req.hash = group;
                 ConnectionsManager.getInstance(intentAccount).sendRequestTyped(req, null, (response, error) -> {
@@ -7604,26 +7618,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             }
             BaseFragment fragment = mainFragmentsStack.get(mainFragmentsStack.size() - 1);
             fragment.createArticleViewer(false).open((TLRPC.TL_webPage) args[0], (String) args[1]);
-        } else if (id == NotificationCenter.hasNewContactsToImport) {
-            if (actionBarLayout == null || actionBarLayout.getFragmentStack().isEmpty()) {
-                return;
-            }
-            final int type = (Integer) args[0];
-            final HashMap<String, ContactsController.Contact> contactHashMap = (HashMap<String, ContactsController.Contact>) args[1];
-            final boolean first = (Boolean) args[2];
-            final boolean schedule = (Boolean) args[3];
-            BaseFragment fragment = actionBarLayout.getFragmentStack().get(actionBarLayout.getFragmentStack().size() - 1);
-
-            AlertDialog.Builder builder = new AlertDialog.Builder(LaunchActivity.this);
-            builder.setTopAnimation(R.raw.permission_request_contacts, AlertsCreator.PERMISSIONS_REQUEST_TOP_ICON_SIZE, false, Theme.getColor(Theme.key_dialogTopBackground)); builder.setTopBackgroundColorKey(Theme.key_dialogTopBackground, null);
-            builder.setTitle(LocaleController.getString(R.string.UpdateContactsTitle));
-            builder.setMessage(LocaleController.getString(R.string.UpdateContactsMessage));
-            builder.setPositiveButton(LocaleController.getString(R.string.OK), (dialogInterface, i) -> ContactsController.getInstance(account).syncPhoneBookByAlert(contactHashMap, first, schedule, false));
-            builder.setNegativeButton(LocaleController.getString(R.string.Cancel), (dialog, which) -> ContactsController.getInstance(account).syncPhoneBookByAlert(contactHashMap, first, schedule, true));
-            builder.setOnBackButtonListener((dialogInterface, i) -> ContactsController.getInstance(account).syncPhoneBookByAlert(contactHashMap, first, schedule, true));
-            AlertDialog dialog = builder.create();
-            fragment.showDialog(dialog);
-            dialog.setCanceledOnTouchOutside(false);
         } else if (id == NotificationCenter.didSetNewTheme) {
             ThemeBind.updateAll();
             notifyThemeColorsChanged();
