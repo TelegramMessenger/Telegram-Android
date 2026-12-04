@@ -1,0 +1,47 @@
+{
+  "badges": {
+    "owner": {
+      "label": "owner",
+      "icon": "👑",
+      "image": "badges/owner.png",
+      "svg": "badges/owner.svg",
+      "info": "Этот пользователь владелец мода"
+    },
+    "tester": {
+      "label": "tester",
+      "icon": "🖊️",
+      "image": "badges/tester.png",
+      "info": "Этот человек тестирует мод"
+    },
+    "iconartist": {
+      "label": "Icon Artist",
+      "icon": "🎨",
+      "image": "badges/iconartist.png",
+      "svg": "badges/iconartist.svg",
+      "info": "Этот человек нарисовал основную иконку приложения"
+    },
+    "official": {
+      "label": "official",
+      "icon": "📢",
+      "image": "badges/mainchannel.png",
+      "svg": "badges/mainchannel.svg",
+      "info": "Этот канал является официальным источником Telegyou"
+    },
+    "iconartist2": {
+      "label": "Icon Artist 2",
+      "icon": "🎨",
+      "image": "badges/iconartist2.png",
+      "info": "Этот человек нарисовал иконки приложения Telegyou"
+    }
+  },
+  "users": {
+    "8512557198": "owner",
+    "7605552323": "iconartist",
+    "8932335227": "tester",
+    "8783861338": "tester",
+    "9073882586": "official"
+  },
+  "channels": {
+    "telegyoumod": "official"
+  }
+}

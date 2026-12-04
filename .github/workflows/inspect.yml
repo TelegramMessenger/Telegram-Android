@@ -1,0 +1,31 @@
+name: inspect
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Search
+        run: |
+          J=TMessagesProj/src/main/java/org/telegram/ui
+          F=$J/Components/ChatActivityEnterView.java
+          echo "=== 1: рисование кнопки отправки ==="
+          sed -n 15370,15450p $F
+          echo "=== 2: класс с RADIUS ==="
+          sed -n 15725,15745p $F
+          echo "=== 3: рисование на 3306 ==="
+          sed -n 3285,3330p $F
+          echo "=== 4: фон поля ==="
+          grep -n "BlurredBackgroundDrawable\|shouldDrawBackground\|backgroundDrawable" $F | head -40
+          echo "=== 5: иконка микрофона ==="
+          G=$(find TMessagesProj -name ChatActivityEnterViewAnimatedIconView.java | head -1); echo "$G"; head -90 "$G"
+          echo "=== 6: список чатов ==="
+          grep -n "nameString = " $J/Cells/DialogCell.java | head -30
+          echo "=== 7: шапка чата ==="
+          grep -n "avatarContainer.setTitle(" $J/ChatActivity.java
+          grep -n "void updateTitle" $J/ChatActivity.java
+          echo "=========== ПРОВЕРКА МОДА ==========="
+          bash telegyou-mod.sh > modlog.txt 2>&1 || true
+          grep -n "WARNING" modlog.txt || echo "WARNING нет"
+          grep -n "zz-fixes" modlog.txt || echo "строк zz-fixes нет"
+          tail -3 modlog.txt

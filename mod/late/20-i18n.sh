@@ -1,0 +1,122 @@
+#!/bin/bash
+# Перевод интерфейса мода (английский, украинский). Язык берётся из настроек языка Telegram.
+# Словарь: mod/i18n.json  ("русский текст": ["English", "Українська"]). Нет перевода -> остаётся русский.
+python3 - <<'PY'
+import json, os, re, sys
+sys.path.insert(0, "mod")
+from _ascii import to_ascii
+ROOT = "TMessagesProj/src/main/java/org/telegram/"
+d = json.load(open("mod/i18n.json", encoding="utf-8"))
+
+def lit(s):
+    return '"' + to_ascii(s.replace('"', '\\"').replace('\\\\"', '\\"')) + '"'
+
+lines = []
+for k, (en, uk) in d.items():
+    lines.append("        put(%s, %s, %s);" % ('"' + to_ascii(k) + '"', lit(en), lit(uk)))
+java = """package org.telegram.messenger;
+
+import java.util.HashMap;
+import java.util.Locale;
+
+/** Telegyou: перевод интерфейса мода. Создаётся скриптом mod/late/20-i18n.sh из mod/i18n.json. */
+public class TelegyouLang {
+
+    private static final HashMap<String, String[]> MAP = new HashMap<>();
+
+    private static void put(String ru, String en, String uk) {
+        MAP.put(ru, new String[]{en, uk});
+    }
+
+    static {
+%s
+    }
+
+    /** 0 = русский, 1 = английский, 2 = украинский. */
+    private static int lastLang = -1;
+
+    public static int lang() {
+        int l = lang0();
+        if (l != lastLang) {
+            boolean changed = lastLang != -1;
+            lastLang = l;
+            if (changed) {
+                try {
+                    if (MessagesController.getGlobalNotificationsSettings().getBoolean("pushService", true))
+                    NotificationsService.send(ApplicationLoader.applicationContext, NotificationsService.ACT_REFRESH);
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return l;
+    }
+
+    private static int lang0() {
+        String s = null;
+        try {
+            LocaleController.LocaleInfo li = LocaleController.getInstance().getCurrentLocaleInfo();
+            if (li != null) {
+                s = li.pluralLangCode != null && li.pluralLangCode.length() > 0 ? li.pluralLangCode : li.shortName;
+            }
+        } catch (Throwable ignored) {
+        }
+        if (s == null || s.length() == 0) {
+            s = Locale.getDefault().getLanguage();
+        }
+        s = s.toLowerCase(Locale.ROOT);
+        if (s.startsWith("ru") || s.startsWith("be") || s.startsWith("kk")) {
+            return 0;
+        }
+        if (s.startsWith("uk")) {
+            return 2;
+        }
+        return 1;
+    }
+
+    public static String t(String ru) {
+        if (ru == null) {
+            return null;
+        }
+        int l = lang();
+        if (l == 0) {
+            return ru;
+        }
+        String[] v = MAP.get(ru);
+        return v == null ? ru : v[l - 1];
+    }
+}
+""" % "\n".join(lines)
+open(ROOT + "messenger/TelegyouLang.java", "w", encoding="ascii").write(to_ascii(java))
+
+INC = lambda f: f.startswith("Telegyou") and f not in ("TelegyouLang.java", "TelegyouIcons.java") or f in (
+    "EditHistory.java", "GhostMode.java", "NotificationsService.java", "SettingsActivity.java",
+    "ChatActivity.java", "AlertsCreator.java", "BadgeManager.java")
+lit_re = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
+dec = lambda v: re.sub(r'\\u([0-9a-fA-F]{4})', lambda m: chr(int(m.group(1), 16)), v)
+total = 0
+for dp, dn, fn in os.walk(ROOT):
+    for f in fn:
+        if not f.endswith(".java") or not INC(f):
+            continue
+        p = os.path.join(dp, f)
+        s = open(p, encoding="utf-8").read()
+        out, last, n = [], 0, 0
+        for m in lit_re.finditer(s):
+            key = dec(m.group(1))
+            if key not in d:
+                continue
+            before = s[max(0, m.start() - 40):m.start()]
+            line_start = s.rfind("\n", 0, m.start()) + 1
+            line = s[line_start:m.start()]
+            if before.endswith("TelegyouLang.t(") or re.search(r"\bcase\s*$", before) or re.search(r"static final String \w+\s*=\s*$", line):
+                continue
+            out.append(s[last:m.start()])
+            out.append("org.telegram.messenger.TelegyouLang.t(" + m.group(0) + ")")
+            last = m.end()
+            n += 1
+        if n:
+            out.append(s[last:])
+            open(p, "w", encoding="utf-8").write("".join(out))
+            total += n
+print("i18n: переведено строк в коде:", total, "| слов в словаре:", len(d))
+PY

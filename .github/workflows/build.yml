@@ -1,0 +1,101 @@
+name: Build Telegyou
+on:
+  workflow_dispatch:
+    inputs:
+      plugins:
+        description: 'Also build Telegyou + plugins'
+        type: boolean
+        default: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Check keys
+        env:
+          APP_ID: ${{ secrets.APP_ID }}
+          APP_HASH: ${{ secrets.APP_HASH }}
+        run: |
+          case "$APP_ID" in ''|*[!0-9]*) echo "::error::Секрет APP_ID пустой или в нём не только цифры"; exit 1;; esac
+          if [ -z "$APP_HASH" ]; then echo "::error::Секрет APP_HASH пустой"; exit 1; fi
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL || true
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Put API keys
+        env:
+          APP_ID: ${{ secrets.APP_ID }}
+          APP_HASH: ${{ secrets.APP_HASH }}
+        run: |
+          APP_ID=$(echo "$APP_ID" | tr -d '[:space:]')
+          APP_HASH=$(echo "$APP_HASH" | tr -d '[:space:]')
+          printf '%s = %s\n' "APP_ID" "$APP_ID" "APP_HASH" "$APP_HASH" > API_KEYS
+          F=TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+          sed -i "s/APP_ID = [0-9]*;/APP_ID = $APP_ID;/" $F || true
+          sed -i "s/APP_HASH = \"[0-9a-f]*\";/APP_HASH = \"$APP_HASH\";/" $F || true
+
+      - name: Apply Telegyou mod
+        run: bash telegyou-mod.sh && bash telegyou-ui.sh
+
+      - name: Rename app to Telegyou
+        run: |
+          for f in $(grep -rl --include=strings.xml 'name="AppName' TMessagesProj TMessagesProj_App 2>/dev/null); do
+            sed -i 's|\(<string name="AppName[A-Za-z]*"[^>]*>\)[^<]*\(</string>\)|\1Telegyou\2|' "$f"
+          done
+
+      - name: Install NDK and accept licenses
+        run: |
+          SDKM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
+          NDK=$(grep -E "^\s*ndkVersion" TMessagesProj/build.gradle | head -1 | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" || true)
+          yes | $SDKM --licenses > /dev/null || true
+          if [ -n "$NDK" ]; then $SDKM "ndk;$NDK"; fi
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" assembleAfatDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Telegyou-apk
+          path: TMessagesProj_App/build/outputs/apk/**/*.apk
+
+      - name: Make arm64 APK (smaller, for almost all phones)
+        continue-on-error: true
+        run: |
+          set -e
+          APK=$(ls TMessagesProj_App/build/outputs/apk/afat/debug/*.apk | head -1)
+          mkdir -p out
+          cp "$APK" out/tmp.apk
+          zip -q -d out/tmp.apk 'lib/armeabi-v7a/*' 'lib/x86/*' 'lib/x86_64/*' || true
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/zipalign -p -f 4 out/tmp.apk out/Telegyou-arm64.apk
+          rm out/tmp.apk
+          prop() { grep "^$1=" gradle.properties | head -1 | cut -d= -f2- | tr -d '[:space:]'; }
+          $BT/apksigner sign --ks TMessagesProj/config/release.keystore \
+            --ks-pass pass:"$(prop RELEASE_STORE_PASSWORD)" --ks-key-alias "$(prop RELEASE_KEY_ALIAS)" \
+            --key-pass pass:"$(prop RELEASE_KEY_PASSWORD)" out/Telegyou-arm64.apk
+          ls -la "$APK" out/
+
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: Telegyou-arm64-apk
+          path: out/Telegyou-arm64.apk
+
+  plugins:
+    # Second build in parallel: Telegyou + plugins (feature of exteraGram, exteraSquad)
+    if: ${{ inputs.plugins }}
+    uses: ./.github/workflows/build-plugins.yml
+    secrets: inherit
