@@ -32,6 +32,19 @@ public class IconGuard {
         ensure(ctx, true);
     }
 
+    /** Telegyou: включает только указанную компоненту-иконку и отключает остальные. */
+    public static void only(Context ctx, String componentName) {
+        try {
+            PackageManager pm = ctx.getPackageManager();
+            String pkg = ctx.getPackageName();
+            ComponentName target = new ComponentName(pkg, componentName);
+            pm.setComponentEnabledSetting(target,
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                    PackageManager.DONT_KILL_APP);
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static void ensure(Context ctx, boolean fromSettings) {
         try {
             PackageManager pm = ctx.getPackageManager();

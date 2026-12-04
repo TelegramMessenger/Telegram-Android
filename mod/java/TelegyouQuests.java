@@ -259,7 +259,7 @@ public class TelegyouQuests {
 
     /** Активное состояние пользователя (то, что выбрано в профиле). */
     public static String activeFor(int type, long userId) {
-        if (userId == AccountInstance.getInstance(0).getCurrentUser().id) {
+        if (userId == UserConfig.getInstance(0).getCurrentUser().id) {
             // свой — локально
             String v = activeValue(type);
             if (v.length() > 0) return v;
