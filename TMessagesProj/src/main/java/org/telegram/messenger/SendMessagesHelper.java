@@ -4501,7 +4501,6 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         }
         if (peer > 0 && !DialogObject.isEncryptedDialog(peer)) { // telegyou:streak-send
             try { org.telegram.messenger.TelegyouQuests.count(0); org.telegram.messenger.TelegyouQuests.countTotal(); } catch (Throwable ignored) {}
-        }
             try {
                 TLRPC.User _su = sendMessageParams.user;
                 String _sn = _su != null ? UserObject.getUserName(_su) : "";

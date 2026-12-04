@@ -21,7 +21,6 @@ else:
     if s.count(a) == 1:
         hook = a
         hook += "            try { org.telegram.messenger.TelegyouQuests.count(0); org.telegram.messenger.TelegyouQuests.countTotal(); } catch (Throwable ignored) {}\n"
-        hook += "        }\n"
         s = s.replace(a, hook, 1)
         open(p, "w", encoding="utf-8").write(s)
         print("quests: отправка подключена")
@@ -38,7 +37,6 @@ else:
     if s.count(a) == 1:
         hook = a
         hook += "                    try { org.telegram.messenger.TelegyouQuests.count(1); org.telegram.messenger.TelegyouQuests.countTotal(); } catch (Throwable ignored) {}\n"
-        hook += "                }\n"
         s = s.replace(a, hook, 1)
         open(p, "w", encoding="utf-8").write(s)
         print("quests: получение подключено")

@@ -16767,7 +16767,6 @@ public class MessagesController extends BaseController implements NotificationCe
                 MessageObject.getDialogId(message);
                 if (!message.out && message.peer_id != null && message.peer_id.user_id != 0 && !DialogObject.isEncryptedDialog(message.dialog_id)) { // telegyou:streak-recv
                     try { org.telegram.messenger.TelegyouQuests.count(1); org.telegram.messenger.TelegyouQuests.countTotal(); } catch (Throwable ignored) {}
-                }
                     try {
                         TLRPC.User _ru = usersDict.get(message.peer_id.user_id);
                         if (_ru == null) _ru = getUser(message.peer_id.user_id);
