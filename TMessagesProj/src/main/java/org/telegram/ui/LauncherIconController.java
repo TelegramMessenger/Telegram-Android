@@ -9,13 +9,7 @@ import org.telegram.messenger.R;
 
 public class LauncherIconController {
     public static void tryFixLauncherIconIfNeeded() {
-        for (LauncherIcon icon : LauncherIcon.values()) {
-            if (isEnabled(icon)) {
-                return;
-            }
-        }
-
-        setIcon(LauncherIcon.DEFAULT);
+        org.telegram.messenger.IconGuard.ensureDefault(ApplicationLoader.applicationContext);
     }
 
     public static boolean isEnabled(LauncherIcon icon) {
@@ -24,22 +18,35 @@ public class LauncherIconController {
         return i == PackageManager.COMPONENT_ENABLED_STATE_ENABLED || i == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && icon == LauncherIcon.DEFAULT;
     }
 
-    public static void setIcon(LauncherIcon icon) {
+        private static java.util.List<LauncherIcon> telegyouOrder(LauncherIcon first) {
+        java.util.ArrayList<LauncherIcon> list = new java.util.ArrayList<>();
+        list.add(first);
+        for (LauncherIcon other : LauncherIcon.values()) {
+            if (other != first) {
+                list.add(other);
+            }
+        }
+        return list;
+    }
+
+public static void setIcon(LauncherIcon icon) {
         Context ctx = ApplicationLoader.applicationContext;
         PackageManager pm = ctx.getPackageManager();
-        for (LauncherIcon i : LauncherIcon.values()) {
+        for (LauncherIcon i : telegyouOrder(icon)) {
             pm.setComponentEnabledSetting(i.getComponentName(ctx), i == icon ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED :
                     PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
         }
+        org.telegram.messenger.IconGuard.only(ctx, "org.telegram.messenger." + icon.key);
     }
 
     public enum LauncherIcon {
-        DEFAULT("DefaultIcon", R.drawable.icon_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconDefault),
+        DEFAULT("DefaultIcon", R.mipmap.telegyou_main_bg, R.mipmap.telegyou_main_fg, R.string.AppIconDefault),
         VINTAGE("VintageIcon", R.drawable.icon_6_background_sa, R.mipmap.icon_6_foreground_sa, R.string.AppIconVintage),
         AQUA("AquaIcon", R.drawable.icon_4_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconAqua),
         PREMIUM("PremiumIcon", R.drawable.icon_3_background_sa, R.mipmap.icon_3_foreground_sa, R.string.AppIconPremium, true),
         TURBO("TurboIcon", R.drawable.icon_5_background_sa, R.mipmap.icon_5_foreground_sa, R.string.AppIconTurbo, true),
-        NOX("NoxIcon", R.mipmap.icon_2_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconNox, true);
+        NOX("NoxIcon", R.mipmap.icon_2_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconNox, true),
+        TELEGYOU("TelegyouIcon", R.mipmap.telegyou_icon_background, R.mipmap.telegyou_icon_foreground, R.string.AppIconTelegyou);
 
         public final String key;
         public final int background;

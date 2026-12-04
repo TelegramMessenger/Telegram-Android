@@ -7839,6 +7839,8 @@ public class AlertsCreator {
         }
 
         final boolean[] deleteForAll = new boolean[1];
+        final boolean[] keepMine = new boolean[1];
+        final CheckBoxCell[] keepCellRef = new CheckBoxCell[1];
         boolean canRevokeInbox = user != null && MessagesController.getInstance(currentAccount).canRevokePmInbox;
         int revokeTimeLimit;
         if (user != null) {
@@ -7986,7 +7988,33 @@ public class AlertsCreator {
                     CheckBoxCell cell12 = (CheckBoxCell) v;
                     deleteForAll[0] = !deleteForAll[0];
                     cell12.setChecked(deleteForAll[0], true);
+                    if (!deleteForAll[0] && keepMine[0]) {
+                        keepMine[0] = false;
+                        keepCellRef[0].setChecked(false, true);
+                    }
                 });
+                final CheckBoxCell keepCell = new CheckBoxCell(activity, 1, resourcesProvider);
+                keepCellRef[0] = keepCell;
+                keepCell.setBackgroundDrawable(Theme.getSelectorDrawable(false));
+                keepCell.setText(org.telegram.messenger.TelegyouLang.t("\u041e\u0441\u0442\u0430\u0432\u0438\u0442\u044c \u0443 \u043c\u0435\u043d\u044f"), "", false, false);
+                keepCell.setPadding(LocaleController.isRTL ? dp(16) : dp(8), 0, LocaleController.isRTL ? dp(8) : dp(16), 0);
+                frameLayout.addView(keepCell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP | Gravity.LEFT, 0, 48, 0, 0));
+                keepCell.setOnClickListener(v -> {
+                    CheckBoxCell keepBox = (CheckBoxCell) v;
+                    keepMine[0] = !keepMine[0];
+                    keepBox.setChecked(keepMine[0], true);
+                    if (keepMine[0] && !deleteForAll[0]) {
+                        deleteForAll[0] = true;
+                        cell.setChecked(true, true);
+                    }
+                    org.telegram.messenger.ApplicationLoader.applicationContext.getSharedPreferences("telegyou", android.content.Context.MODE_PRIVATE).edit().putBoolean("keep_mine_last", keepMine[0]).apply();
+                });
+                keepMine[0] = org.telegram.messenger.ApplicationLoader.applicationContext.getSharedPreferences("telegyou", android.content.Context.MODE_PRIVATE).getBoolean("keep_mine_last", false);
+                if (keepMine[0]) {
+                    keepCell.setChecked(true, false);
+                    deleteForAll[0] = true;
+                    cell.setChecked(true, false);
+                }
                 builder.setView(frameLayout);
                 builder.setCustomViewOffset(9);
             }
@@ -8045,7 +8073,33 @@ public class AlertsCreator {
                     CheckBoxCell cell1 = (CheckBoxCell) v;
                     deleteForAll[0] = !deleteForAll[0];
                     cell1.setChecked(deleteForAll[0], true);
+                    if (!deleteForAll[0] && keepMine[0]) {
+                        keepMine[0] = false;
+                        keepCellRef[0].setChecked(false, true);
+                    }
                 });
+                final CheckBoxCell keepCell = new CheckBoxCell(activity, 1, resourcesProvider);
+                keepCellRef[0] = keepCell;
+                keepCell.setBackgroundDrawable(Theme.getSelectorDrawable(false));
+                keepCell.setText(org.telegram.messenger.TelegyouLang.t("\u041e\u0441\u0442\u0430\u0432\u0438\u0442\u044c \u0443 \u043c\u0435\u043d\u044f"), "", false, false);
+                keepCell.setPadding(LocaleController.isRTL ? dp(16) : dp(8), 0, LocaleController.isRTL ? dp(8) : dp(16), 0);
+                frameLayout.addView(keepCell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP | Gravity.LEFT, 0, 48, 0, 0));
+                keepCell.setOnClickListener(v -> {
+                    CheckBoxCell keepBox = (CheckBoxCell) v;
+                    keepMine[0] = !keepMine[0];
+                    keepBox.setChecked(keepMine[0], true);
+                    if (keepMine[0] && !deleteForAll[0]) {
+                        deleteForAll[0] = true;
+                        cell.setChecked(true, true);
+                    }
+                    org.telegram.messenger.ApplicationLoader.applicationContext.getSharedPreferences("telegyou", android.content.Context.MODE_PRIVATE).edit().putBoolean("keep_mine_last", keepMine[0]).apply();
+                });
+                keepMine[0] = org.telegram.messenger.ApplicationLoader.applicationContext.getSharedPreferences("telegyou", android.content.Context.MODE_PRIVATE).getBoolean("keep_mine_last", false);
+                if (keepMine[0]) {
+                    keepCell.setChecked(true, false);
+                    deleteForAll[0] = true;
+                    cell.setChecked(true, false);
+                }
                 builder.setView(frameLayout);
                 builder.setCustomViewOffset(9);
             }
@@ -8092,6 +8146,7 @@ public class AlertsCreator {
                     thisDialogId = mergeDialogId;
                 }
                 if (!ids.isEmpty()) {
+                    org.telegram.messenger.GhostMode.setKeepMine(keepMine[0] && deleteForAll[0]);
                     MessagesController.getInstance(currentAccount).deleteMessages(ids, random_ids, encryptedChat, thisDialogId, topicId, deleteForAll[0], mode);
                 }
                 for (MessageObject msg: ephemeralMessages) {
@@ -8113,6 +8168,7 @@ public class AlertsCreator {
                             }
                         }
                     }
+                    org.telegram.messenger.GhostMode.setKeepMine(keepMine[0] && deleteForAll[0]);
                     MessagesController.getInstance(currentAccount).deleteMessages(ids, random_ids, encryptedChat, (a == 1 && mergeDialogId != 0) ? mergeDialogId : thisDialogId, topicId, deleteForAll[0], mode);
                     selectedMessages[a].clear();
                 }

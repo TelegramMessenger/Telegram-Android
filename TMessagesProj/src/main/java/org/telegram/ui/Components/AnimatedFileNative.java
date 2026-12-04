@@ -62,27 +62,27 @@ public class AnimatedFileNative {
     }
 
     public void stopDecoder() {
-        checkNotDestroyed();
+        if (mRecycled.get() || mNativePtr == 0) return; // telegyou:crashfix
         stopDecoder(mNativePtr);
     }
 
     public int getVideoFrame(Bitmap bitmap, boolean preview, float startTimeSeconds, float endTimeSeconds, boolean loop) {
-        checkNotDestroyed();
+        if (mRecycled.get() || mNativePtr == 0) return 0; // telegyou:crashfix
         return getVideoFrame(mNativePtr, bitmap, mMetaData, preview, startTimeSeconds, endTimeSeconds, loop);
     }
 
     public void seekToMs(long ms, boolean precise) {
-        checkNotDestroyed();
+        if (mRecycled.get() || mNativePtr == 0) return; // telegyou:crashfix
         seekToMs(mNativePtr, ms, mMetaData, precise);
     }
 
     public int getFrameAtTime(long ms, Bitmap bitmap) {
-        checkNotDestroyed();
+        if (mRecycled.get() || mNativePtr == 0) return 0; // telegyou:crashfix
         return getFrameAtTime(mNativePtr, ms, bitmap, mMetaData);
     }
 
     public void prepareToSeek() {
-        checkNotDestroyed();
+        if (mRecycled.get() || mNativePtr == 0) return; // telegyou:crashfix
         prepareToSeek(mNativePtr);
     }
 

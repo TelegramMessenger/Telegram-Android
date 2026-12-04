@@ -86,3 +86,12 @@
 # Use -keep to explicitly keep any other classes shrinking would remove
 #-dontoptimize
 #-dontobfuscate
+# Telegyou
+-keep class org.telegram.messenger.Telegyou** { *; }
+-keep class org.telegram.ui.Telegyou** { *; }
+-keep class org.telegram.messenger.GhostMode { *; }
+-keep class org.telegram.messenger.EditHistory { *; }
+-keep class org.telegram.messenger.BadgeManager { *; }
+-keep class org.telegram.messenger.IconGuard { *; }
+
+-keepclassmembers class org.telegram.ui.TelegyouWebFragment$Bridge { @android.webkit.JavascriptInterface <methods>; }

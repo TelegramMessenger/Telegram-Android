@@ -3781,6 +3781,7 @@ public class ChatActivity extends BaseFragment implements
         actionBar.setAddToContainer(false);
         actionBar.setCastShadows(false);
         actionBar.setBackground(null);
+        org.telegram.messenger.TelegyouExpressive.styleChatHeader(actionBar); // telegyou:chat-header
         // actionBar.setOccupyStatusBar(false);
         if (inPreviewMode) {
             actionBar.setBackButtonDrawable(null);
@@ -3788,6 +3789,7 @@ public class ChatActivity extends BaseFragment implements
             actionBar.setBackButtonDrawable(new BackDrawable(isReport()));
         }
 
+        TelegyouGarland.strip(actionBar, TelegyouGarland.EDGE_BOTTOM, 0, 4, 0.75f); // telegyou:newyear
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(final int id) {
@@ -4613,6 +4615,7 @@ public class ChatActivity extends BaseFragment implements
         }
         removingFromParent = false;
         fragmentView = contentView = new ChatActivityFragmentView(context, parentLayout);
+        org.telegram.messenger.TelegyouExpressive.styleChatBackground(contentView); // telegyou:chat-bg
 
         viewPositionWatcher = new ViewPositionWatcher(contentView);
 
@@ -16416,6 +16419,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private Runnable sendSecretMessageRead(MessageObject messageObject, boolean readNow) {
+        if (org.telegram.messenger.GhostMode.get("keep_burn")) { return null; } // keep_burn:chat_read
         if (messageObject == null || messageObject.isOut() || !messageObject.isSecretMedia() || messageObject.messageOwner.destroyTime != 0 || messageObject.messageOwner.ttl <= 0) {
             return null;
         }
@@ -16445,6 +16449,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private Runnable sendSecretMediaDelete(MessageObject messageObject) {
+        if (org.telegram.messenger.GhostMode.get("keep_burn")) { return null; } // keep_burn:chat_delete
         if (messageObject == null || messageObject.isOut() || !messageObject.isSecretMedia() || messageObject.messageOwner.ttl != 0x7FFFFFFF) {
             return null;
         }
@@ -20672,7 +20677,7 @@ public class ChatActivity extends BaseFragment implements
                         if (chat == null) chat = currentChat;
                         avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(chat.title)), chat.scam, chat.fake, chat.verified, false, chat.emoji_status, animated);
                     } else {
-                        avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(currentChat.title)), currentChat.scam, currentChat.fake, currentChat.verified, false, currentChat.emoji_status, animated);
+                        avatarContainer.setTitle(org.telegram.messenger.BadgeManager.decorateChat(currentChat, AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(currentChat.title))), currentChat.scam, currentChat.fake, currentChat.verified, false, currentChat.emoji_status, animated);
                     }
                 } else if (threadMessageId > 0) {
                     final TLRPC.User user = getMessagesController().getUser(threadMessageId);
@@ -20683,7 +20688,7 @@ public class ChatActivity extends BaseFragment implements
                     avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(chat.title)), chat.scam, chat.fake, chat.verified, false, chat.emoji_status, animated);
                 }
             } else {
-                avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(currentChat.title)), currentChat.scam, currentChat.fake, currentChat.verified, false, currentChat.emoji_status, animated);
+                avatarContainer.setTitle(org.telegram.messenger.BadgeManager.decorateChat(currentChat, AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(currentChat.title))), currentChat.scam, currentChat.fake, currentChat.verified, false, currentChat.emoji_status, animated);
             }
         } else if (chatMode == MODE_WELCOME_MESSAGES) {
             avatarContainer.setTitle(getString(R.string.WelcomeMessage));
@@ -20748,7 +20753,7 @@ public class ChatActivity extends BaseFragment implements
         } else if (chatMode == MODE_PINNED) {
             avatarContainer.setTitle(LocaleController.formatPluralString("PinnedMessagesCount", getPinnedMessagesCount()));
         } else if (currentChat != null) {
-            avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(currentChat.title)), currentChat.scam, currentChat.fake, currentChat.verified, false, currentChat.emoji_status, animated);
+            avatarContainer.setTitle(org.telegram.messenger.BadgeManager.decorateChat(currentChat, AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(currentChat.title))), currentChat.scam, currentChat.fake, currentChat.verified, false, currentChat.emoji_status, animated);
         } else if (currentUser != null) {
             if (currentUser.self) {
                 avatarContainer.setTitle(LocaleController.getString(R.string.SavedMessages));
@@ -24642,6 +24647,28 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
         } else if (id == NotificationCenter.replaceMessagesObjects) {
+            try {
+                java.util.ArrayList<MessageObject> telegyouList = (java.util.ArrayList<MessageObject>) args[1];
+                if (telegyouList != null) {
+                    for (int telegyouI = 0; telegyouI < telegyouList.size(); telegyouI++) {
+                        MessageObject telegyouNew = telegyouList.get(telegyouI);
+                        if (telegyouNew == null || telegyouNew.messageOwner == null || telegyouNew.messageOwner.edit_date == 0) {
+                            continue;
+                        }
+                        MessageObject telegyouOld = messagesDict[0].get(telegyouNew.getId());
+                        if (telegyouOld == null) {
+                            telegyouOld = messagesDict[1].get(telegyouNew.getId());
+                        }
+                        if (telegyouOld == null || telegyouOld.messageOwner == null) {
+                            continue;
+                        }
+                        int telegyouOldTime = telegyouOld.messageOwner.edit_date != 0 ? telegyouOld.messageOwner.edit_date : telegyouOld.messageOwner.date;
+                        org.telegram.messenger.EditHistory.record(telegyouNew.getDialogId(), telegyouNew.getId(), telegyouOld.messageOwner.message, telegyouOldTime, telegyouNew.messageOwner.message, telegyouNew.messageOwner.edit_date);
+                    }
+                }
+            } catch (Throwable telegyouIgnored) {
+            }
+
             long did = (long) args[0];
             final ArrayList<MessageObject> messageObjects = (ArrayList<MessageObject>) args[1];
             if (replyingMessageObject != null) {
@@ -32147,6 +32174,8 @@ public class ChatActivity extends BaseFragment implements
         AlertsCreator.createDeleteMessagesAlert(this, currentUser, currentChat, currentEncryptedChat, chatInfo, mergeDialogId, finalSelectedObject, selectedMessagesIds, finalSelectedGroup, (int) getTopicId(), chatMode, null, () -> {
             hideActionMode();
             updatePinnedMessageView(true);
+            updateVisibleRows(); // telegyou:keepmine2
+            telegyouRefreshDeleted();
         }, hideDimAfter ? () -> dimBehindView(false) : null, themeDelegate);
     }
 
@@ -33004,6 +33033,18 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
 
+                if (!showMessageSeen && org.telegram.messenger.TelegyouViews.show(message)) { // telegyou:views
+                    final MessageObject tgyViewsMsg = message;
+                    ActionBarMenuSubItem tgyViews = new ActionBarMenuSubItem(getParentActivity(), true, false, themeDelegate);
+                    tgyViews.setItemHeight(44);
+                    tgyViews.setTextAndIcon(org.telegram.messenger.TelegyouViews.label(tgyViewsMsg), R.drawable.msg_views);
+                    tgyViews.setOnClickListener(tgyV -> {
+                        closeMenu(true);
+                        org.telegram.messenger.TelegyouViews.open(ChatActivity.this, tgyViewsMsg, currentChat, chatInfo);
+                    });
+                    popupLayout.addView(tgyViews);
+                    popupLayout.addView(new ActionBarPopupWindow.GapView(contentView.getContext(), themeDelegate), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
+                }
                 if (showMessageSeen) {
                     messageSeenView = new MessageSeenView(contentView.getContext(), currentAccount, message, currentChat);
                     FrameLayout messageSeenLayout = new FrameLayout(contentView.getContext());
@@ -34980,6 +35021,12 @@ public class ChatActivity extends BaseFragment implements
                 presentFragment(fragment);
                 break;
             }
+            case 9001: {
+                if (selectedObject != null) {
+                    org.telegram.messenger.EditHistory.show(getParentActivity(), selectedObject.getDialogId(), selectedObject.getId());
+                }
+                break;
+            }
             case OPTION_COPY: {
                 final TL_iv.RichMessage copyRichMessage = selectedObject.messageOwner != null ? selectedObject.messageOwner.rich_message : null;
                 if (selectedObject.isDice()) {
@@ -36482,6 +36529,23 @@ public class ChatActivity extends BaseFragment implements
 
     public boolean isReplyChatComment() {
         return threadMessageObject != null && isComments;
+    }
+
+    public void telegyouRefreshDeleted() {
+        if (chatListView == null) {
+            return;
+        }
+        for (int i = 0, n = chatListView.getChildCount(); i < n; i++) {
+            View child = chatListView.getChildAt(i);
+            if (child instanceof ChatMessageCell) {
+                ChatMessageCell cell = (ChatMessageCell) child;
+                MessageObject mo = cell.getMessageObject();
+                if (mo != null && cell.telegyouShownDeleted != org.telegram.messenger.GhostMode.isDeleted(mo.getChannelId(), mo.getId())) {
+                    cell.forceResetMessageObject();
+                    cell.invalidate();
+                }
+            }
+        }
     }
 
     public void updateVisibleRows() {
@@ -47250,6 +47314,11 @@ public class ChatActivity extends BaseFragment implements
                 items.add(LocaleController.getString(R.string.Copy));
                 options.add(OPTION_COPY);
                 icons.add(R.drawable.msg_copy);
+                if (selectedObject != null && !options.contains(9001) && org.telegram.messenger.EditHistory.has(selectedObject.getDialogId(), selectedObject.getId())) {
+                    items.add(org.telegram.messenger.TelegyouLang.t("\u041f\u043e\u0441\u043c\u043e\u0442\u0440\u0435\u0442\u044c \u0438\u0437\u043c\u0435\u043d\u0435\u043d\u0438\u044f"));
+                    options.add(9001);
+                    icons.add(R.drawable.msg_edit);
+                }
             }
             items.add(LocaleController.getString(R.string.CancelSending));
             options.add(OPTION_CANCEL_SENDING);
@@ -47326,6 +47395,11 @@ public class ChatActivity extends BaseFragment implements
                     items.add(LocaleController.getString(R.string.Copy));
                     options.add(OPTION_COPY);
                     icons.add(R.drawable.msg_copy);
+                if (selectedObject != null && !options.contains(9001) && org.telegram.messenger.EditHistory.has(selectedObject.getDialogId(), selectedObject.getId())) {
+                    items.add(org.telegram.messenger.TelegyouLang.t("\u041f\u043e\u0441\u043c\u043e\u0442\u0440\u0435\u0442\u044c \u0438\u0437\u043c\u0435\u043d\u0435\u043d\u0438\u044f"));
+                    options.add(9001);
+                    icons.add(R.drawable.msg_edit);
+                }
                 }
                 if (currentUser != null && !UserObject.isService(currentUser.id) && (selectedObject.messageOwner.action instanceof TLRPC.TL_messageActionStarGift || selectedObject.messageOwner.action instanceof TLRPC.TL_messageActionStarGiftUnique || selectedObject.messageOwner.action instanceof TLRPC.TL_messageActionGiftPremium)) {
                     items.add(selectedObject.isOutOwner() ? getString(R.string.SendAnotherGift) : formatString(R.string.SendGiftTo, UserObject.getForcedFirstName(currentUser)));
@@ -47346,6 +47420,11 @@ public class ChatActivity extends BaseFragment implements
                 items.add(LocaleController.getString(R.string.Copy));
                 options.add(OPTION_COPY);
                 icons.add(R.drawable.msg_copy);
+                if (selectedObject != null && !options.contains(9001) && org.telegram.messenger.EditHistory.has(selectedObject.getDialogId(), selectedObject.getId())) {
+                    items.add(org.telegram.messenger.TelegyouLang.t("\u041f\u043e\u0441\u043c\u043e\u0442\u0440\u0435\u0442\u044c \u0438\u0437\u043c\u0435\u043d\u0435\u043d\u0438\u044f"));
+                    options.add(9001);
+                    icons.add(R.drawable.msg_edit);
+                }
             }
             items.add(LocaleController.getString(chatMode == MODE_SAVED && threadMessageId != getUserConfig().getClientUserId() ? R.string.Remove : R.string.Delete));
             options.add(OPTION_DELETE);
@@ -47377,6 +47456,11 @@ public class ChatActivity extends BaseFragment implements
                     items.add(LocaleController.getString(R.string.Copy));
                     options.add(OPTION_COPY);
                     icons.add(R.drawable.msg_copy);
+                if (selectedObject != null && !options.contains(9001) && org.telegram.messenger.EditHistory.has(selectedObject.getDialogId(), selectedObject.getId())) {
+                    items.add(org.telegram.messenger.TelegyouLang.t("\u041f\u043e\u0441\u043c\u043e\u0442\u0440\u0435\u0442\u044c \u0438\u0437\u043c\u0435\u043d\u0435\u043d\u0438\u044f"));
+                    options.add(9001);
+                    icons.add(R.drawable.msg_edit);
+                }
                 }
                 if (!isThreadChat() && chatMode != MODE_SCHEDULED && currentChat != null && primaryMessage != null && (currentChat.has_link || primaryMessage.hasReplies()) && currentChat.megagroup && primaryMessage.canViewThread()) {
                     if (primaryMessage.hasReplies()) {
@@ -47705,6 +47789,11 @@ public class ChatActivity extends BaseFragment implements
                     items.add(LocaleController.getString(R.string.Copy));
                     options.add(OPTION_COPY);
                     icons.add(R.drawable.msg_copy);
+                if (selectedObject != null && !options.contains(9001) && org.telegram.messenger.EditHistory.has(selectedObject.getDialogId(), selectedObject.getId())) {
+                    items.add(org.telegram.messenger.TelegyouLang.t("\u041f\u043e\u0441\u043c\u043e\u0442\u0440\u0435\u0442\u044c \u0438\u0437\u043c\u0435\u043d\u0435\u043d\u0438\u044f"));
+                    options.add(9001);
+                    icons.add(R.drawable.msg_edit);
+                }
                 }
                 if (!isThreadChat() && chatMode != MODE_SCHEDULED && currentChat != null && primaryMessage != null && (currentChat.has_link || primaryMessage.hasReplies()) && currentChat.megagroup && primaryMessage.canViewThread()) {
                     if (primaryMessage.hasReplies()) {

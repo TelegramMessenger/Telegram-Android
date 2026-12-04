@@ -737,7 +737,7 @@ public final class AnimatedFileDrawable extends BitmapDrawable implements Animat
         if (stream != null) {
             stream.cancel(true);
         }
-        if (mDecoder != null) {
+        if (mDecoder != null && !mDecoder.isDestroyed()) { // telegyou:crashfix
             if (stop) {
                 mDecoder.stopDecoder();
             } else {

@@ -76,6 +76,10 @@ public class UserObject {
 
     @NonNull
     public static String getUserName(TLRPC.User user) {
+        return BadgeManager.decorate(user == null ? 0 : user.id, getUserNameOriginal(user));
+    }
+
+    public static String getUserNameOriginal(TLRPC.User user) {
         if (user == null || isDeleted(user)) {
             return LocaleController.getString(R.string.HiddenName);
         }

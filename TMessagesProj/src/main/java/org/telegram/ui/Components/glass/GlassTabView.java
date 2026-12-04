@@ -140,6 +140,18 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         invalidate();
     }
 
+    public float getTelegyouSelectedFactor() {
+        return hasGestureSelectedOverride ? gestureSelectedOverride : isSelectedAnimator.getFloatValue();
+    }
+
+    @Override
+    public void invalidate() {
+        super.invalidate();
+        if (getParent() instanceof android.view.View) {
+            ((android.view.View) getParent()).invalidate();
+        }
+    }
+
     public void setSkipDrawSelector(boolean skipDrawSelector) {
         if (this.skipDrawSelector != skipDrawSelector) {
             this.skipDrawSelector = skipDrawSelector;

@@ -2569,6 +2569,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         return;
                     }
                     finishFragment();
+                } else if (id == 0x7e1e) {
+                    presentFragment(new TelegyouUserInfoFragment(userId));
                 } else if (id == block_contact) {
                     onBlockContactClicked(false);
                 } else if (id == add_contact) {
@@ -5542,6 +5544,54 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         nameTextView.setPivotY(0);
         nameTextView.setScrollNonFitText(true);
         nameTextView.setFocusable(true);
+        nameTextView.addOnAttachStateChangeListener(new android.view.View.OnAttachStateChangeListener() {
+            private final Runnable telegyouTick = new Runnable() {
+                @Override
+                public void run() {
+                    if (org.telegram.messenger.BadgeManager.isAnimated(userId != 0 ? userId : -chatId)) {
+                        org.telegram.messenger.BadgeManager.animating = true;
+                        nameTextView.invalidate();
+                        nameTextView.postDelayed(this, 66);
+                    } else {
+                        org.telegram.messenger.BadgeManager.animating = false;
+                        nameTextView.postDelayed(this, 1000);
+                    }
+                }
+            };
+
+            @Override
+            public void onViewAttachedToWindow(android.view.View v) {
+                v.removeCallbacks(telegyouTick);
+                v.post(telegyouTick);
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(android.view.View v) {
+                v.removeCallbacks(telegyouTick);
+                org.telegram.messenger.BadgeManager.animating = false;
+            }
+        });
+        nameTextView.setOnTouchListener(new android.view.View.OnTouchListener() {
+            private boolean telegyouDown;
+            @Override
+            public boolean onTouch(android.view.View telegyouView, android.view.MotionEvent telegyouEvent) {
+                int telegyouAction = telegyouEvent.getAction();
+                if (telegyouAction == android.view.MotionEvent.ACTION_DOWN) {
+                    telegyouDown = org.telegram.messenger.BadgeManager.hitBadge(userId != 0 ? userId : -chatId, nameTextView.getText(), nameTextView.getPaint(), telegyouEvent.getX(), nameTextView.getPaddingLeft());
+                    return telegyouDown;
+                }
+                if (telegyouDown) {
+                    if (telegyouAction == android.view.MotionEvent.ACTION_UP) {
+                        org.telegram.messenger.BadgeManager.showInfo(telegyouView.getContext(), userId != 0 ? userId : -chatId);
+                    }
+                    if (telegyouAction == android.view.MotionEvent.ACTION_UP || telegyouAction == android.view.MotionEvent.ACTION_CANCEL) {
+                        telegyouDown = false;
+                    }
+                    return true;
+                }
+                return false;
+            }
+        });
         nameTextView.setEllipsizeByGradient(true);
         avatarContainer2.addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 109, -6, 0, 0));
 
@@ -11755,7 +11805,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     if (userInfo != null && userInfo.stars_rating != null && userInfo.stars_rating.stars < 0) {
                         newString2 = getString(R.string.StarRatingLevelNegative).toLowerCase(Locale.ROOT);
                     } else {
-                        newString2 = LocaleController.getString(R.string.Online);
+                        newString2 = org.telegram.messenger.GhostMode.selfStatus(LocaleController.getString(R.string.Online));
                     }
                 }
             } else if (user.id == UserObject.VERIFY) {
@@ -11911,7 +11961,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     if (userInfo != null && userInfo.stars_rating != null && userInfo.stars_rating.stars < 0) {
                         newString2 = getString(R.string.StarRatingLevelNegative).toLowerCase(Locale.ROOT);
                     } else {
-                        newString2 = LocaleController.getString(R.string.Online);
+                        newString2 = org.telegram.messenger.GhostMode.selfStatus(LocaleController.getString(R.string.Online));
                     }
                 }
                 photoDescriptionText = LocaleController.getString(R.string.FallbackTooltip);
@@ -12054,7 +12104,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 } else if (ChatObject.isMonoForum(chat)) {
                     title = getString(R.string.ChatMessageSuggestions);
                 } else if (chat.title != null) {
-                    title = chat.title;
+                    title = org.telegram.messenger.BadgeManager.decorateChat(chat, chat.title);
                 }
                 if (title != null) {
                     try {
@@ -12390,6 +12440,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     callItemVisible = true;
                     videoCallItemVisible = userInfo.video_calls_available;
                 }
+                otherItem.addSubItem(0x7e1e, R.drawable.msg_stats, org.telegram.messenger.TelegyouLang.t("ID \u0438 \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043a\u0430"));
                 if (isBot || getContactsController().contactsDict.get(userId) == null) {
                     if (MessagesController.isSupportUser(user)) {
                         if (userBlocked) {

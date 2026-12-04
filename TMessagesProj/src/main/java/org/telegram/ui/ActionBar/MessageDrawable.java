@@ -225,13 +225,13 @@ public class MessageDrawable extends Drawable {
             gradientColor3 = 0;
             animatedGradient = false;
         } else if (isOut) {
-            color = getColor(isSelected ? Theme.key_chat_outBubbleSelected : Theme.key_chat_outBubble);
+            color = isSelected ? getColor(Theme.key_chat_outBubbleSelected) : org.telegram.messenger.TelegyouExpressive.outBubble();
             gradientColor1 = getCurrentColor(Theme.key_chat_outBubbleGradient1);
             gradientColor2 = getCurrentColor(Theme.key_chat_outBubbleGradient2);
             gradientColor3 = getCurrentColor(Theme.key_chat_outBubbleGradient3);
             animatedGradient = getCurrentColor(Theme.key_chat_outBubbleGradientAnimated) != 0;
         } else {
-            color = getColor(isSelected ? Theme.key_chat_inBubbleSelected : Theme.key_chat_inBubble);
+            color = isSelected ? getColor(Theme.key_chat_inBubbleSelected) : org.telegram.messenger.TelegyouExpressive.inBubble();
             gradientColor1 = 0;
             gradientColor2 = 0;
             gradientColor3 = 0;
@@ -389,11 +389,11 @@ public class MessageDrawable extends Drawable {
         } else if (isSelected) {
             color = getColor(isOut ? Theme.key_chat_outBubbleSelected : Theme.key_chat_inBubbleSelected);
         } else {
-            color = getColor(isOut ? Theme.key_chat_outBubble : Theme.key_chat_inBubble);
+            color = isOut ? org.telegram.messenger.TelegyouExpressive.outBubble() : org.telegram.messenger.TelegyouExpressive.inBubble();
         }
 
         boolean drawWithShadow = shadow && gradientShader == null && !isSelected && !isCrossfadeBackground && !isCompact();
-        int shadowColor = getColor(isOut ? Theme.key_chat_outBubbleShadow : Theme.key_chat_inBubbleShadow);
+        int shadowColor = isOut ? org.telegram.messenger.TelegyouExpressive.outBubbleShadow() : org.telegram.messenger.TelegyouExpressive.inBubbleShadow();
         if (lastDrawWithShadow != drawWithShadow || currentBackgroundDrawableRadius[idx2][idx] != newRad || (drawWithShadow && shadowDrawableColor[idx] != shadowColor) || backgroundDrawableColor[idx2][idx] != color) {
             currentBackgroundDrawableRadius[idx2][idx] = newRad;
             renderingBackgroundCache = true;

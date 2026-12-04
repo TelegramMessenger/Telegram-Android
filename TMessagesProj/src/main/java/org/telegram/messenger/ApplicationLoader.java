@@ -296,6 +296,7 @@ public class ApplicationLoader extends Application {
         }
 
         super.onCreate();
+        IconGuard.ensureAsync(this);
 
         // The widget engine's isolated process has no files, network or accounts: none of the client starts there.
         if (org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()) {
@@ -349,6 +350,7 @@ public class ApplicationLoader extends Application {
                 super.onActivityStarted(activity);
                 if (wasInBackground) {
                     ensureCurrentNetworkGet(true);
+                    ApplicationLoader.startPushService();
                 }
             }
         };
@@ -382,7 +384,7 @@ public class ApplicationLoader extends Application {
         if (preferences.contains("pushService")) {
             enabled = preferences.getBoolean("pushService", true);
         } else {
-            enabled = MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("keepAliveService", false);
+            enabled = true;
         }
         if (enabled) {
             try {

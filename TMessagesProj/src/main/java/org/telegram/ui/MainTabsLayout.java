@@ -320,16 +320,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
-        if (drawCustomSelector) {
-            final float x = animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
-            final float sWidth = getInterpolatedWidthByX(x, this);
-            final float sHeight = getHeight() - getPaddingTop() - getPaddingBottom();
-
-            canvas.drawRoundRect(
-                    x - sWidth / 2f, (getHeight() - sHeight) / 2f,
-                    x + sWidth / 2f, (getHeight() + sHeight) / 2f,
-                    sHeight / 2f, sHeight / 2f, selectorPaint);
-        }
+        drawTelegyouPill(canvas);
 
         super.dispatchDraw(canvas);
     }
@@ -614,8 +605,101 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         view.setPivotY(pivotY);
     }
 
+    private final Paint telegyouStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private void drawTelegyouPill(Canvas canvas) {
+        float sum = 0, cx = 0, cw = 0;
+        for (int a = 0, N = getChildCount(); a < N; a++) {
+            final View child = getChildAt(a);
+            if (child.getVisibility() != View.VISIBLE || !(child instanceof GlassTabView)) {
+                continue;
+            }
+            ((GlassTabView) child).setSkipDrawSelector(true);
+            final float f = Math.max(0f, ((GlassTabView) child).getTelegyouSelectedFactor());
+            sum += f;
+            cx += f * (child.getX() + child.getWidth() / 2f);
+            cw += f * child.getWidth();
+        }
+        final float x, w;
+        if (drawCustomSelector) {
+            x = animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
+            w = getInterpolatedWidthByX(x, this);
+        } else if (sum > 0.001f) {
+            x = cx / sum;
+            w = cw / sum;
+        } else {
+            return;
+        }
+        // пока тянут, пузырь чуть крупнее и ярче
+        final float grow = drawCustomSelector ? AndroidUtilities.dp(3) : 0;
+        final float h = getHeight() - getPaddingTop() - getPaddingBottom() + grow * 2;
+        final float l = x - w / 2f - grow, r = x + w / 2f + grow;
+        final float t = (getHeight() - h) / 2f, b = (getHeight() + h) / 2f;
+        final boolean dark = Theme.isCurrentThemeDark();
+        selectorPaint.setColor(dark ? (drawCustomSelector ? 0x70E9EBEF : 0x50E9EBEF) : (drawCustomSelector ? 0x38000000 : 0x22000000));
+        canvas.drawRoundRect(l, t, r, b, h / 2f, h / 2f, selectorPaint);
+        telegyouStroke.setStyle(Paint.Style.STROKE);
+        telegyouStroke.setStrokeWidth(AndroidUtilities.dp(1));
+        telegyouStroke.setColor(dark ? 0x99FFFFFF : 0x55000000);
+        canvas.drawRoundRect(l, t, r, b, h / 2f, h / 2f, telegyouStroke);
+    }
+
+    private float telegyouDownX, telegyouDownY;
+    private boolean telegyouDrag;
+    private View telegyouPageTab;
+
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        final int action = ev.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            telegyouDownX = ev.getX();
+            telegyouDownY = ev.getY();
+            telegyouDrag = false;
+        }
+        if (telegyouDrag) {
+            checkPivot(this, ev.getX(), ev.getY());
+            if (action == MotionEvent.ACTION_MOVE) {
+                checkLongMove(ev.getX(), ev.getY(), false, false);
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                telegyouDrag = false;
+                checkLongMove(ev.getX(), ev.getY(), false, true);
+                AndroidUtilities.runOnUIThread(restoreDrawSelector, 450);
+                animatorIsScaled.setValue(false, true);
+                if (action == MotionEvent.ACTION_UP) {
+                    if (lastLongSelectedView != null && lastLongSelectedView != telegyouPageTab) {
+                        lastLongSelectedView.performClick();
+                    }
+                } else if (telegyouPageTab != null) {
+                    setTabSelected(telegyouPageTab, true);
+                }
+                telegyouPageTab = null;
+                lastLongSelectedView = null;
+            }
+            invalidate();
+            return true;
+        }
+        if (action == MotionEvent.ACTION_MOVE && !isInLongPress
+                && ev.getEventTime() - ev.getDownTime() < android.view.ViewConfiguration.getLongPressTimeout() * 3 / 4) {
+            final float dx = Math.abs(ev.getX() - telegyouDownX);
+            if (dx > android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop() && dx > Math.abs(ev.getY() - telegyouDownY)) {
+                final MotionEvent cancel = MotionEvent.obtain(ev);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                clickHelper.onTouchEvent(this, cancel);
+                super.dispatchTouchEvent(cancel);
+                cancel.recycle();
+                telegyouDrag = true;
+                if (getParent() != null) {
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                AndroidUtilities.cancelRunOnUIThread(restoreDrawSelector);
+                setSkipDrawSelector(true);
+                animatorIsScaled.setValue(true, true);
+                checkLongMove(ev.getX(), ev.getY(), true, false);
+                telegyouPageTab = lastLongSelectedView;
+                invalidate();
+                return true;
+            }
+        }
         clickHelper.onTouchEvent(this, ev);
         return super.dispatchTouchEvent(ev);
     }

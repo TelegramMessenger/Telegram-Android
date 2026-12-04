@@ -11190,6 +11190,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             (
                 UserConfig.getInstance(currentAccount).isPremium()
                 ||
+                org.telegram.messenger.TelegyouTranscribe.showButton(currentMessageObject) // telegyou:asr
+                ||
                 TranscribeButton.isFreeTranscribeInChat(currentMessageObject)
                 ||
                 TranscribeButton.useLocal(currentMessageObject) // [DICTATION]
@@ -12221,6 +12223,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return additionalPaddingHeight;
     }
 
+
+    public boolean telegyouShownDeleted;
 
     public void forceResetMessageObject() {
         MessageObject messageObject = messageObjectToSet != null ? messageObjectToSet : currentMessageObject;
@@ -15736,6 +15740,24 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             } else {
                 currentTimeString = TextUtils.concat(formatString(R.string.MessageScheduledRepeatSeconds, period), ", ", currentTimeString);
             }
+        }
+        try {
+            boolean telegyouDeleted = currentMessageObject != null && org.telegram.messenger.GhostMode.isDeleted(currentMessageObject.getChannelId(), currentMessageObject.getId());
+            telegyouShownDeleted = telegyouDeleted;
+            if (telegyouDeleted) {
+                String telegyouLabel = org.telegram.messenger.TelegyouStyle.label();
+                if (telegyouLabel.length() > 0) {
+                    currentTimeString = TextUtils.concat(telegyouLabel + "  ", currentTimeString == null ? "" : currentTimeString);
+                }
+                float telegyouDim = org.telegram.messenger.TelegyouStyle.dim();
+                if (telegyouDim < 1f) {
+                    org.telegram.messenger.TelegyouStyle.dimUsed = true;
+                }
+                setAlpha(telegyouDim);
+            } else if (org.telegram.messenger.TelegyouStyle.dimUsed) {
+                setAlpha(1f);
+            }
+        } catch (Throwable ignored) {
         }
         timeTextWidth = timeWidth = (int) Math.ceil(Theme.chat_timePaint.measureText(currentTimeString, 0, currentTimeString == null ? 0 : currentTimeString.length()));
         if (currentMessageObject.scheduled && currentMessageObject.messageOwner.date == 0x7FFFFFFE || currentMessageObject.notime) {

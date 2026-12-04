@@ -1355,7 +1355,7 @@ public final class DictationAsr {
         final boolean[] cancelled = {false};
         DictationLid.ensureForFile(ApplicationLoader.applicationContext);
         new Thread(() -> {
-            final float[] pcm = decodeSafely(path);
+            final float[] pcm = org.telegram.messenger.TelegyouTranscribe.isMp4(path) ? org.telegram.messenger.TelegyouTranscribe.decodeMp4(path) : decodeSafely(path); // telegyou:asr
             if (pcm == null) {
                 Log.d(TAG, "tinyasr: can't decode " + path);
                 AndroidUtilities.runOnUIThread(() -> {

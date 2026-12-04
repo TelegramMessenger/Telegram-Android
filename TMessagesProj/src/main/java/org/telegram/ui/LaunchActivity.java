@@ -498,6 +498,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         drawerLayoutContainer.setClipToPadding(false);
 
         frameLayout.addView(drawerLayoutContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        frameLayout.addView(new TelegyouSnow(this), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT)); // telegyou:snow
 
         themeSwitchSunView = new ImageView(this) {
             @Override
@@ -7233,6 +7234,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onResume() {
+        try { org.telegram.messenger.TelegyouTheme.touch(); } catch (Throwable ignored) {}
         super.onResume();
         WidgetMedia.onAppPaused(false);
         isResumed = true;

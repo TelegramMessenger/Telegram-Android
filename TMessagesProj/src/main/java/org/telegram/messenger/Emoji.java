@@ -587,6 +587,11 @@ public class Emoji {
     }
 
     public static CharSequence replaceEmoji(CharSequence cs, Paint.FontMetricsInt fontMetrics, boolean createNew, int[] emojiOnly, int alignment, float scale, int minusLimit) {
+        CharSequence telegyouResult = replaceEmojiTelegyou(cs, fontMetrics, createNew, emojiOnly, alignment, scale, minusLimit);
+        return BadgeManager.applyImages(telegyouResult, fontMetrics);
+    }
+
+    private static CharSequence replaceEmojiTelegyou(CharSequence cs, Paint.FontMetricsInt fontMetrics, boolean createNew, int[] emojiOnly, int alignment, float scale, int minusLimit) {
         if (SharedConfig.useSystemEmoji || cs == null || cs.length() == 0) {
             return cs;
         }

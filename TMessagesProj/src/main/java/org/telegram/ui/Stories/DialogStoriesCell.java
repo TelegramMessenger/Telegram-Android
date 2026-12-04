@@ -336,11 +336,48 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
         telegramLogoView = new ImageView(context);
         telegramLogoView.setContentDescription(getString(R.string.AppName));
         telegramLogoView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        telegramLogoView.setImageResource(R.drawable.telegram_logo_2);
+        telegramLogoView.setImageDrawable(new android.graphics.drawable.Drawable() {
+            // TELEGYOU_LOGO
+            private final android.graphics.Paint tgyPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            {
+                tgyPaint.setColor(0xFFFFFFFF);
+                tgyPaint.setTypeface(AndroidUtilities.bold());
+                tgyPaint.setTextSize(dp(20));
+            }
+            @Override
+            public void draw(android.graphics.Canvas canvas) {
+                android.graphics.Rect b = getBounds();
+                float y = b.centerY() - (tgyPaint.ascent() + tgyPaint.descent()) / 2f;
+                canvas.drawText("Telegyou", b.left, y, tgyPaint);
+            }
+            @Override
+            public void setAlpha(int alpha) {
+                tgyPaint.setAlpha(alpha);
+                invalidateSelf();
+            }
+            @Override
+            public void setColorFilter(android.graphics.ColorFilter cf) {
+                tgyPaint.setColorFilter(cf);
+                invalidateSelf();
+            }
+            @Override
+            public int getOpacity() {
+                return android.graphics.PixelFormat.TRANSLUCENT;
+            }
+            @Override
+            public int getIntrinsicWidth() {
+                return dp(90);
+            }
+            @Override
+            public int getIntrinsicHeight() {
+                return dp(22);
+            }
+        });
         telegramLogoView.setColorFilter(getTextLogoColor(), PorterDuff.Mode.MULTIPLY);
         telegramLogoView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         telegramLogoView.setFocusableInTouchMode(true);
         addView(telegramLogoView, LayoutHelper.createFrame(90, 22));
+        org.telegram.ui.TelegyouGarland.title(this, telegramLogoView, 0); // telegyou:newyear
 
         statusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(null, dp(26));
         statusDrawable.center = true;

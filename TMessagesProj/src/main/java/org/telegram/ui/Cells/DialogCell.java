@@ -86,6 +86,8 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.utils.DrawableUtils;
+import org.telegram.messenger.TelegyouStreakPill;
+import org.telegram.messenger.TelegyouStreak;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
@@ -2285,10 +2287,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                             sb.setSpan(new FilterCreateActivity.TextSpan(getString(R.string.MonoforumSpan), 9.33f, Theme.key_windowBackgroundWhiteGrayText, resourcesProvider), index, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                             nameString = sb;
                         } else {
-                            nameString = AndroidUtilities.escape(chat.title);
+                            nameString = org.telegram.messenger.BadgeManager.decorateChat(chat, AndroidUtilities.escape(chat.title));
                         }
                     } else {
-                        nameString = AndroidUtilities.escape(chat.title);
+                        nameString = org.telegram.messenger.BadgeManager.decorateChat(chat, AndroidUtilities.escape(chat.title));
                     }
                 } else if (user != null) {
                     if (UserObject.isReplyUser(user)) {
@@ -4223,6 +4225,24 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     canvas.restore();
                     canvas.restore();
                 }
+            }
+
+            if (TelegyouStreak.pillActive(currentDialogId)) { // telegyou:streakpill
+                try {
+                    float _nx = nameLeft + (nameLayout != null ? nameLayout.getWidth() : 0) + dp(10);
+                    float _ny = nameTop + dp(1);
+                    float _r = dp(10);
+                    canvas.save();
+                    canvas.drawCircle(_nx + _r, _ny + _r, _r, Theme.dialogs_namePaint[paintIndex]);
+                    canvas.restore();
+                    android.graphics.Path _tp = TelegyouStreakPill.path();
+                    _tp.reset();
+                    _tp.moveTo(_nx + _r - dp(3), _ny + _r - dp(1));
+                    _tp.lineTo(_nx + _r - dp(6), _ny + _r + dp(2));
+                    _tp.lineTo(_nx + _r + dp(1), _ny + _r + dp(1));
+                    _tp.close();
+                    canvas.drawPath(_tp, TelegyouStreakPill.paint());
+                } catch (Throwable ignored) {}
             }
 
             if (timeLayout != null && currentDialogFolderId == 0) {

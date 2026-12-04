@@ -2955,6 +2955,22 @@ public class LocaleController {
     }
 
     public static String formatUserStatus(int currentAccount, TLRPC.User user, boolean[] isOnline, boolean[] madeShorter) {
+        boolean telegyouSelf = false;
+        try {
+            telegyouSelf = user != null && GhostMode.get("no_online")
+                    && user.id == UserConfig.getInstance(currentAccount).getClientUserId();
+        } catch (Throwable ignored) {
+        }
+        if (telegyouSelf) {
+            if (isOnline != null) {
+                isOnline[0] = false;
+            }
+            return "\u041e\u043d\u043b\u0430\u0439\u043d?";
+        }
+        return formatUserStatusTelegyou(currentAccount, user, isOnline, madeShorter);
+    }
+
+    private static String formatUserStatusTelegyou(int currentAccount, TLRPC.User user, boolean[] isOnline, boolean[] madeShorter) {
         if (user != null && user.status != null && user.status.expires == 0) {
             if (user.status instanceof TLRPC.TL_userStatusRecently) {
                 user.status.expires = user.status.by_me ? -1000 : -100;
@@ -4781,6 +4797,10 @@ public class LocaleController {
 
     @Nullable
     private String getStringV2(String key, @StringRes int stringRes, String fallback) {
+        return TelegyouBrand.fix(getStringV2Telegyou(key, stringRes, fallback));
+    }
+
+    private String getStringV2Telegyou(String key, @StringRes int stringRes, String fallback) {
         final Context context = ApplicationLoader.applicationContext;
         String value;
 

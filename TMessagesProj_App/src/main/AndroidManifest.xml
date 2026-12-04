@@ -19,5 +19,31 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+            <activity
+            android:name="org.telegram.messenger.TelegyouSettingsActivity"
+            android:label="Telegyou: настройки"
+            android:exported="true"
+            android:theme="@android:style/Theme.DeviceDefault">
+            <intent-filter>
+                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+            <activity
+            android:name="org.telegram.messenger.TelegyouLauncherActivity"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+            <activity-alias
+            android:name="org.telegram.messenger.TelegyouSettingsIcon"
+            android:targetActivity="org.telegram.messenger.TelegyouSettingsActivity"
+            android:label="Telegyou: настройки"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
     </application>
 </manifest>

@@ -2654,7 +2654,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
             periodDrawable.updateColors(
                 getThemedColor(useGlassDesign ? Theme.key_glass_defaultIcon : Theme.key_chat_messagePanelVoiceLock),
-                getThemedColor(Theme.key_chat_messagePanelVoiceBackground),
+                org.telegram.messenger.TelegyouExpressive.inputAccent(),
                 0xFFFFFFFF
             );
 
@@ -3283,9 +3283,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             // while the native one faded in dipped the combined opacity — a visible blink)
 
             if (progressToSeekbarStep3 > 0) {
-                paint.setColor(ColorUtils.blendARGB(getThemedColor(Theme.key_chat_messagePanelVoiceBackground), getThemedColor(Theme.key_chat_recordedVoiceBackground), progressToSeekbarStep3));
+                paint.setColor(ColorUtils.blendARGB(org.telegram.messenger.TelegyouExpressive.inputAccent(), getThemedColor(Theme.key_chat_recordedVoiceBackground), progressToSeekbarStep3));
             } else {
-                paint.setColor(getThemedColor(Theme.key_chat_messagePanelVoiceBackground));
+                paint.setColor(org.telegram.messenger.TelegyouExpressive.inputAccent());
             }
 
             Drawable drawable;
@@ -3573,7 +3573,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             final float pcy = lerp(ccy, sCy, travel);
             dropPill.set(Math.min(pl, pr - h), pcy - h / 2f, pr, pcy + h / 2f);
 
-            final int color = getThemedColor(Theme.key_chat_messagePanelVoiceBackground);
+            final int color = org.telegram.messenger.TelegyouExpressive.inputAccent();
             dropPaint.setColor(ColorUtils.blendARGB(color, getThemedColor(Theme.key_chat_messagePanelSend), easeInOut((p - 0.6f) / 0.4f)));
             dropPaint.setAlpha((int) (paintAlpha * 1f));
 
@@ -3821,9 +3821,9 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         public void updateColors() {
-            paint.setColor(getThemedColor(Theme.key_chat_messagePanelVoiceBackground));
-            tinyWaveDrawable.paint.setColor(ColorUtils.setAlphaComponent(getThemedColor(Theme.key_chat_messagePanelVoiceBackground), (int) (255 * WaveDrawable.CIRCLE_ALPHA_2)));
-            bigWaveDrawable.paint.setColor(ColorUtils.setAlphaComponent(getThemedColor(Theme.key_chat_messagePanelVoiceBackground), (int) (255 * WaveDrawable.CIRCLE_ALPHA_1)));
+            paint.setColor(org.telegram.messenger.TelegyouExpressive.inputAccent());
+            tinyWaveDrawable.paint.setColor(ColorUtils.setAlphaComponent(org.telegram.messenger.TelegyouExpressive.inputAccent(), (int) (255 * WaveDrawable.CIRCLE_ALPHA_2)));
+            bigWaveDrawable.paint.setColor(ColorUtils.setAlphaComponent(org.telegram.messenger.TelegyouExpressive.inputAccent(), (int) (255 * WaveDrawable.CIRCLE_ALPHA_1)));
 
             paintAlpha = paint.getAlpha();
         }
@@ -6100,7 +6100,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             return null;
         }
         // the palette: the button's own blue in 8 shades (a little deeper … a touch lighter — never white), by brightness
-        final int base = getThemedColor(Theme.key_chat_messagePanelVoiceBackground) | 0xFF000000;
+        final int base = org.telegram.messenger.TelegyouExpressive.inputAccent() | 0xFF000000;
         final float[] mix = {-0.24f, -0.17f, -0.11f, -0.06f, -0.02f, 0.03f, 0.08f, 0.13f};
         final int[] pal = new int[8];
         for (int i = 0; i < 8; i++) pal[i] = mix[i] < 0 ? ColorUtils.blendARGB(base, 0xFF000000, -mix[i]) : ColorUtils.blendARGB(base, 0xFFFFFFFF, mix[i]);
@@ -9067,7 +9067,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
         }
         ensureDictation().setMorphFrom(dot, getThemedColor(Theme.key_chat_recordedVoiceDot));
-        ensureDictation().setMorphCircle(circle, getThemedColor(Theme.key_chat_messagePanelVoiceBackground));
+        ensureDictation().setMorphCircle(circle, org.telegram.messenger.TelegyouExpressive.inputAccent());
         if (haptic) {
             try {
                 performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
@@ -20401,7 +20401,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         private int drawableColor, inactiveDrawableColor, drawableInverseColor;
 
         public void updateColors() {
-            int color = isNewDesignSendButton ? Color.WHITE : Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider);
+            int color = isNewDesignSendButton ? org.telegram.messenger.TelegyouExpressive.inputOnAccent() : Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider); // TELEGYOU_INPUT
             int c = Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
             int inverseColor = Theme.getColor(Theme.key_chat_messagePanelVoicePressed, resourcesProvider);
             if (color != drawableColor || c != inactiveDrawableColor || inverseColor != drawableInverseColor) {
@@ -20413,7 +20413,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 drawableInverse.setColorFilter(new PorterDuffColorFilter(inverseColor, PorterDuff.Mode.SRC_IN));
             }
             if (isNewDesignSendButton) {
-                backgroundPaint.setColor(Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider));
+                backgroundPaint.setColor(org.telegram.messenger.TelegyouExpressive.inputAccent());
             } else if (shouldDrawBackground()) {
                 backgroundPaint.setColor(getFillColor());
             } else {

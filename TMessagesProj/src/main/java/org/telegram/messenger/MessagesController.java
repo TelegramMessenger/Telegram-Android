@@ -7348,6 +7348,44 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void deleteMessages(ArrayList<Integer> messages, ArrayList<Long> randoms, TLRPC.EncryptedChat encryptedChat, long dialogId, boolean forAll, int mode, boolean cacheOnly, long taskId, TLObject taskRequest, int topicId, boolean movedToScheduled, int movedToScheduledMessageId) {
+        boolean telegyouKeep = GhostMode.takeKeepMine(); // keepmine:delete
+        if (telegyouKeep && taskId == 0 && forAll && !cacheOnly && encryptedChat == null && messages != null && !messages.isEmpty()
+                && mode != ChatActivity.MODE_SCHEDULED && mode != ChatActivity.MODE_QUICK_REPLIES && mode != ChatActivity.MODE_WELCOME_MESSAGES) {
+            long telegyouChannelId = 0;
+            TLRPC.Chat telegyouChat = null;
+            if (dialogId != 0 && DialogObject.isChatDialog(dialogId)) {
+                telegyouChat = getChat(-dialogId);
+                telegyouChannelId = ChatObject.isChannel(telegyouChat) ? telegyouChat.id : 0;
+            }
+            ArrayList<Integer> telegyouIds = new ArrayList<>();
+            for (int gi = 0; gi < messages.size(); gi++) {
+                Integer gm = messages.get(gi);
+                if (gm != null && gm > 0) {
+                    telegyouIds.add(gm);
+                    GhostMode.markDeleted(telegyouChannelId, gm);
+                }
+            }
+            if (!telegyouIds.isEmpty()) {
+                if (telegyouChannelId != 0) {
+                    TLRPC.TL_channels_deleteMessages telegyouReq = new TLRPC.TL_channels_deleteMessages();
+                    telegyouReq.channel = getInputChannel(telegyouChat);
+                    telegyouReq.id = telegyouIds;
+                    getConnectionsManager().sendRequest(telegyouReq, (response, error) -> {
+                    });
+                } else {
+                    TLRPC.TL_messages_deleteMessages telegyouReq = new TLRPC.TL_messages_deleteMessages();
+                    telegyouReq.id = telegyouIds;
+                    telegyouReq.revoke = true;
+                    getConnectionsManager().sendRequest(telegyouReq, (response, error) -> {
+                        if (error == null) {
+                            TLRPC.TL_messages_affectedMessages res = (TLRPC.TL_messages_affectedMessages) response;
+                            processNewDifferenceParams(-1, res.pts, -1, res.pts_count);
+                        }
+                    });
+                }
+            }
+            return;
+        }
         final boolean scheduled = mode == ChatActivity.MODE_SCHEDULED;
         final boolean quickReplies = mode == ChatActivity.MODE_QUICK_REPLIES;
         final boolean welcomeMessages = mode == ChatActivity.MODE_WELCOME_MESSAGES;
@@ -12467,6 +12505,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markMessageContentAsRead(MessageObject messageObject) {
+        if (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.media != null && messageObject.messageOwner.media.ttl_seconds != 0 && GhostMode.get("keep_burn")) { return; } // keep_burn:content
         if (messageObject.scheduled) {
             return;
         }
@@ -12529,6 +12568,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public long createDeleteShowOnceTask(long dialogId, int mid) {
+        if (GhostMode.get("keep_burn")) { return 0; } // keep_burn:showonce
         NativeByteBuffer data = null;
         try {
             data = new NativeByteBuffer(16);
@@ -12542,6 +12582,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void doDeleteShowOnceTask(long taskId, long dialogId, int mid) {
+        if (GhostMode.get("keep_burn")) { return; } // keep_burn:dodelete
         getMessagesStorage().removePendingTask(taskId);
         ArrayList<Integer> mids = new ArrayList<>();
         mids.add(mid);
@@ -12553,6 +12594,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markMessageAsRead2(long dialogId, int mid, TLRPC.InputChannel inputChannel, int ttl, long taskId, boolean createDeleteTask) {
+        if (GhostMode.get("keep_burn")) { return; } // keep_burn:read2
         if (mid == 0 || ttl < 0) {
             return;
         }
@@ -15682,6 +15724,16 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     protected void deleteMessagesByPush(long dialogId, ArrayList<Integer> ids, long channelId) {
+        if (GhostMode.keepDeleted()) {
+            if (ids != null) {
+                for (int gi = 0; gi < ids.size(); gi++) {
+                    GhostMode.markDeleted(channelId, ids.get(gi));
+                }
+                TelegyouDeletedArchive.save(currentAccount, channelId, ids);
+                AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_ALL));
+            }
+            return;
+        }
         getMessagesStorage().getStorageQueue().postRunnable(() -> {
             AndroidUtilities.runOnUIThread(() -> {
                 getNotificationCenter().postNotificationName(NotificationCenter.messagesDeleted, ids, channelId, false);
@@ -16713,6 +16765,16 @@ public class MessagesController extends BaseController implements NotificationCe
                 ImageLoader.saveMessageThumbs(message);
 
                 MessageObject.getDialogId(message);
+                if (!message.out && message.peer_id != null && message.peer_id.user_id != 0 && !DialogObject.isEncryptedDialog(message.dialog_id)) { // telegyou:streak-recv
+                    try { org.telegram.messenger.TelegyouQuests.count(1); org.telegram.messenger.TelegyouQuests.countTotal(); } catch (Throwable ignored) {}
+                }
+                    try {
+                        TLRPC.User _ru = usersDict.get(message.peer_id.user_id);
+                        if (_ru == null) _ru = getUser(message.peer_id.user_id);
+                        String _rn = _ru != null ? UserObject.getUserName(_ru) : "";
+                        TelegyouStreak.record(message.dialog_id, _rn, false);
+                    } catch (Throwable ignored) {}
+                }
                 if (baseUpdate instanceof TL_update.TL_updateNewChannelMessage && message.reply_to != null && !(message.action instanceof TLRPC.TL_messageActionPinMessage)) {
                     if (channelReplies == null) {
                         channelReplies = new LongSparseArray<>();
@@ -16950,7 +17012,14 @@ public class MessagesController extends BaseController implements NotificationCe
                     arrayList = new ArrayList<>();
                     deletedMessages.put(0, arrayList);
                 }
-                arrayList.addAll(update.messages);
+                if (GhostMode.keepDeleted()) {
+    for (int gi = 0; gi < update.messages.size(); gi++) {
+        GhostMode.markDeleted(0, update.messages.get(gi));
+    }
+    TelegyouDeletedArchive.save(currentAccount, 0, update.messages);
+} else {
+    arrayList.addAll(update.messages);
+}
             } else if (baseUpdate instanceof TL_update.TL_updateDeleteQuickReplyMessages) {
                 TL_update.TL_updateDeleteQuickReplyMessages update = (TL_update.TL_updateDeleteQuickReplyMessages) baseUpdate;
                 if (deletedQuickReplyMessages == null) {
@@ -17481,7 +17550,14 @@ public class MessagesController extends BaseController implements NotificationCe
                     arrayList = new ArrayList<>();
                     deletedMessages.put(dialogId, arrayList);
                 }
-                arrayList.addAll(update.messages);
+                if (GhostMode.keepDeleted()) {
+    for (int gi = 0; gi < update.messages.size(); gi++) {
+        GhostMode.markDeleted(update.channel_id, update.messages.get(gi));
+    }
+    TelegyouDeletedArchive.save(currentAccount, update.channel_id, update.messages);
+} else {
+    arrayList.addAll(update.messages);
+}
             } else if (baseUpdate instanceof TL_update.TL_updateChannel) {
                 if (BuildVars.LOGS_ENABLED) {
                     TL_update.TL_updateChannel update = (TL_update.TL_updateChannel) baseUpdate;
@@ -17543,6 +17619,21 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
                 updatesOnMainThread.add(baseUpdate);
             } else if (baseUpdate instanceof TL_update.TL_updateEditChannelMessage || baseUpdate instanceof TL_update.TL_updateEditMessage) {
+                // telegyouFromServer
+                try {
+                    org.telegram.tgnet.TLRPC.Message telegyouMsg = baseUpdate instanceof TL_update.TL_updateEditChannelMessage ? ((TL_update.TL_updateEditChannelMessage) baseUpdate).message : ((TL_update.TL_updateEditMessage) baseUpdate).message;
+                    if (telegyouMsg != null) {
+                        long telegyouDialog = MessageObject.getDialogId(telegyouMsg);
+                        org.telegram.tgnet.TLRPC.Message telegyouOld = getMessagesStorage().getMessage(telegyouDialog, telegyouMsg.id);
+                        if (telegyouOld != null) {
+                            int telegyouOldTime = telegyouOld.edit_date != 0 ? telegyouOld.edit_date : telegyouOld.date;
+                            int telegyouNewTime = telegyouMsg.edit_date != 0 ? telegyouMsg.edit_date : getConnectionsManager().getCurrentTime();
+                            org.telegram.messenger.EditHistory.record(telegyouDialog, telegyouMsg.id, telegyouOld.message, telegyouOldTime, telegyouMsg.message, telegyouNewTime);
+                        }
+                    }
+                } catch (Throwable telegyouIgnored) {
+                }
+
                 TLRPC.Message message;
                 if (baseUpdate instanceof TL_update.TL_updateEditChannelMessage) {
                     message = ((TL_update.TL_updateEditChannelMessage) baseUpdate).message;

@@ -207,6 +207,11 @@ public class TranscribeButton {
         }
         clickedToOpen = false;
         boolean processClick, toOpen = !shouldBeOpen;
+        if (toOpen && org.telegram.messenger.TelegyouTranscribe.intercept(this, parent.getMessageObject())) { // telegyou:asr
+            pressed = false;
+            parent.invalidate();
+            return;
+        }
         if (!shouldBeOpen) {
             processClick = !loading;
             if ((premium || canTranscribeTrial(parent.getMessageObject()) || useLocal(parent.getMessageObject())) && parent.getMessageObject().isSent()) {
@@ -839,6 +844,8 @@ public class TranscribeButton {
 
     /** Voice messages are transcribed on this device ("Transcribe voice messages locally" in the speech settings). */
     public static boolean useLocal(MessageObject messageObject) {
+        Boolean telegyouForced = org.telegram.messenger.TelegyouTranscribe.forced(messageObject);
+        if (telegyouForced != null && !isSecret(messageObject)) return telegyouForced;
         if (messageObject == null || !messageObject.isVoice()) return false;
         // a secret chat's messages aren't on the server: on the device whatever the setting says, or not at all
         final boolean local = isSecret(messageObject)

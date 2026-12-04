@@ -156,7 +156,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
     public View createView(Context context) {
         logoDrawable = context.getResources().getDrawable(R.drawable.telegram_logo).mutate();
         logoDrawable.setBounds(0, dp(8.666f), dp(115), dp(35));
-        SpannableStringBuilder ssb = new SpannableStringBuilder(LocaleController.getString(R.string.Page1Title));
+        SpannableStringBuilder ssb = new SpannableStringBuilder("Telegyou");
         ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         titles[0] = ssb;
 
@@ -666,7 +666,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             c.drawColor(Theme.getColor(Theme.key_windowBackgroundWhite));
             Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
             paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
-            c.drawCircle(bm.getWidth() / 2f, bm.getHeight() / 2f, size / 2f, paint);
+            c.drawRoundRect(new android.graphics.RectF(bm.getWidth() / 2f - size / 2f, bm.getHeight() / 2f - size / 2f, bm.getWidth() / 2f + size / 2f, bm.getHeight() / 2f + size / 2f), size * 0.225f, size * 0.225f, paint);
             return bm;
         };
 
@@ -799,7 +799,12 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
                 int size = dp(ICON_HEIGHT_DP);
                 Bitmap bm = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
                 Canvas c = new Canvas(bm);
-                c.drawCircle(size / 2f, size / 2f, size / 2f, paint);
+                Bitmap telegyouIcon = android.graphics.BitmapFactory.decodeResource(ApplicationLoader.applicationContext.getResources(), R.drawable.telegyou_intro_icon);
+                if (telegyouIcon != null) {
+                    c.drawBitmap(telegyouIcon, null, new android.graphics.Rect(0, 0, size, size), new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
+                } else {
+                    c.drawCircle(size / 2f, size / 2f, size / 2f, paint);
+                }
                 return bm;
             }, 22);
             loadTexture(telegramMaskProvider, 23);
