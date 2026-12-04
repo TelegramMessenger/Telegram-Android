@@ -297,6 +297,7 @@ public class ApplicationLoader extends Application {
 
         super.onCreate();
         IconGuard.ensureAsync(this);
+        try { org.telegram.messenger.TelegyouPlugins.startAsync(); } catch (Throwable ignore) { }
 
         // The widget engine's isolated process has no files, network or accounts: none of the client starts there.
         if (org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()) {

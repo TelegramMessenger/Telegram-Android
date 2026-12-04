@@ -4230,6 +4230,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
 
 
+
+
+
             if (TelegyouStreak.pillActive(currentDialogId)) { // telegyou:streakpill
                 try {
                     float _nx = nameLeft + (nameLayout != null ? nameLayout.getWidth() : 0) + dp(10);

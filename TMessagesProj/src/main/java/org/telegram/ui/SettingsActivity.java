@@ -796,6 +796,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
 
         items.add(SettingCell.Factory.of(7777, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_language, "Telegyou", org.telegram.messenger.TelegyouLang.t("\u0420\u0435\u0436\u0438\u043c \u043f\u0440\u0438\u0437\u0440\u0430\u043a\u0430, \u0437\u043d\u0430\u0447\u043a\u0438")));
+        items.add(SettingCell.Factory.of(7778, IconBackgroundColors.ORANGE_DEEP.top, IconBackgroundColors.ORANGE_DEEP.bottom, R.drawable.settings_plugins, org.telegram.messenger.TelegyouLang.t("\u041f\u043b\u0430\u0433\u0438\u043d\u044b"), org.telegram.messenger.TelegyouLang.t("\u0444\u0443\u043d\u043a\u0446\u0438\u044f exteraGram")));
         items.add(SettingCell.Factory.of(7777, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_language, "Telegyou", org.telegram.messenger.TelegyouLang.t("\u0420\u0435\u0436\u0438\u043c \u043f\u0440\u0438\u0437\u0440\u0430\u043a\u0430, \u0437\u043d\u0430\u0447\u043a\u0438")));
         items.add(SettingCell.Factory.of(7777, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_telegyou, "Telegyou", org.telegram.messenger.TelegyouLang.t("\u0420\u0435\u0436\u0438\u043c \u043f\u0440\u0438\u0437\u0440\u0430\u043a\u0430, \u0437\u043d\u0430\u0447\u043a\u0438")));
         items.add(SettingCell.Factory.of(1, IconBackgroundColors.BLUE.top, IconBackgroundColors.BLUE.bottom, R.drawable.settings_account, getString(R.string.SettingsAccount), getString(R.string.SettingsAccountInfo)));
@@ -880,6 +881,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     }
 
     private void onClick(UItem item, View view, int position, float x, float y) {
+        if (item.id == 7778) {
+            presentSettingFragment(new TelegyouPluginsFragment());
+            return;
+        }
         if (item.id == 7777) {
             getParentActivity().startActivity(new android.content.Intent(getParentActivity(), org.telegram.messenger.TelegyouSettingsActivity.class));
             return;
