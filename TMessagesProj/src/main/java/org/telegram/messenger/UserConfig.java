@@ -298,7 +298,6 @@ public class UserConfig extends BaseController {
             if (currentAccount == 0) {
                 selectedAccount = preferences.getInt("selectedAccount", 0);
             }
-            registeredForPush = preferences.getBoolean("registeredForPush", false);
             lastSendMessageId = preferences.getInt("lastSendMessageId", -210000);
             contactsSavedCount = preferences.getInt("contactsSavedCount", 0);
             lastBroadcastId = preferences.getInt("lastBroadcastId", -1);

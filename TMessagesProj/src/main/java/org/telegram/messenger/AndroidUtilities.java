@@ -123,6 +123,7 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
@@ -1862,6 +1863,12 @@ public class AndroidUtilities {
     }
 
     public static boolean isMapsInstalled(BaseFragment fragment) {
+        if (!BuildVars.SUPPORTS_EMBEDDED_MAPS) {
+            if (fragment != null && fragment.getParentActivity() != null) {
+                Toast.makeText(fragment.getParentActivity(), getString(R.string.Unavailable), Toast.LENGTH_SHORT).show();
+            }
+            return false;
+        }
         String pkg = ApplicationLoader.getMapsProvider().getMapsAppPackageName();
         try {
             ApplicationLoader.applicationContext.getPackageManager().getApplicationInfo(pkg, 0);

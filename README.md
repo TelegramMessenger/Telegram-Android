@@ -23,24 +23,34 @@ MTproto protocol manuals: https://core.telegram.org/mtproto
 
 ### Compilation Guide
 
-**Note**: In order to support [reproducible builds](https://core.telegram.org/reproducible-builds), this repo contains dummy release.keystore,  google-services.json and filled variables inside BuildVars.java. Before publishing your own APKs please make sure to replace all these files with your own.
-
 You will require Android Studio 2025.1.4, Android NDK 27.2.12479018 and Android SDK 36.
 
-1. Clone this repository with its submodules:
+1. Clone this repository with its submodules.
+
    ```bash
    git clone --recursive --shallow-submodules https://github.com/jamol91/telegramforkids.git
+   cd telegramforkids
    ```
-   In case you forgot the `--recursive` flag, change to the `telegramforkids` directory and run:
+
+   For an existing checkout, run `git submodule update --init --recursive --depth=1`.
+
+2. Obtain your application's Telegram API credentials and export `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` in the shell or build environment. The ID must be a positive 32-bit integer and the hash must be 32 hexadecimal characters. Gradle validates their format before running build tasks. Telegram validates the credential pair when the app connects. [Obtain Telegram API credentials](https://core.telegram.org/api/obtaining_api_id)
+
+3. Build the standalone variant from that environment.
+
    ```bash
-   git submodule init && git submodule update --init --recursive --depth=1
+   ./gradlew --no-configuration-cache :TMessagesProj_AppStandalone:assembleAfatStandalone
    ```
-2. Copy your release.keystore into TMessagesProj/config
-3. Fill out RELEASE_KEY_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_STORE_PASSWORD in gradle.properties to access your  release.keystore
-4. For Firebase integration, register the application ID of each distributed variant, add its configuration to the relevant app module and reapply the Google Services plugin there. Firebase configuration is deferred.
-5. Open the project in the Studio (note that it should be opened, NOT imported).
-6. Fill out values in TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java – there’s a link for each of the variables showing where and which data to obtain.
-7. Compile the desired variant. The standalone variant uses `org.telegramforkids.messenger`.
+
+   For builds run from Android Studio, launch it from the same environment. When running the supplied Docker image, forward the variables with `--env TELEGRAM_API_ID --env TELEGRAM_API_HASH`.
+
+The manual **Build baseline standalone APK** GitHub Actions workflow reads the same variables from repository secrets. Keep their values out of source control and logs. The API credentials are compiled into the app and can be extracted from generated build files and APKs. The build uses the checked-in test signing key.
+
+### Sign-in and notifications
+
+The app requires no Firebase project or `google-services.json`. Use Telegram's standard sign-in, the verification methods Telegram offers to this client, and your two-step verification password when prompted. Google Sign-In, SafetyNet, passkeys, Firebase phone verification, and SMS autofill tied to upstream app signatures are disabled. You can enter verification codes manually.
+
+Telegram's native background connection and foreground synchronization remain enabled. Without Google or Huawei push delivery, Android may delay background message notifications and incoming calls or prevent them from arriving while the app is closed. Open the app to synchronize messages with Telegram. Embedded Google and Huawei maps are unavailable because they require provider credentials.
 
 ### Localization
 

@@ -324,6 +324,9 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
 
     @Override
     public boolean onFragmentCreate() {
+        if (!BuildVars.SUPPORTS_EMBEDDED_MAPS) {
+            return false;
+        }
         super.onFragmentCreate();
         getNotificationCenter().addWeakObserver(this, NotificationCenter.closeChats);
         NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.locationPermissionGranted);

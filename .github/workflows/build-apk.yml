@@ -62,7 +62,10 @@ jobs:
 
       - name: Build standalone ARM64 APK
         id: compile
-        run: ./gradlew --no-daemon --no-build-cache -PtelegramArm64Only=true :TMessagesProj_AppStandalone:assembleAfatStandalone
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: ./gradlew --no-daemon --no-build-cache --no-configuration-cache -PtelegramArm64Only=true :TMessagesProj_AppStandalone:assembleAfatStandalone
 
       - name: Report disk space after compilation
         if: ${{ always() && steps.compile.outcome != 'skipped' }}
@@ -93,7 +96,7 @@ jobs:
           PY
 
       - name: Label baseline test build
-        run: echo '**Baseline test build only.** Uses the checked-in upstream dummy credentials and signing.' >> "$GITHUB_STEP_SUMMARY"
+        run: echo '**Baseline test build only.** Uses the repository Telegram API credentials and the checked-in test signing key.' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload baseline test APK
         uses: actions/upload-artifact@v4
