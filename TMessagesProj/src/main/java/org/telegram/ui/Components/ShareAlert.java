@@ -83,6 +83,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.SendMessageChatArguments;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
@@ -2399,6 +2400,19 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         return true;
     }
 
+    private SendMessageChatArguments getShareDestinationArguments(long dialogId, TLRPC.TL_forumTopic topic) {
+        if (topic == null || topic.id <= 1 || dialogId <= 0) {
+            return SendMessageChatArguments.EMPTY;
+        }
+        return SendMessageChatArguments.forSelectedBotForumTopic(MessagesController.getInstance(currentAccount).getUser(dialogId), dialogId, topic.id);
+    }
+
+    private MessageObject getShareTopicRoot(TLRPC.TL_forumTopic topic, boolean isMonoForum, SendMessageChatArguments destination) {
+        // The selected bot topic ID is sufficient; its cached start message may be absent.
+        return topic == null || isMonoForum || destination.hasBotForumTopic()
+                ? null : new MessageObject(currentAccount, topic.topicStartMessage, false, false);
+    }
+
     protected void sendInternal(boolean withSound) {
         for (int a = 0; a < selectedDialogs.size(); a++) {
             long key = selectedDialogs.keyAt(a);
@@ -2494,18 +2508,20 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                     TLRPC.TL_forumTopic topic = selectedDialogTopics.get(selectedDialogs.get(key));
                     long monoForumPeerId = topic != null && isMonoForum ? DialogObject.getPeerDialogId(topic.from_id) : 0;
 
-                    MessageObject replyTopMsg = topic != null && !isMonoForum ? new MessageObject(currentAccount, topic.topicStartMessage, false, false) : null;
+                    final SendMessageChatArguments destination = getShareDestinationArguments(key, topic);
+                    MessageObject replyTopMsg = getShareTopicRoot(topic, isMonoForum, destination);
                     if (replyTopMsg != null) {
                         replyTopMsg.isTopicMainMessage = true;
                     }
                     int result;
                     if (frameLayout2.getTag() != null && commentTextView.length() > 0) {
                         SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(text[0] == null ? null : text[0].toString(), key, replyTopMsg, replyTopMsg, null, true, entities, null, null, withSound, 0, 0, null, false);
+                        params.sendMessageChatArguments = destination;
                         params.payStars = price == null ? 0 : price;
                         params.monoForumPeer = monoForumPeerId;
                         SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
                     }
-                    result = SendMessagesHelper.getInstance(currentAccount).sendMessage(sendingMessageObjects, key, !showSendersName,false, withSound, 0, 0, replyTopMsg, video_timestamp, price == null ? 0 : price, monoForumPeerId, null);
+                    result = SendMessagesHelper.getInstance(currentAccount).sendMessage(sendingMessageObjects, key, !showSendersName,false, withSound, 0, 0, replyTopMsg, video_timestamp, price == null ? 0 : price, monoForumPeerId, null, destination);
                     if (result != 0) {
                         removeKeys.add(key);
                     }
@@ -2542,7 +2558,8 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                         if (price != null && price > 0) hadPaid = true;
                         TLRPC.TL_forumTopic topic = selectedDialogTopics.get(selectedDialogs.get(key));
                         long monoForumPeerId = topic != null && isMonoForum ? DialogObject.getPeerDialogId(topic.from_id) : 0;
-                        MessageObject replyTopMsg = topic != null && !isMonoForum ? new MessageObject(currentAccount, topic.topicStartMessage, false, false) : null;
+                        final SendMessageChatArguments destination = getShareDestinationArguments(key, topic);
+                        MessageObject replyTopMsg = getShareTopicRoot(topic, isMonoForum, destination);
 
                         SendMessagesHelper.SendMessageParams params;
                         if (storyItem == null) {
@@ -2553,11 +2570,14 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                             }
                         } else {
                             if (frameLayout2.getTag() != null && commentTextView.length() > 0 && text[0] != null) {
-                                SendMessagesHelper.getInstance(currentAccount).sendMessage(SendMessagesHelper.SendMessageParams.of(text[0].toString(), key, null, replyTopMsg, null, true, null, null, null, withSound, 0, 0, null, false));
+                                SendMessagesHelper.SendMessageParams comment = SendMessagesHelper.SendMessageParams.of(text[0].toString(), key, null, replyTopMsg, null, true, null, null, null, withSound, 0, 0, null, false);
+                                comment.sendMessageChatArguments = destination;
+                                SendMessagesHelper.getInstance(currentAccount).sendMessage(comment);
                             }
                             params = SendMessagesHelper.SendMessageParams.of(null, key, replyTopMsg, replyTopMsg, null, true, null, null, null, withSound, 0, 0, null, false);
                             params.sendingStory = storyItem;
                         }
+                        params.sendMessageChatArguments = destination;
                         params.payStars = price == null ? 0 : price;
                         params.monoForumPeer = monoForumPeerId;
                         SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
@@ -2570,15 +2590,18 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                         if (price != null && price > 0) hadPaid = true;
                         TLRPC.TL_forumTopic topic = selectedDialogTopics.get(selectedDialogs.get(key));
                         long monoForumPeerId = topic != null && isMonoForum ? DialogObject.getPeerDialogId(topic.from_id) : 0;
-                        MessageObject replyTopMsg = topic != null && !isMonoForum ? new MessageObject(currentAccount, topic.topicStartMessage, false, false) : null;
+                        final SendMessageChatArguments destination = getShareDestinationArguments(key, topic);
+                        MessageObject replyTopMsg = getShareTopicRoot(topic, isMonoForum, destination);
 
                         if (frameLayout2.getTag() != null && commentTextView.length() > 0) {
                             SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(text[0] == null ? null : text[0].toString(), key, replyTopMsg, replyTopMsg, null, true, entities, null, null, withSound, 0, 0, null, false);
+                            params.sendMessageChatArguments = destination;
                             params.payStars = price == null ? 0 : price;
                             params.monoForumPeer = monoForumPeerId;
                             SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
                         }
                         SendMessagesHelper.SendMessageParams params2 = SendMessagesHelper.SendMessageParams.of(sendingText[num], key, replyTopMsg, replyTopMsg, null, true, null, null, null, withSound, 0, 0, null, false);
+                        params2.sendMessageChatArguments = destination;
                         params2.payStars = price == null ? 0 : price;
                         params2.monoForumPeer = monoForumPeerId;
                         SendMessagesHelper.getInstance(currentAccount).sendMessage(params2);

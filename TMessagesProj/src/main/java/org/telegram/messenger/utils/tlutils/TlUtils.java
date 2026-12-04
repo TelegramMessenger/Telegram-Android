@@ -56,6 +56,16 @@ public class TlUtils {
         return null;
     }
 
+    public static TLRPC.TL_inputReplyToMessage createMessageReplyAddress(TLRPC.TL_messageReplyHeader header) {
+        TLRPC.TL_inputReplyToMessage reply = new TLRPC.TL_inputReplyToMessage();
+        reply.reply_to_msg_id = header.reply_to_msg_id;
+        if ((header.flags & TLObject.FLAG_1) != 0) {
+            reply.flags |= TLObject.FLAG_0;
+            reply.top_msg_id = header.reply_to_top_id;
+        }
+        return reply;
+    }
+
     public static TLRPC.InputReplyTo getInputReplyToFromSendMessageRequest(TLObject request) {
         if (request instanceof TLRPC.TL_messages_sendMessage) {
             return ((TLRPC.TL_messages_sendMessage) request).reply_to;
