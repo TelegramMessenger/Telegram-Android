@@ -927,11 +927,34 @@ class ChatMessageLinkPreview {
                 }
             } else if (event.getAction() == MotionEvent.ACTION_UP) {
                 if (cell.instantPressed) {
+                    final boolean hitEmbedPlay = cell.hasEmbed
+                            && cell.drawPhotoImage
+                            && !cell.isSmallImage
+                            && cell.photoImage.isInsideImage(x, y)
+                            && cell.currentMessageObject != null
+                            && !cell.currentMessageObject.preview
+                            && (!cell.drawInstantView || (cell.drawImageButton
+                                    && x >= cell.buttonX && x <= cell.buttonX + dp(48)
+                                    && y >= cell.buttonY && y <= cell.buttonY + dp(48)));
                     if (cell.documentAttachType == cell.DOCUMENT_ATTACH_TYPE_ROUND) {
                         if (!MediaController.getInstance().isPlayingMessage(cell.currentMessageObject) || MediaController.getInstance().isMessagePaused()) {
                             cell.delegate.needPlayMessage(cell, cell.currentMessageObject, false);
                         } else {
                             MediaController.getInstance().pauseMessage(cell.currentMessageObject);
+                        }
+                    } else if (hitEmbedPlay) {
+                        TLRPC.MessageMedia media = MessageObject.getMedia(cell.currentMessageObject.messageOwner);
+                        TLRPC.WebPage webPage = media != null ? media.webpage : null;
+                        if (webPage != null && !TextUtils.isEmpty(webPage.embed_url)) {
+                            if (cell.delegate != null) {
+                                cell.delegate.needOpenWebView(cell.currentMessageObject, webPage.embed_url, webPage.site_name, webPage.title, webPage.url, webPage.embed_width, webPage.embed_height);
+                            }
+                        } else if (webPage != null) {
+                            if (cell.delegate != null) {
+                                cell.delegate.didPressWebPage(cell, webPage, webPage.url, media.safe);
+                            } else {
+                                Browser.openUrl(cell.getContext(), webPage.url);
+                            }
                         }
                     } else if (cell.drawInstantView || cell.currentMessageObject != null && cell.currentMessageObject.currentEvent != null && cell.currentMessageObject.currentEvent.action instanceof TLRPC.TL_channelAdminLogEventActionEditMessage) {
                         if (cell.delegate != null) {
@@ -942,14 +965,15 @@ class ChatMessageLinkPreview {
                             cell.delegate.didPressImage(cell, cell.lastTouchX, cell.lastTouchY, true);
                         }
                     } else if (cell.currentMessageObject != null && !cell.currentMessageObject.preview) {
-                        TLRPC.WebPage webPage = MessageObject.getMedia(cell.currentMessageObject.messageOwner).webpage;
+                        TLRPC.MessageMedia media = MessageObject.getMedia(cell.currentMessageObject.messageOwner);
+                        TLRPC.WebPage webPage = media != null ? media.webpage : null;
                         if (webPage != null && !TextUtils.isEmpty(webPage.embed_url)/* && TextUtils.isEmpty(WebPlayerView.getYouTubeVideoId(webPage.embed_url))*/) {
                             if (cell.delegate != null) {
                                 cell.delegate.needOpenWebView(cell.currentMessageObject, webPage.embed_url, webPage.site_name, webPage.title, webPage.url, webPage.embed_width, webPage.embed_height);
                             }
                         } else if (webPage != null) {
                             if (cell.delegate != null) {
-                                cell.delegate.didPressWebPage(cell, webPage, webPage.url, MessageObject.getMedia(cell.currentMessageObject.messageOwner).safe);
+                                cell.delegate.didPressWebPage(cell, webPage, webPage.url, media.safe);
                             } else {
                                 Browser.openUrl(cell.getContext(), webPage.url);
                             }

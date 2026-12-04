@@ -64,6 +64,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.messenger.xpost.XPostUrlParser;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
@@ -114,6 +115,8 @@ public class EmbedBottomSheet extends BottomSheet {
     private int waitingForDraw;
 
     private int seekTimeOverride;
+    private final boolean mutedLoop;
+    private final String fallbackStreamUrl;
 
     private class YoutubeProxy {
         @JavascriptInterface
@@ -373,10 +376,18 @@ public class EmbedBottomSheet extends BottomSheet {
     };
 
     public static void show(BaseFragment fragment, MessageObject message, PhotoViewer.PhotoViewerProvider photoViewerProvider, String title, String description, String originalUrl, final String url, int w, int h, boolean keyboardVisible) {
-        show(fragment, message, photoViewerProvider, title, description, originalUrl, url, w, h, -1, keyboardVisible);
+        show(fragment, message, photoViewerProvider, title, description, originalUrl, url, w, h, -1, keyboardVisible, false, null);
     }
 
     public static void show(BaseFragment fragment, MessageObject message, PhotoViewer.PhotoViewerProvider photoViewerProvider, String title, String description, String originalUrl, final String url, int w, int h, int seekTime, boolean keyboardVisible) {
+        show(fragment, message, photoViewerProvider, title, description, originalUrl, url, w, h, seekTime, keyboardVisible, false, null);
+    }
+
+    public static void show(BaseFragment fragment, MessageObject message, PhotoViewer.PhotoViewerProvider photoViewerProvider, String title, String description, String originalUrl, final String url, int w, int h, int seekTime, boolean keyboardVisible, boolean mutedLoop) {
+        show(fragment, message, photoViewerProvider, title, description, originalUrl, url, w, h, seekTime, keyboardVisible, mutedLoop, null);
+    }
+
+    public static void show(BaseFragment fragment, MessageObject message, PhotoViewer.PhotoViewerProvider photoViewerProvider, String title, String description, String originalUrl, final String url, int w, int h, int seekTime, boolean keyboardVisible, boolean mutedLoop, String fallbackStreamUrl) {
         if (instance != null) {
             instance.destroy();
         }
@@ -385,19 +396,24 @@ public class EmbedBottomSheet extends BottomSheet {
             PhotoViewer.getInstance().setParentActivity(fragment);
             PhotoViewer.getInstance().openPhoto(message, seekTime, null, 0, 0, 0, photoViewerProvider);
         } else {
-            EmbedBottomSheet sheet = new EmbedBottomSheet(fragment.getParentActivity(), title, description, originalUrl, url, w, h, seekTime);
+            if (fragment == null || fragment.getParentActivity() == null || fragment.getParentActivity().isFinishing()) {
+                return;
+            }
+            EmbedBottomSheet sheet = new EmbedBottomSheet(fragment.getParentActivity(), title, description, originalUrl, url, w, h, seekTime, mutedLoop, fallbackStreamUrl);
             sheet.setCalcMandatoryInsets(keyboardVisible);
             sheet.show();
         }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private EmbedBottomSheet(Context context, String title, String description, String originalUrl, final String url, int w, int h, int seekTime) {
+    private EmbedBottomSheet(Context context, String title, String description, String originalUrl, final String url, int w, int h, int seekTime, boolean mutedLoop, String fallbackStreamUrl) {
         super(context, false);
         fullWidth = true;
         setApplyTopPadding(false);
         setApplyBottomPadding(false);
         seekTimeOverride = seekTime;
+        this.mutedLoop = mutedLoop;
+        this.fallbackStreamUrl = fallbackStreamUrl;
 
         if (context instanceof Activity) {
             parentActivity = (Activity) context;
@@ -408,7 +424,7 @@ public class EmbedBottomSheet extends BottomSheet {
         openUrl = originalUrl;
         width = w;
         height = h;
-        if (width == 0 || height == 0) {
+        if (width <= 0 || height <= 0) {
             width = AndroidUtilities.displaySize.x;
             height = AndroidUtilities.displaySize.y / 2;
         }
@@ -579,6 +595,7 @@ public class EmbedBottomSheet extends BottomSheet {
         videoView = new WebPlayerView(context, true, false, new WebPlayerView.WebPlayerViewDelegate() {
             @Override
             public void onInitFailed() {
+                progressBar.setVisibility(View.VISIBLE);
                 webView.setVisibility(View.VISIBLE);
                 imageButtonsContainer.setVisibility(View.VISIBLE);
                 copyTextButton.setVisibility(View.INVISIBLE);
@@ -590,13 +607,7 @@ public class EmbedBottomSheet extends BottomSheet {
                     videoView.getTextureImageView().setVisibility(View.INVISIBLE);
                 }
                 videoView.loadVideo(null, null, null, null, false);
-                HashMap<String, String> args = new HashMap<>();
-                args.put("Referer", "messenger.telegram.org");
-                try {
-                    webView.loadUrl(embedUrl, args);
-                } catch (Exception e) {
-                    FileLog.e(e);
-                }
+                loadFallbackWebView();
             }
 
             @Override
@@ -1026,7 +1037,7 @@ public class EmbedBottomSheet extends BottomSheet {
         setDelegate(new BottomSheet.BottomSheetDelegate() {
             @Override
             public void onOpenAnimationEnd() {
-                boolean handled = canHandleUrl && videoView.loadVideo(embedUrl, null, null, openUrl, true);
+                boolean handled = canHandleUrl && videoView.loadVideo(embedUrl, null, null, openUrl, true, mutedLoop, fallbackStreamUrl);
                 if (handled) {
                     progressBar.setVisibility(View.INVISIBLE);
                     webView.setVisibility(View.INVISIBLE);
@@ -1044,8 +1055,6 @@ public class EmbedBottomSheet extends BottomSheet {
                         videoView.getTextureImageView().setVisibility(View.INVISIBLE);
                     }
                     videoView.loadVideo(null, null, null, null, false);
-                    HashMap<String, String> args = new HashMap<>();
-                    args.put("Referer", "messenger.telegram.org");
                     try {
                         String currentYoutubeId = videoView.getYoutubeId();
                         if (currentYoutubeId != null) {
@@ -1077,7 +1086,7 @@ public class EmbedBottomSheet extends BottomSheet {
                             }
                             webView.loadDataWithBaseURL("https://messenger.telegram.org/", String.format(Locale.US, youtubeFrame, currentYoutubeId, seekToTime), "text/html", "UTF-8", "https://youtube.com");
                         } else {
-                            webView.loadUrl(embedUrl, args);
+                            loadFallbackWebView();
                         }
                     } catch (Exception e) {
                         FileLog.e(e);
@@ -1287,6 +1296,27 @@ public class EmbedBottomSheet extends BottomSheet {
     public void pause() {
         if (videoView != null && videoView.isInitied()) {
             videoView.pause();
+        }
+    }
+
+    private void loadFallbackWebView() {
+        String targetUrl = embedUrl;
+        if ((TextUtils.isEmpty(targetUrl) || WebPlayerView.isDirectStreamUrl(targetUrl)) && !TextUtils.isEmpty(openUrl)) {
+            targetUrl = openUrl;
+        }
+        if (TextUtils.isEmpty(targetUrl)) {
+            return;
+        }
+        try {
+            if (XPostUrlParser.isXStatusUrl(targetUrl)) {
+                webView.loadUrl(targetUrl);
+            } else {
+                HashMap<String, String> args = new HashMap<>();
+                args.put("Referer", "messenger.telegram.org");
+                webView.loadUrl(targetUrl, args);
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
         }
     }
 

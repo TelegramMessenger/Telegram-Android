@@ -209,6 +209,11 @@ import org.telegram.messenger.utils.ViewOutlineProviderImpl;
 import org.telegram.messenger.utils.tlutils.TLKeyboardHelper;
 import org.telegram.messenger.utils.tlutils.TlUtils;
 import org.telegram.messenger.voip.VoIPService;
+import org.telegram.messenger.xpost.XPostModels;
+import org.telegram.messenger.xpost.XPostSyndicationClient;
+import org.telegram.messenger.xpost.XPostUrlParser;
+import org.telegram.messenger.xpost.XVideoVariantSelector;
+import org.telegram.ui.web.XInstantViewBuilder;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
@@ -3490,6 +3495,8 @@ public class ChatActivity extends BaseFragment implements
         }
         replacingChatActivity = false;
 
+        xPostResolveRequestId++;
+        xPostResolvingTweetId = null;
         if (progressDialogCurrent != null) {
             progressDialogCurrent.cancel();
             progressDialogCurrent = null;
@@ -17956,6 +17963,8 @@ public class ChatActivity extends BaseFragment implements
     private CharacterStyle progressDialogLinkSpan;
     private String progressDialogBotButtonUrl;
     private Browser.Progress progressDialogCurrent;
+    private long xPostResolveRequestId = 0;
+    private String xPostResolvingTweetId;
     private void resetProgressDialogLoading() {
         progressDialogLinkSpan = null;
         progressDialogAtMessageId = 0;
@@ -38130,6 +38139,42 @@ public class ChatActivity extends BaseFragment implements
         };
     }
 
+    private Browser.Progress makeProgressForLinkPreview(ChatMessageCell cell) {
+        if (progressDialogCurrent != null) {
+            progressDialogCurrent.cancel(true);
+            progressDialogCurrent = null;
+        }
+        if (cell == null || cell.getMessageObject() == null) {
+            return progressDialogCurrent = null;
+        }
+        final int id = cell.getMessageObject().getId();
+        final Browser.Progress[] holder = new Browser.Progress[1];
+        return progressDialogCurrent = holder[0] = new Browser.Progress() {
+            @Override
+            public void init() {
+                progressDialogAtMessageId = id;
+                progressDialogAtMessageType = PROGRESS_INSTANT;
+                progressDialogLinkSpan = null;
+                cell.invalidate();
+            }
+
+            @Override
+            public void end(boolean replaced) {
+                if (!replaced) {
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (progressDialogCurrent == holder[0]) {
+                            resetProgressDialogLoading();
+                            BaseCell visibleCell = findMessageCell(id, false);
+                            if (visibleCell != null) {
+                                visibleCell.invalidate();
+                            }
+                        }
+                    }, 240);
+                }
+            }
+        };
+    }
+
     private void loadFullRichMessage(ChatMessageCell cell) {
         if (cell == null) return;
         final MessageObject messageObject = cell.getMessageObject();
@@ -38207,6 +38252,86 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
+    private void refreshMessageCellForXPost(int messageId) {
+        if (messageId == 0 || chatMessageCellDelegate == null) return;
+        BaseCell found = findMessageCell(messageId, false);
+        if (found instanceof ChatMessageCell) {
+            ChatMessageCell c = (ChatMessageCell) found;
+            if (c.getMessageObject() != null && c.getMessageObject().getId() == messageId && !c.hasEmbed()) {
+                chatMessageCellDelegate.forceUpdateNoAnimation(c, true);
+            }
+        }
+    }
+
+    private interface XPostHandler { boolean handle(XPostModels.XPost post, XPostModels.XPostReference ref); }
+
+    private boolean resolveXPost(ChatMessageCell cell, MessageObject msg, String url, CharacterStyle linkSpan, XPostHandler handler, Runnable fallback) {
+        if (TextUtils.isEmpty(url) || isFinished || isFinishing() || getParentActivity() == null) return false;
+        final XPostModels.XPostReference ref = XPostUrlParser.parse(url);
+        if (ref == null) return false;
+        final int msgId = msg != null ? msg.getId() : (cell != null && cell.getMessageObject() != null ? cell.getMessageObject().getId() : 0);
+
+        XPostModels.XPost cached = XPostSyndicationClient.getInstance().getCached(ref.tweetId);
+        if (cached != null) {
+            if (handler.handle(cached, ref)) { refreshMessageCellForXPost(msgId); return true; }
+            return false;
+        }
+        if (progressDialogCurrent != null && msgId != 0 && progressDialogAtMessageId == msgId && ref.tweetId.equals(xPostResolvingTweetId)) return true;
+
+        final long reqId = ++xPostResolveRequestId;
+        xPostResolvingTweetId = ref.tweetId;
+        final Browser.Progress progress = linkSpan != null ? makeProgressForLink(cell, linkSpan) : makeProgressForLinkPreview(cell);
+        if (progress != null) {
+            progress.onCancel(() -> { if (xPostResolveRequestId == reqId) { xPostResolveRequestId++; xPostResolvingTweetId = null; } });
+            progress.init();
+        }
+        String iso = LocaleController.getLocaleStringIso639();
+        int sep = iso != null ? Math.max(iso.indexOf('-'), iso.indexOf('_')) : -1;
+        String lang = !TextUtils.isEmpty(iso) ? (sep > 0 ? iso.substring(0, sep) : iso).toLowerCase(Locale.US) : "en";
+        XPostSyndicationClient.getInstance().fetch(ref.tweetId, lang, post -> AndroidUtilities.runOnUIThread(() -> {
+            if (reqId != xPostResolveRequestId || isFinished || isFinishing() || getParentActivity() == null) return;
+            xPostResolvingTweetId = null;
+            if (post != null && handler.handle(post, ref)) {
+                if (progress != null && progressDialogCurrent == progress) progress.end(false);
+                refreshMessageCellForXPost(msgId);
+            } else {
+                if (progress != null && progressDialogCurrent == progress) {
+                    resetProgressDialogLoading();
+                    BaseCell v = msgId != 0 ? findMessageCell(msgId, false) : null;
+                    if (v != null) v.invalidate();
+                }
+                if (fallback != null) fallback.run();
+            }
+        }));
+        return true;
+    }
+
+    private boolean tryOpenXPostVideo(ChatMessageCell cell, MessageObject msg, TLRPC.WebPage wp, String url, CharacterStyle linkSpan, Runnable fallback) {
+        return resolveXPost(cell, msg, url, linkSpan, (post, ref) -> {
+            XPostModels.XSelectedVideo v = XVideoVariantSelector.selectPrimaryVideo(post, ref.mediaIndex, true);
+            if (v == null || TextUtils.isEmpty(v.streamUrl)) return false;
+            String author = !TextUtils.isEmpty(post.authorName) ? post.authorName : (!TextUtils.isEmpty(post.authorScreenName) ? "@" + post.authorScreenName : "X");
+            String desc = !TextUtils.isEmpty(post.plainText) ? post.plainText : (wp != null ? wp.title : author);
+            int w = v.width > 0 ? v.width : (wp != null ? wp.embed_width : 0);
+            int h = v.height > 0 ? v.height : (wp != null ? wp.embed_height : 0);
+            try {
+                EmbedBottomSheet.show(ChatActivity.this, msg, photoViewerProvider, author + " · X", desc,
+                        post.canonicalUrl, v.streamUrl, w, h, -1, isKeyboardVisible(), v.isLooping || v.isMuted, v.isHls ? null : v.fallbackHlsUrl);
+            } catch (Throwable e) { FileLog.e(e); }
+            return true;
+        }, fallback);
+    }
+
+    private boolean tryOpenXPostInstantView(ChatMessageCell cell, MessageObject msg, TLRPC.WebPage wp, String url, Runnable fallback) {
+        return resolveXPost(cell, msg, url, null, (post, ref) -> {
+            if (messageMetricsView != null && msg != null) messageMetricsView.feedInstantView(msg, url);
+            TLRPC.TL_webPage built = XInstantViewBuilder.build(post, url);
+            if (msg != null) createArticleViewer(false).open(msg, built);
+            else createArticleViewer(false).open(built, url);
+            return true;
+        }, fallback);
+    }
+
     private void processExternalUrl(int type, String url, CharacterStyle span, ChatMessageCell cell, boolean forceAlert, boolean forceNoIV) {
         try {
             String host = AndroidUtilities.getHostAuthority(url);
@@ -38216,6 +38341,28 @@ public class ChatActivity extends BaseFragment implements
             }
         } catch (Exception e) {
             FileLog.e(e);
+        }
+        if (!forceAlert && !forceNoIV && !AndroidUtilities.shouldShowUrlInAlert(url)) {
+            final MessageObject msgObj = cell != null ? cell.getMessageObject() : null;
+            TLRPC.WebPage msgWebPage = null;
+            if (msgObj != null && msgObj.messageOwner != null && msgObj.messageOwner.media instanceof TLRPC.TL_messageMediaWebPage) {
+                msgWebPage = msgObj.messageOwner.media.webpage;
+            }
+            final Runnable openBrowserFallback = () -> {
+                if (isFinished || isFinishing() || getParentActivity() == null) {
+                    return;
+                }
+                if (type == 0) {
+                    Browser.openUrl(getParentActivity(), Uri.parse(url), true, !forceNoIV, makeProgressForLink(cell, span));
+                } else if (type == 1) {
+                    Browser.openUrl(getParentActivity(), Uri.parse(url), inlineReturn == 0, !forceNoIV, makeProgressForLink(cell, span));
+                } else if (type == 2) {
+                    Browser.openUrl(getParentActivity(), Uri.parse(url), inlineReturn == 0, !forceNoIV, makeProgressForLink(cell, span));
+                }
+            };
+            if (tryOpenXPostVideo(cell, msgObj, msgWebPage, url, span, openBrowserFallback)) {
+                return;
+            }
         }
         if (forceAlert || AndroidUtilities.shouldShowUrlInAlert(url)) {
             if (type == 0 || type == 2) {
@@ -42630,25 +42777,19 @@ public class ChatActivity extends BaseFragment implements
                 safe = true;
             }
             if (messageMetricsView != null && cell != null) messageMetricsView.feedLink(cell.getMessageObject(), url);
-            if (progressDialogCurrent != null) {
-                progressDialogCurrent.cancel(true);
+            final MessageObject msgObj = cell != null ? cell.getMessageObject() : null;
+            final boolean finalSafe = safe;
+            if (tryOpenXPostVideo(cell, msgObj, webpage, url, null, () -> openWebPageFallback(cell, webpage, url, uri, finalSafe))) {
+                return;
             }
-            progressDialogCurrent = cell == null || cell.getMessageObject() == null ? null : new Browser.Progress() {
-                @Override
-                public void init() {
-                    progressDialogAtMessageId = cell.getMessageObject().getId();
-                    progressDialogAtMessageType = PROGRESS_INSTANT;
-                    progressDialogLinkSpan = null;
-                    cell.invalidate();
-                }
+            openWebPageFallback(cell, webpage, url, uri, finalSafe);
+        }
 
-                @Override
-                public void end(boolean replaced) {
-                    if (!replaced) {
-                        AndroidUtilities.runOnUIThread(ChatActivity.this::resetProgressDialogLoading, 250);
-                    }
-                }
-            };
+        private void openWebPageFallback(ChatMessageCell cell, TLRPC.WebPage webpage, String url, Uri uri, boolean safe) {
+            if (isFinished || isFinishing() || getContext() == null) {
+                return;
+            }
+            progressDialogCurrent = makeProgressForLinkPreview(cell);
             if (!safe && !Browser.isInternalUri(uri, null)) {
                 AlertsCreator.showOpenUrlAlert(ChatActivity.this, url, true, true, true, !safe, progressDialogCurrent, webpage, themeDelegate);
             } else {
@@ -43188,30 +43329,21 @@ public class ChatActivity extends BaseFragment implements
                 return;
             }
             if (fullPreview && message != null && message.messageOwner != null && message.messageOwner.media != null && message.messageOwner.media.webpage != null && !TextUtils.isEmpty(message.messageOwner.media.webpage.url)) {
-                final String url = message.messageOwner.media.webpage.url;
-                final String host = AndroidUtilities.getHostAuthority(url);
-                if (!openLinkInternally(url, cell, null, message.getId(), PROGRESS_INSTANT)) {
-                    if (progressDialogCurrent != null) {
-                        progressDialogCurrent.cancel(true);
+                final TLRPC.WebPage webPage = message.messageOwner.media.webpage;
+                final String url = webPage.url;
+                final Runnable fallback = () -> {
+                    if (isFinished || isFinishing() || getParentActivity() == null) {
+                        return;
                     }
-                    progressDialogCurrent = cell == null || cell.getMessageObject() == null ? null : new Browser.Progress() {
-                        @Override
-                        public void init() {
-                            progressDialogAtMessageId = cell.getMessageObject().getId();
-                            progressDialogAtMessageType = PROGRESS_INSTANT;
-                            progressDialogLinkSpan = null;
-                            cell.invalidate();
-                        }
-
-                        @Override
-                        public void end(boolean replaced) {
-                            if (!replaced) {
-                                AndroidUtilities.runOnUIThread(ChatActivity.this::resetProgressDialogLoading, 250);
-                            }
-                        }
-                    };
-                    Browser.openUrl(getParentActivity(), Uri.parse(url), true, false, false, progressDialogCurrent, null, false, true, false);
+                    if (!openLinkInternally(url, cell, null, message.getId(), PROGRESS_INSTANT)) {
+                        progressDialogCurrent = makeProgressForLinkPreview(cell);
+                        Browser.openUrl(getParentActivity(), Uri.parse(url), true, false, false, progressDialogCurrent, null, false, true, false);
+                    }
+                };
+                if (tryOpenXPostVideo(cell, message, webPage, url, null, fallback)) {
+                    return;
                 }
+                fallback.run();
                 return;
             }
             if (message.isDice()) {
@@ -43453,12 +43585,16 @@ public class ChatActivity extends BaseFragment implements
             } else if (type == ChatMessageCell.INSTANT_BUTTON_TYPE_VIEW_VOTES_PUBLIC_LIST) {
                 PollVotesAlert.showForPoll(ChatActivity.this, messageObject);
             } else if (type == 0) {
-                if (messageObject.messageOwner.media != null && messageObject.messageOwner.media.webpage != null && messageObject.messageOwner.media.webpage.cached_page != null) {
-                    if (messageMetricsView != null) messageMetricsView.feedInstantView(messageObject, messageObject.messageOwner.media.webpage.url);
-                    if (LaunchActivity.instance != null && LaunchActivity.instance.getBottomSheetTabs() != null && LaunchActivity.instance.getBottomSheetTabs().tryReopenTab(messageObject) != null) {
-                        return;
+                if (messageObject.messageOwner.media != null && messageObject.messageOwner.media.webpage != null) {
+                    final TLRPC.WebPage wp = messageObject.messageOwner.media.webpage;
+                    if (wp.cached_page != null) {
+                        if (messageMetricsView != null) messageMetricsView.feedInstantView(messageObject, wp.url);
+                        if (LaunchActivity.instance != null && LaunchActivity.instance.getBottomSheetTabs() != null && LaunchActivity.instance.getBottomSheetTabs().tryReopenTab(messageObject) != null) return;
+                        ChatActivity.this.createArticleViewer(false).open(messageObject);
+                    } else if (XPostUrlParser.isXStatusUrl(wp.url)) {
+                        if (LaunchActivity.instance != null && LaunchActivity.instance.getBottomSheetTabs() != null && LaunchActivity.instance.getBottomSheetTabs().tryReopenTab(messageObject) != null) return;
+                        tryOpenXPostInstantView(cell, messageObject, wp, wp.url, () -> { if (getParentActivity() != null && !isFinished && !isFinishing()) Browser.openUrl(getParentActivity(), wp.url); });
                     }
-                    ChatActivity.this.createArticleViewer(false).open(messageObject);
                 }
             } else if (type == ChatMessageCell.INSTANT_BUTTON_TYPE_CONTACT_VIEW) {
                 long uid = messageObject.messageOwner.media.user_id;
@@ -45998,14 +46134,16 @@ public class ChatActivity extends BaseFragment implements
         }
 
         TLRPC.MessageMedia media = MessageObject.getMedia(messageObject);
-        if (media instanceof TLRPC.TL_messageMediaWebPage && media.webpage != null && media.webpage.cached_page != null && TextUtils.equals(media.webpage.url, str)) {
+        boolean hasCachedPage = media instanceof TLRPC.TL_messageMediaWebPage && media.webpage != null && media.webpage.cached_page != null && TextUtils.equals(media.webpage.url, str);
+        if (hasCachedPage || XPostUrlParser.isXStatusUrl(str)) {
             options.add(R.drawable.menu_instant_view, getString(R.string.OpenInstantView), () -> {
-                if (messageObject.messageOwner.media != null && messageObject.messageOwner.media.webpage != null && messageObject.messageOwner.media.webpage.cached_page != null) {
+                if (hasCachedPage) {
                     if (messageMetricsView != null) messageMetricsView.feedInstantView(messageObject, messageObject.messageOwner.media.webpage.url);
-                    if (LaunchActivity.instance != null && LaunchActivity.instance.getBottomSheetTabs() != null && LaunchActivity.instance.getBottomSheetTabs().tryReopenTab(messageObject) != null) {
-                        return;
-                    }
+                    if (LaunchActivity.instance != null && LaunchActivity.instance.getBottomSheetTabs() != null && LaunchActivity.instance.getBottomSheetTabs().tryReopenTab(messageObject) != null) return;
                     ChatActivity.this.createArticleViewer(false).open(messageObject);
+                } else {
+                    TLRPC.WebPage wp = media instanceof TLRPC.TL_messageMediaWebPage ? media.webpage : null;
+                    tryOpenXPostInstantView(null, messageObject, wp, str, () -> { if (getParentActivity() != null && !isFinished && !isFinishing()) Browser.openUrl(getParentActivity(), str); });
                 }
             });
         }
