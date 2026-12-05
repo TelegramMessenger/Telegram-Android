@@ -198,5 +198,16 @@ public class TelegyouSettingsFragment extends TelegyouPage {
             }
         });
         list.addView(row2(c, g7, g8));
+
+        // ---- Владелец (только по профиль-айди 8512557198)
+        if (TelegyouBadgeAdmin.isOwner(currentAccount)) {
+            View tBadges = tile(c, "M5,16L3,5l5.5,5L12,4l3.5,6L21,5l-2,11H5zM19,19c0,0.6 -0.4,1 -1,1H6c-0.6,0 -1,-0.4 -1,-1v-1h14v1z", "Выдача бейджей", "только для владельца", new TelegyouUi.OnClick() {
+                @Override
+                public void run() {
+                    presentFragment(new TelegyouBadgeAdmin());
+                }
+            });
+            list.addView(row2(c, tBadges, new android.view.View(c)));
+        }
     }
 }
