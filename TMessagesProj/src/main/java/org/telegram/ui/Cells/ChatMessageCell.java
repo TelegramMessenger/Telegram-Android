@@ -15193,8 +15193,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (currentMessageObject == null) {
             return;
         }
-        if (documentAttachType == DOCUMENT_ATTACH_TYPE_STICKER && currentMessageObject.isDice()) {
-            setCurrentDiceValue(!currentMessageObject.wasUnread);
+        if (currentMessageObject.isDice()) {
+            MessageObject message = currentMessageObject;
+            // Subscribe to the next layer after DownloadController finishes notifying observers.
+            AndroidUtilities.runOnUIThread(() -> {
+                if (currentMessageObject == message) {
+                    setCurrentDiceValue(!message.wasUnread);
+                }
+            });
         } else if (documentAttachType == DOCUMENT_ATTACH_TYPE_AUDIO || documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC) {
             updateButtonState(false, true, false);
             updateWaveform();
@@ -15324,9 +15330,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             if (!lottieDrawable.hasBaseDice() && stickerSet.documents.size() > 0) {
                 TLRPC.Document document = stickerSet.documents.get(0);
                 File path = FileLoader.getInstance(currentAccount).getPathToAttach(document, true);
-                if (lottieDrawable.setBaseDice(path, () -> showDiceResultFallback(lottieDrawable))) {
-                    DownloadController.getInstance(currentAccount).removeLoadingFileObserver(this);
-                } else {
+                if (!lottieDrawable.setBaseDice(path, () -> showDiceResultFallback(lottieDrawable))) {
                     String fileName = FileLoader.getAttachFileName(document);
                     DownloadController.getInstance(currentAccount).addLoadingFileObserver(fileName, currentMessageObject, this);
                     FileLoader.getInstance(currentAccount).loadFile(document, stickerSet, FileLoader.PRIORITY_NORMAL, 1);
