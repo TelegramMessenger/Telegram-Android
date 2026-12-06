@@ -794,6 +794,9 @@ public class MediaDataController extends BaseController {
 
     public void processLoadedReactions(List<TLRPC.TL_availableReaction> reactions, int hash, int date, boolean cache) {
         if (reactions != null && date != 0) {
+            if (hash != reactionsUpdateHash) {
+                reactionsCacheGenerated = false;
+            }
             reactionsList.clear();
             reactionsMap.clear();
             enabledReactionsList.clear();
@@ -824,7 +827,7 @@ public class MediaDataController extends BaseController {
     }
 
     public void preloadDefaultReactions() {
-        if (reactionsList == null || reactionsCacheGenerated || !LiteMode.isEnabled(LiteMode.FLAG_ANIMATED_EMOJI_REACTIONS)) {
+        if (reactionsList.isEmpty() || reactionsCacheGenerated || !LiteMode.isEnabled(LiteMode.FLAG_ANIMATED_EMOJI_REACTIONS)) {
             return;
         }
         if (currentAccount != UserConfig.selectedAccount) {

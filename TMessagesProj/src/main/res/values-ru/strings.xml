@@ -9,6 +9,7 @@
     <string name="ContinueOnThisLanguage">Продолжить на русском</string>
     <!--signin view-->
     <string name="YourPhone">Ваш телефон</string>
+    <string name="RiseGramVirtualNumberSeparateAccount">Номер RiseGram +888 привязан к отдельному аккаунту. Чтобы войти по другому номеру, выберите «Добавить аккаунт» и введите номер из раздела «Мои аккаунты» в @risegrambot.</string>
     <string name="StartText">Проверьте код страны и введите свой номер телефона.</string>
     <string name="Country">Страна</string>
     <string name="YourNumber">Номер телефона</string>

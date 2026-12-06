@@ -626,6 +626,9 @@ public class AlertsCreator {
                     return showSimpleAlert(fragment, LocaleController.getString(R.string.ErrorOccurred));
                 }
             }
+        } else if ((request instanceof TL_account.changePhone || request instanceof TL_account.sendChangePhoneCode)
+                && "PHONE_NUMBER_INVALID_RISEGRAM_VIRTUAL".equals(error.text)) {
+            showSimpleAlert(fragment, LocaleController.getString(R.string.RiseGramVirtualNumberSeparateAccount));
         } else if (request instanceof TL_account.changePhone) {
             if (error.text.contains("PHONE_NUMBER_INVALID")) {
                 showSimpleAlert(fragment, LocaleController.getString(R.string.InvalidPhoneNumber));

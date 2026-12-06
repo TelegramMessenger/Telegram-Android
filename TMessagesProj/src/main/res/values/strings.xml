@@ -2603,6 +2603,7 @@
     <string name="ChangePhoneNewNumber">New Number</string>
     <string name="ChangePhoneHelp">We will send an SMS with a confirmation code to your new number.</string>
     <string name="ChangePhoneNumberOccupied">The number %1$s is already connected to a Telegram account. Please delete that account before migrating to the new number.</string>
+    <string name="RiseGramVirtualNumberSeparateAccount">A RiseGram +888 number belongs to a separate account. To use a different +888 number, select Add Account and sign in with the number from My Accounts in @risegrambot.</string>
     <string name="NotificationsOther">Other</string>
     <string name="VibrationDisabled">Disabled</string>
     <string name="PopupEnabled">Enabled</string>

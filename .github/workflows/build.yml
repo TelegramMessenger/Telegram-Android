@@ -91,11 +91,11 @@ jobs:
             lib = apk.read('lib/arm64-v8a/libtmessages.49.so')
             expected = Path('TMessagesProj/src/main/jniLibs/arm64-v8a/libtmessages.49.so').read_bytes()
             assert lib == expected, 'Unexpected native library in APK'
-        binaries[0].rename('RiseGram-Android-13.2.2-arm64.apk')
+        binaries[0].rename('RiseGram-Android-13.2.3-arm64.apk')
         PY2
 
     - uses: actions/upload-artifact@v4
       with:
-        name: RiseGram-Android-13.2.2-arm64
-        path: RiseGram-Android-13.2.2-arm64.apk
+        name: RiseGram-Android-13.2.3-arm64
+        path: RiseGram-Android-13.2.3-arm64.apk
         if-no-files-found: error
