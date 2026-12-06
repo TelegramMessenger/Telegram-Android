@@ -2882,7 +2882,11 @@ public class MediaDataController extends BaseController {
     }
 
     private void processLoadedDiceStickers(String name, boolean isEmoji, TLRPC.TL_messages_stickerSet res, boolean cache, int date) {
-        final TLRPC.TL_messages_stickerSet usable = isEmoji && !isCompleteDiceSet(name, res) ? null : res;
+        // The first RiseGram dice packs used locally drawn animations. Refresh those
+        // cache entries immediately, even if they were downloaded today.
+        boolean legacyPack = cache && isEmoji && res != null && res.set != null
+                && res.set.short_name != null && res.set.short_name.startsWith("RiseGramDice");
+        final TLRPC.TL_messages_stickerSet usable = legacyPack || (isEmoji && !isCompleteDiceSet(name, res)) ? null : res;
         AndroidUtilities.runOnUIThread(() -> loadingDiceStickerSets.remove(name));
         Utilities.stageQueue.postRunnable(() -> {
             if (cache && (usable == null || Math.abs(System.currentTimeMillis() / 1000 - date) >= 60 * 60 * 24)) {
