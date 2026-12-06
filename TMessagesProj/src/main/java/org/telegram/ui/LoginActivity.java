@@ -2084,7 +2084,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             });
 
             subtitleView = new LinkSpanDrawable.LinksTextView(context);
-            subtitleView.setText(getString(activityMode == MODE_CHANGE_PHONE_NUMBER ? R.string.ChangePhoneHelp : R.string.StartText));
+            subtitleView.setText(getString(activityMode == MODE_CHANGE_PHONE_NUMBER ? R.string.RiseGramPhoneChangeHelp : R.string.StartText));
             subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             subtitleView.setGravity(Gravity.CENTER);
             subtitleView.setLineSpacing(dp(2), 1.0f);
@@ -3084,14 +3084,6 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 return;
             }
             String phone = PhoneFormat.stripExceptNumbers("" + codeField.getText() + phoneField.getText());
-            if (activityMode == MODE_CHANGE_PHONE_NUMBER) {
-                TLRPC.User self = UserConfig.getInstance(currentAccount).getCurrentUser();
-                if (phone.startsWith("888") || self != null && self.phone != null && PhoneFormat.stripExceptNumbers(self.phone).startsWith("888")) {
-                    needHideProgress(false);
-                    needShowAlert(getString(R.string.AppName), getString(R.string.RiseGramVirtualNumberSeparateAccount));
-                    return;
-                }
-            }
             if (activityMode == MODE_LOGIN) {
                 if (getParentActivity() instanceof LaunchActivity) {
                     for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
