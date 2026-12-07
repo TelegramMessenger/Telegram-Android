@@ -843,7 +843,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
         if (getParent() instanceof ChatAttachAlertBotWebViewLayout.WebViewSwipeContainer) {
             ChatAttachAlertBotWebViewLayout.WebViewSwipeContainer swipeContainer = (ChatAttachAlertBotWebViewLayout.WebViewSwipeContainer) getParent();
             if (swipeContainer.isFullSize()) {
-                return (int) (swipeContainer.getMeasuredHeight() - swipeContainer.getOffsetY() /*- swipeContainer.getTopActionBarOffsetY()*/ + viewPortHeightOffset);
+                return (int) (swipeContainer.getMeasuredHeight() - Math.max(0f, swipeContainer.getOffsetY() - swipeContainer.getTopActionBarOffsetY()) + viewPortHeightOffset);
             }
         }
         return 0;
