@@ -245,6 +245,24 @@ public class TopicsController extends BaseController {
         });
     }
 
+    private static TLRPC.Message createTopicStartMessage(TLRPC.Peer peer, TLRPC.TL_forumTopic topic) {
+        TLRPC.Message root = new TLRPC.TL_message();
+        root.message = "";
+        root.id = topic.id;
+        root.peer_id = peer;
+        root.action = new TLRPC.TL_messageActionTopicCreate();
+        root.action.title = topic.title;
+        return root;
+    }
+
+    public static TLRPC.Message getBotForumTopicStartMessage(long dialogId, TLRPC.Peer peer, TLRPC.TL_forumTopic topic) {
+        TLRPC.Message root = topic.topicStartMessage;
+        if (root == null || root.id != topic.id || MessageObject.getDialogId(root) != dialogId) {
+            return createTopicStartMessage(peer, topic);
+        }
+        return root;
+    }
+
     public void processTopics(long chatId, ArrayList<TLRPC.TL_forumTopic> newTopics, LongSparseArray<TLRPC.Message> messagesMap, boolean fromCache, int loadType, int totalCount) {
         if (loadType == LOAD_TYPE_HASH_CHECK && getMessagesController().isMonoForum(-chatId)) {
             getUserConfig().getPreferences().edit().remove("topics_end_reached_" + chatId).apply();
@@ -294,12 +312,7 @@ public class TopicsController extends BaseController {
                         topicsToReload.add(newTopic);
                     }
                     if (newTopic.topicStartMessage == null) {
-                        newTopic.topicStartMessage = new TLRPC.TL_message();
-                        newTopic.topicStartMessage.message = "";
-                        newTopic.topicStartMessage.id = newTopic.id;
-                        newTopic.topicStartMessage.peer_id = getMessagesController().getPeer(-chatId);
-                        newTopic.topicStartMessage.action = new TLRPC.TL_messageActionTopicCreate();
-                        newTopic.topicStartMessage.action.title = newTopic.title;
+                        newTopic.topicStartMessage = createTopicStartMessage(getMessagesController().getPeer(-chatId), newTopic);
                     }
                     topics.add(newTopic);
                     topicsMap.put(newTopic.id, newTopic);
