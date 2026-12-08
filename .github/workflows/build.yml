@@ -1,0 +1,23 @@
+name: tixgram
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - name: Set API keys
+        run: |
+          F=TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+          sed -i "s/APP_ID = [0-9]*/APP_ID = ${{ secrets.TG_API_ID }}/" $F
+          sed -i "s/APP_HASH = \"[^\"]*\"/APP_HASH = \"${{ secrets.TG_API_HASH }}\"/" $F
+      - name: Build
+        run: ./gradlew assembleAfatDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: "**/*.apk"
