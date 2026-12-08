@@ -54,7 +54,7 @@ jobs:
           gradle-${{ runner.os }}-
 
     - name: Build APKs
-      run: ./gradlew assembleDebug --stacktrace
+      run: ./gradlew :TMessagesProj_App:assembleAfatRelease --stacktrace
       env:
         GRADLE_OPTS: -Xmx6g -XX:MaxMetaspaceSize=512m
         GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -62,10 +62,8 @@ jobs:
     - name: Upload APKs
       uses: actions/upload-artifact@v4
       with:
-        name: GhostGram-APKs
-        path: |
-          **/build/outputs/apk/debug/*.apk
-          **/build/outputs/apk/**/*.apk
+        name: GhostGram-armeabi-v7a
+        path: TMessagesProj_App/build/outputs/apk/afat/release/*.apk
 
     - name: Upload build logs on failure
       if: failure()
