@@ -105,7 +105,7 @@ public class VideoPlayerCaptions {
         video = key;
         if (source != null) {
             final StoryCaptions[] self = new StoryCaptions[1];
-            self[0] = captions = new StoryCaptions(source, 0, 0, () -> {
+            self[0] = captions = new StoryCaptions(source, 0, 0, true, () -> {
                 if (captions != self[0]) return;
                 // its language has a model: offered; started by itself only when wanted and with nothing to download
                 if (isWanted() && captions.isModelReady()) start();

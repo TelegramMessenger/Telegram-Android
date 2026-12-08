@@ -162,9 +162,13 @@ public class StoryCaptions {
         long get();
     }
 
-    private static final class Chunk {
+    static final class Chunk {
         String text; // null: nothing recognized (yet)
-        int[] words; // 4 ints a word: char start, char end (in text), start ms, end ms (of the video)
+        int[] words; // 4 ints a word: char start, char end (in text), start ms, end ms (in the decoded window)
+        long offset, keepFrom, keepTo;
+        String keptText;
+        int[] keptWords;
+        Chunk matchedAgainst;
         boolean done;
     }
 
@@ -174,6 +178,7 @@ public class StoryCaptions {
 
     private final String key;
     private final Source file;
+    private final boolean reconcileCuts;
     private int lookahead = -1;
     private final Runnable onAvailable;
     private DictationAsr.Route route;
@@ -203,6 +208,11 @@ public class StoryCaptions {
     }
 
     public StoryCaptions(Source file, long startMs, long endMs, Runnable onAvailable) {
+        this(file, startMs, endMs, false, onAvailable);
+    }
+
+    public StoryCaptions(Source file, long startMs, long endMs, boolean reconcileCuts, Runnable onAvailable) {
+        this.reconcileCuts = reconcileCuts;
         this.file = file;
         this.onAvailable = onAvailable;
         this.rangeStart = startMs;
@@ -424,10 +434,12 @@ public class StoryCaptions {
     }
 
     /**
-     * {@code pcm} (beginning at {@code offset} ms of the video) → {@code chunk}: the words whose middle is from
-     * {@code keepFrom} to {@code keepTo} (ms of the video) — the rest are the overlap's, the chunks next to it have them.
+     * Recognize the chunk with the overlap intact. Choose which words to keep when rebuilding the segments.
      */
     private void transcribe(Chunk chunk, float[] pcm, long offset, long keepFrom, long keepTo, int g) {
+        chunk.offset = offset;
+        chunk.keepFrom = keepFrom;
+        chunk.keepTo = keepTo;
         final DictationAsr.Model model = route.model;
         if (listener != null && progressListener == null && !DictationAsr.isLoaded(model) && !DictationAsr.isDownloaded(model)) {
             final long[] bytes = new long[2];
@@ -459,26 +471,9 @@ public class StoryCaptions {
                 return;
             }
             anyRecognized = true;
-            // the words between the cuts, as a text of their own, their times the video's
-            final StringBuilder kept = new StringBuilder();
-            final int[] keptWords = new int[words == null ? 0 : words.length];
-            int n = 0, previous = -1;
-            for (int i = 0; words != null && i + 3 < words.length; i += 4) {
-                final long middle = offset + (words[i + 2] + words[i + 3]) / 2;
-                if (middle < keepFrom || middle >= keepTo || words[i] < 0 || words[i + 1] > text.length() || words[i] >= words[i + 1]) continue;
-                if (kept.length() > 0) {
-                    // what was between it and the word before it (a space, or nothing: a Khmer syllable), if that was kept too
-                    kept.append(previous == i - 4 && words[i - 3] <= words[i] ? text.substring(words[i - 3], words[i]) : " ");
-                }
-                keptWords[n++] = kept.length();
-                kept.append(text, words[i], words[i + 1]);
-                keptWords[n++] = kept.length();
-                keptWords[n++] = (int) (offset + words[i + 2]);
-                keptWords[n++] = (int) (offset + words[i + 3]);
-                previous = i;
-            }
-            chunk.text = kept.toString();
-            chunk.words = Arrays.copyOf(keptWords, n);
+            chunk.text = text;
+            chunk.words = words;
+            chunk.keptWords = null;
             if (done) {
                 chunk.done = true;
                 cancel = null;
@@ -490,28 +485,75 @@ public class StoryCaptions {
         if (progress != null && progress == progressListener) progress.run(); // the download has begun: its size
     }
 
+    static void keepWords(Chunk c, Chunk left) {
+        final StringBuilder kept = new StringBuilder();
+        final int[] keptWords = new int[c.words.length];
+        int n = 0, previous = -1;
+        for (int i = 0; i + 3 < c.words.length; i += 4) {
+            final int start = c.words[i], end = c.words[i + 1];
+            if (start < 0 || end > c.text.length() || start >= end) continue;
+            final long startMs = c.offset + c.words[i + 2], endMs = c.offset + c.words[i + 3];
+            long middle = CaptionWordSeam.midpoint(c.words, i, c.offset);
+            if (left != null) {
+                final int match = CaptionWordSeam.matchLeft(left.text, left.words, left.offset,
+                        c.text, c.words, i, c.offset, c.keepFrom);
+                if (match >= 0) {
+                    // Use the earlier window for ownership, but preserve this word's playback timing.
+                    middle = CaptionWordSeam.midpoint(left.words, match, left.offset);
+                    if (left.keptWords.length != 0 && startMs <= left.keptWords[left.keptWords.length - 2]) {
+                        continue; // a restored word must not be inserted before the previous window's words
+                    }
+                }
+            }
+            if (middle < c.keepFrom || middle >= c.keepTo) continue;
+            if (kept.length() > 0) {
+                // Preserve the original spacing between consecutive words in a chunk (e.g. Khmer syllables).
+                kept.append(previous == i - 4 && previous >= 0 && c.words[previous + 1] <= start
+                        ? c.text.substring(c.words[previous + 1], start) : " ");
+            }
+            keptWords[n++] = kept.length();
+            kept.append(c.text, start, end);
+            keptWords[n++] = kept.length();
+            keptWords[n++] = (int) startMs;
+            keptWords[n++] = (int) endMs;
+            previous = i;
+        }
+        c.keptText = kept.toString();
+        c.keptWords = Arrays.copyOf(keptWords, n);
+        c.matchedAgainst = left;
+    }
+
     /** All the chunks' words, in the video's order, as one text → the segments. */
     private void rebuild() {
         final StringBuilder text = new StringBuilder();
         int count = 0;
-        for (Chunk c : chunks.values()) {
-            if (c.words != null) count += c.words.length;
+        for (java.util.Map.Entry<Integer, Chunk> entry : chunks.entrySet()) {
+            final Chunk c = entry.getValue();
+            if (c.text == null || c.words == null) continue;
+            Chunk left = reconcileCuts ? chunks.get(entry.getKey() - 1) : null;
+            if (left != null && (!left.done || left.text == null || left.words == null || left.keepTo != c.keepFrom)) {
+                left = null;
+            }
+            if (c.keptWords == null || c.matchedAgainst != left) {
+                keepWords(c, left);
+            }
+            count += c.keptWords.length;
         }
         final int[] words = new int[count];
         int n = 0;
         for (Chunk c : chunks.values()) {
-            if (c.text == null || c.words == null || c.words.length == 0) continue;
+            if (c.keptWords == null || c.keptWords.length == 0) continue;
             if (text.length() > 0) text.append(' ');
             final int base = text.length();
-            text.append(c.text);
-            for (int i = 0; i + 3 < c.words.length; i += 4) {
-                words[n++] = base + c.words[i];
-                words[n++] = base + c.words[i + 1];
-                words[n++] = c.words[i + 2];
-                words[n++] = c.words[i + 3];
+            text.append(c.keptText);
+            for (int i = 0; i + 3 < c.keptWords.length; i += 4) {
+                words[n++] = base + c.keptWords[i];
+                words[n++] = base + c.keptWords[i + 1];
+                words[n++] = c.keptWords[i + 2];
+                words[n++] = c.keptWords[i + 3];
             }
         }
-        build(segments, text.toString(), n == words.length ? words : Arrays.copyOf(words, n), 0, measurer, maxLineWidth);
+        build(segments, text.toString(), words, 0, measurer, maxLineWidth);
         if (listener != null) listener.onSegments(segments, false);
     }
 
