@@ -575,7 +575,7 @@ public class LocaleController {
         addRules(new String[]{"bem", "brx", "da", "de", "el", "en", "eo", "es", "et", "fi", "fo", "gl", "he", "iw", "it", "nb",
                 "nl", "nn", "no", "sv", "af", "bg", "bn", "ca", "eu", "fur", "fy", "gu", "ha", "is", "ku",
                 "lb", "ml", "mr", "nah", "ne", "om", "or", "pa", "pap", "ps", "so", "sq", "sw", "ta", "te",
-                "tk", "ur", "zu", "mn", "gsw", "chr", "rm", "pt", "an", "ast"}, new PluralRules_One());
+                "tk", "ur", "zu", "mn", "gsw", "chr", "rm", "pt", "an", "ast", "ky"}, new PluralRules_One());
         addRules(new String[]{"cs", "sk"}, new PluralRules_Czech());
         addRules(new String[]{"ff", "fr", "kab"}, new PluralRules_French());
         addRules(new String[]{"ru", "uk", "be"}, new PluralRules_Balkan());
@@ -740,6 +740,23 @@ public class LocaleController {
                 if (currentInfo != null) {
                     override = true;
                 }
+            } else {
+                // Turan Messenger: Kyrgyz is the default language on first launch.
+                // Uses the community pack https://t.me/setlanguage/kyrgyzstan (an "unofficial"
+                // language, key "unofficial_kyrgyzstan"); the pack is downloaded from the
+                // server on first launch and works before login.
+                currentInfo = getLanguageFromDict("unofficial_kyrgyzstan");
+                if (currentInfo == null) {
+                    currentInfo = new LocaleInfo();
+                    currentInfo.name = "Кыргызча";
+                    currentInfo.nameEnglish = "Kyrgyz";
+                    currentInfo.shortName = "kyrgyzstan";
+                    currentInfo.pluralLangCode = "ky";
+                    currentInfo.baseLangCode = "";
+                    currentInfo.pathToFile = "unofficial";
+                    currentInfo.serverIndex = Integer.MAX_VALUE;
+                }
+                override = true;
             }
 
             if (currentInfo == null && systemDefaultLocale.getLanguage() != null) {
