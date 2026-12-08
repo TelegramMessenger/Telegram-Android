@@ -79,7 +79,9 @@ import org.telegram.ui.ProfileActivity;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener {
 
@@ -116,6 +118,7 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
     private boolean isDataLoaded;
     private boolean isFirstLoading = true;
     private boolean isShowLastItemDivider = true;
+    private final Set<Long> pendingActionUserIds = new HashSet<>();
 
     public MemberRequestsDelegate(BaseFragment fragment, FrameLayout layoutContainer, long chatId, boolean showSearchMenu) {
         this.fragment = fragment;
@@ -472,6 +475,11 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
         if (user == null) {
             return;
         }
+        final long userId = importer.user_id;
+        if (pendingActionUserIds.contains(userId)) {
+            return;
+        }
+        pendingActionUserIds.add(userId);
         TLRPC.TL_messages_hideChatJoinRequest req = new TLRPC.TL_messages_hideChatJoinRequest();
         req.approved = isApproved;
         req.peer = MessagesController.getInstance(currentAccount).getInputPeer(-chatId);
@@ -482,6 +490,7 @@ public class MemberRequestsDelegate implements MemberRequestCell.OnClickListener
                 MessagesController.getInstance(currentAccount).processUpdates(updates, false);
             }
             AndroidUtilities.runOnUIThread(() -> {
+                pendingActionUserIds.remove(userId);
                 if (fragment == null || fragment.getParentActivity() == null) {
                     return;
                 }
