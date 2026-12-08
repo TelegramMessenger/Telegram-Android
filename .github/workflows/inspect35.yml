@@ -1,0 +1,45 @@
+name: inspect35
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect
+        run: |
+          set +e
+          mkdir -p inspect
+          pip install pillow -q
+          {
+            echo "== notification drawables =="
+            find TMessagesProj/src/main/res -iname 'notification*' | head -40
+            echo "== setSmallIcon =="
+            grep -rn "setSmallIcon" TMessagesProj/src/main/java | head -30
+            echo "== R.drawable.notification =="
+            grep -rn "R.drawable.notification" TMessagesProj/src/main/java | head -20
+            echo "== icons =="
+            python3 - <<'PY'
+          from PIL import Image
+          for n in ["icon.png", "icon2.png"]:
+              try:
+                  im = Image.open(n)
+                  print(n, im.mode, im.size)
+                  if "A" in im.getbands():
+                      a = im.getchannel("A")
+                      px = list(a.getdata())
+                      t = sum(1 for v in px if v < 10)
+                      print("  transparent share:", round(t / len(px), 2), "alpha extrema:", a.getextrema())
+              except Exception as e:
+                  print(n, "error", e)
+          PY
+          } > inspect/part35.txt 2>&1
+          true
+      - name: Commit result
+        run: |
+          git config user.name "bot"
+          git config user.email "bot@example.com"
+          git add inspect
+          git commit -m "inspect35" || echo none
+          git push --force origin HEAD:inspect-results
