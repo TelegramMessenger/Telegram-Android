@@ -9501,7 +9501,7 @@ public class MessagesStorage extends BaseController {
                 cursor = database.queryFinalized("SELECT * FROM contacts WHERE 1");
                 ArrayList<Long> uids = new ArrayList<>();
                 while (cursor.next()) {
-                    long userId = cursor.intValue(0);
+                    long userId = cursor.longValue(0);
                     TLRPC.TL_contact contact = new TLRPC.TL_contact();
                     contact.user_id = userId;
                     contact.mutual = cursor.intValue(1) == 1;
