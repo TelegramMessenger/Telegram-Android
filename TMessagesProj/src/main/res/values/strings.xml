@@ -12175,4 +12175,8 @@
     <string name="AdsInfoCompactLaunchTitle">Easy to Launch</string>
     <string name="AdsInfoCompactLaunchText">Anyone can launch ads — even with minimal budgets.</string>
     <string name="AdsInfoCompactButton">Launch your Ad</string>
+    <string name="StickerShareExternal">分享贴纸到其他应用</string>
+    <string name="StickerShareDownloading">正在下载贴纸…</string>
+    <string name="StickerSharePreparing">正在转换贴纸…</string>
+    <string name="StickerShareFailed">贴纸转换或分享失败，请重试。</string>
 </resources>

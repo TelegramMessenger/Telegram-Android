@@ -578,6 +578,7 @@ public class StickersAlert extends BottomSheet implements NotificationCenter.Not
 
     public StickersAlert(Context context, BaseFragment baseFragment, TLRPC.InputStickerSet set, TLRPC.TL_messages_stickerSet loadedSet, StickersAlertDelegate stickersAlertDelegate, Theme.ResourcesProvider resourcesProvider, boolean forceRequest) {
         super(context, false, resourcesProvider);
+        parentActivity = AndroidUtilities.getActivity(context);
         fixNavigationBar();
         delegate = stickersAlertDelegate;
         inputStickerSet = set;
@@ -1124,8 +1125,14 @@ public class StickersAlert extends BottomSheet implements NotificationCenter.Not
         optionsButton.addSubItem(1, R.drawable.msg_share, LocaleController.getString(R.string.StickersShare));
         optionsButton.addSubItem(2, R.drawable.msg_link, LocaleController.getString(R.string.CopyLink));
 
+        optionsButton.addSubItem(6, R.drawable.msg_share, "批量分享贴纸");
         optionsButton.setOnClickListener(v -> {
             checkOptions();
+            if (stickerSet != null && !stickerSet.documents.isEmpty() && !stickerSet.set.emojis) {
+                optionsButton.showSubItem(6);
+            } else {
+                optionsButton.hideSubItem(6);
+            }
             optionsButton.toggleSubMenu();
         });
         optionsButton.setDelegate(this::onSubItemClick);
@@ -1327,8 +1334,55 @@ public class StickersAlert extends BottomSheet implements NotificationCenter.Not
         updateFields();
     }
 
+    private void selectStickersToShare() {
+        final TLRPC.TL_messages_stickerSet pack = stickerSet;
+        android.widget.GridView grid = new android.widget.GridView(parentActivity);
+        grid.setNumColumns(4);
+        boolean[] selected = new boolean[pack.documents.size()];
+        grid.setAdapter(new android.widget.BaseAdapter() {
+            public int getCount() { return selected.length; }
+            public Object getItem(int position) { return pack.documents.get(position); }
+            public long getItemId(int position) { return pack.documents.get(position).id; }
+            public View getView(int position, View recycled, android.view.ViewGroup parent) {
+                StickerEmojiCell cell = (StickerEmojiCell) recycled;
+                if (cell == null) {
+                    cell = new StickerEmojiCell(parentActivity, false, resourcesProvider);
+                    cell.setFocusable(false);
+                    cell.setLayoutParams(new android.widget.AbsListView.LayoutParams(-1, AndroidUtilities.dp(76)));
+                }
+                cell.setSticker(pack.documents.get(position), pack, false);
+                cell.setBackgroundColor(selected[position] ? 0x664c9ce4 : android.graphics.Color.TRANSPARENT);
+                cell.setContentDescription("贴纸 " + (position + 1) + (selected[position] ? "，已选" : "，未选"));
+                return cell;
+            }
+        });
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(parentActivity)
+                .setTitle("选择要分享的贴纸").setView(grid).setNegativeButton("取消", null)
+                .setPositiveButton("分享", (d, which) -> {
+                    ArrayList<TLRPC.Document> documents = new ArrayList<>();
+                    for (int i = 0; i < selected.length; i++) {
+                        if (selected[i]) documents.add(pack.documents.get(i));
+                    }
+                    StickerExternalShare.startBatch(parentActivity, currentAccount, documents, pack);
+                }).show();
+        android.widget.Button share = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
+        share.setEnabled(false);
+        grid.setOnItemClickListener((parent, view, position, id) -> {
+            selected[position] = !selected[position];
+            int count = 0;
+            for (boolean checked : selected) if (checked) count++;
+            share.setEnabled(count > 0);
+            share.setText("分享（" + count + "）");
+            grid.invalidateViews();
+        });
+    }
+
     private void onSubItemClick(int id) {
         if (stickerSet == null) {
+            return;
+        }
+        if (id == 6) {
+            selectStickersToShare();
             return;
         }
         String stickersUrl;

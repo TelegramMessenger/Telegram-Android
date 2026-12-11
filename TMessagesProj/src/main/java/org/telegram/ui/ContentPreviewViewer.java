@@ -101,6 +101,7 @@ import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.ScrimOptions;
 import org.telegram.ui.Components.StickersAlert;
 import org.telegram.ui.Components.StickersDialogs;
+import org.telegram.ui.Components.StickerExternalShare;
 import org.telegram.ui.Components.SuggestEmojiView;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
@@ -725,6 +726,11 @@ public class ContentPreviewViewer {
                 ArrayList<CharSequence> items = new ArrayList<>();
                 final ArrayList<Integer> actions = new ArrayList<>();
                 ArrayList<Integer> icons = new ArrayList<>();
+                if (currentDocument != null) {
+                    items.add(LocaleController.getString(R.string.StickerShareExternal));
+                    icons.add(R.drawable.msg_share);
+                    actions.add(9);
+                }
                 if (delegate != null) {
                     if (delegate.needSend(currentContentType) && !delegate.isInScheduleMode()) {
                         items.add(LocaleController.getString(R.string.SendStickerPreview));
@@ -824,6 +830,8 @@ public class ContentPreviewViewer {
                             delegate.editSticker(currentDocument);
                         } else if (actions.get(which) == 8) {
                             delegate.deleteSticker(currentDocument);
+                        } else if (actions.get(which) == 9) {
+                            StickerExternalShare.start(parentActivity, currentAccount, currentDocument, parentObject);
                         }
                         dismissPopupWindow();
                     }
