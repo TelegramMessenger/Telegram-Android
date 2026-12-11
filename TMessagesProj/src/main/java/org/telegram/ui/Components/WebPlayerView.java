@@ -61,13 +61,19 @@ import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.xpost.XPostModels;
+import org.telegram.messenger.xpost.XPostSyndicationClient;
+import org.telegram.messenger.xpost.XPostUrlParser;
+import org.telegram.messenger.xpost.XVideoVariantSelector;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.web.WebInstantView;
 
 import java.io.FileNotFoundException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
+import java.net.URI;
 import java.net.URL;
 import java.net.URLConnection;
 import java.net.URLDecoder;
@@ -117,9 +123,13 @@ public class WebPlayerView extends ViewGroup implements VideoPlayer.VideoPlayerD
     private String playVideoType;
     private String playAudioUrl;
     private String playAudioType;
+    private String fallbackVideoUrl;
+    private String fallbackVideoType;
     private String currentYoutubeId;
 
     private boolean isStream;
+    private boolean isLooping;
+    private boolean isMuted;
 
     private boolean allowInlineAnimation = Build.VERSION.SDK_INT >= 21;
 
@@ -1170,6 +1180,43 @@ public class WebPlayerView extends ViewGroup implements VideoPlayer.VideoPlayerD
         }
     }
 
+    private class XVideoTask extends AsyncTask<Void, Void, XPostModels.XSelectedVideo> {
+        private final XPostModels.XPostReference ref;
+        XVideoTask(XPostModels.XPostReference ref) { this.ref = ref; }
+
+        @Override
+        protected XPostModels.XSelectedVideo doInBackground(Void... voids) {
+            if (isCancelled() || ref == null) return null;
+            try {
+                String lang = Locale.getDefault() != null ? Locale.getDefault().getLanguage() : "en";
+                XPostModels.XPost post = XPostSyndicationClient.getInstance().fetchSync(ref.tweetId, TextUtils.isEmpty(lang) ? "en" : lang);
+                if (isCancelled() || post == null) return null;
+                XPostModels.XSelectedVideo sel = XVideoVariantSelector.selectPrimaryVideo(post, ref.mediaIndex, true);
+                return (isCancelled() || sel == null || sel.streamUrl.isEmpty()) ? null : sel;
+            } catch (Exception e) { FileLog.e(e); return null; }
+        }
+
+        @Override
+        protected void onPostExecute(XPostModels.XSelectedVideo r) {
+            if (isCancelled() || currentTask != this) return;
+            currentTask = null;
+            if (r != null && !r.streamUrl.isEmpty()) {
+                initied = true;
+                playVideoUrl = r.streamUrl;
+                playVideoType = r.isHls ? "hls" : "other";
+                if (!r.isHls && !TextUtils.isEmpty(r.fallbackHlsUrl)) { fallbackVideoUrl = r.fallbackHlsUrl; fallbackVideoType = "hls"; }
+                isLooping |= r.isLooping;
+                isMuted |= r.isMuted;
+                if (r.width > 0 && r.height > 0 && videoWidth == 0 && videoHeight == 0 && aspectRatioFrameLayout != null) {
+                    aspectRatioFrameLayout.setAspectRatio(r.width / (float) r.height, 0);
+                }
+                if (isAutoplay) preparePlayer();
+                showProgress(false, true);
+                controlsView.show(true, true);
+            } else onInitFailed();
+        }
+    }
+
     private TextureView.SurfaceTextureListener surfaceTextureListener = new TextureView.SurfaceTextureListener() {
         @Override
         public void onSurfaceTextureAvailable(SurfaceTexture surface, int width, int height) {
@@ -1789,11 +1836,16 @@ public class WebPlayerView extends ViewGroup implements VideoPlayer.VideoPlayerD
             updatePlayButton();
         } else {
             if (playbackState == ExoPlayer.STATE_ENDED) {
-                isCompleted = true;
-                videoPlayer.pause();
-                videoPlayer.seekTo(0);
-                updatePlayButton();
-                controlsView.show(true, true);
+                if (isLooping) {
+                    videoPlayer.seekTo(0);
+                    videoPlayer.play();
+                } else {
+                    isCompleted = true;
+                    videoPlayer.pause();
+                    videoPlayer.seekTo(0);
+                    updatePlayButton();
+                    controlsView.show(true, true);
+                }
             }
         }
     }
@@ -1806,6 +1858,16 @@ public class WebPlayerView extends ViewGroup implements VideoPlayer.VideoPlayerD
     @Override
     public void onError(VideoPlayer player, Exception e) {
         FileLog.e(e);
+        if (fallbackVideoUrl != null && !fallbackVideoUrl.equals(playVideoUrl)) {
+            String nextUrl = fallbackVideoUrl;
+            String nextType = fallbackVideoType != null ? fallbackVideoType : "hls";
+            fallbackVideoUrl = null;
+            fallbackVideoType = null;
+            playVideoUrl = nextUrl;
+            playVideoType = nextType;
+            preparePlayer();
+            return;
+        }
         onInitFailed();
     }
 
@@ -1911,6 +1973,9 @@ public class WebPlayerView extends ViewGroup implements VideoPlayer.VideoPlayerD
     }
 
     private void checkAudioFocus() {
+        if (isMuted) {
+            return;
+        }
         if (!hasAudioFocus) {
             AudioManager audioManager = (AudioManager) ApplicationLoader.applicationContext.getSystemService(Context.AUDIO_SERVICE);
             hasAudioFocus = true;
@@ -1996,11 +2061,13 @@ public class WebPlayerView extends ViewGroup implements VideoPlayer.VideoPlayerD
         if (playVideoUrl == null) {
             return;
         }
+        videoPlayer.setLooping(isLooping);
         if (playVideoUrl != null && playAudioUrl != null) {
             videoPlayer.preparePlayerLoop(Uri.parse(playVideoUrl), playVideoType, Uri.parse(playAudioUrl), playAudioType);
         } else {
             videoPlayer.preparePlayer(Uri.parse(playVideoUrl), playVideoType);
         }
+        videoPlayer.setMute(isMuted);
         videoPlayer.setPlayWhenReady(isAutoplay);
 
         isLoading = false;
@@ -2131,9 +2198,24 @@ public class WebPlayerView extends ViewGroup implements VideoPlayer.VideoPlayerD
         return matcher.group(1);
     }
 
+    private static String extractHttpPathLower(String url) {
+        if (url == null || url.trim().isEmpty()) return null;
+        try {
+            URI u = new URI(url.trim());
+            if (u.isOpaque() || u.getHost() == null || (!"http".equalsIgnoreCase(u.getScheme()) && !"https".equalsIgnoreCase(u.getScheme()))) return null;
+            String path = u.getPath();
+            return path == null || path.isEmpty() ? null : path.toLowerCase(Locale.US);
+        } catch (Exception e) { return null; }
+    }
+
+    public static boolean isDirectMp4Url(String url) { String p = extractHttpPathLower(url); return p != null && p.endsWith(".mp4") && p.length() - p.lastIndexOf('/') > 5; }
+    public static boolean isDirectHlsUrl(String url) { String p = extractHttpPathLower(url); return p != null && p.endsWith(".m3u8") && p.length() - p.lastIndexOf('/') > 6; }
+    public static boolean isDirectStreamUrl(String url) { return isDirectMp4Url(url) || isDirectHlsUrl(url); }
+    public static boolean isTweetGifUrl(String url) { String p = extractHttpPathLower(url); return p != null && p.endsWith(".mp4") && p.length() - p.lastIndexOf('/') > 5 && p.contains("/tweet_video/"); }
+
     public boolean canHandleUrl(String url) {
         if (url != null) {
-            if (url.endsWith(".mp4")) {
+            if (isDirectStreamUrl(url) || XPostUrlParser.isXStatusUrl(url)) {
                 return true;
             } else {
                 try {
@@ -2220,6 +2302,10 @@ public class WebPlayerView extends ViewGroup implements VideoPlayer.VideoPlayerD
     }
 
     public boolean loadVideo(String url, TLRPC.Photo thumb, Object parentObject, String originalUrl, boolean autoplay) {
+        return loadVideo(url, thumb, parentObject, originalUrl, autoplay, false, null);
+    }
+
+    public boolean loadVideo(String url, TLRPC.Photo thumb, Object parentObject, String originalUrl, boolean autoplay, boolean mutedLoop, String fallbackStreamUrl) {
         String youtubeId = null;
         String vimeoId = null;
         String coubId = getCoubId(url);
@@ -2229,11 +2315,15 @@ public class WebPlayerView extends ViewGroup implements VideoPlayer.VideoPlayerD
         String twitchClipId = null;
         String twitchStreamId = null;
         String mp4File = null;
+        String hlsFile = null;
         String aparatId = null;
+        XPostModels.XPostReference xPostRef = null;
         seekToTime = -1;
         if (coubId == null && url != null) {
-            if (url.endsWith(".mp4")) {
+            if (isDirectMp4Url(url)) {
                 mp4File = url;
+            } else if (isDirectHlsUrl(url)) {
+                hlsFile = url;
             } else {
                 try {
                     if (originalUrl != null) {
@@ -2336,14 +2426,25 @@ public class WebPlayerView extends ViewGroup implements VideoPlayer.VideoPlayerD
                         FileLog.e(e);
                     }
                 }
+                if (coubId == null && youtubeId == null && vimeoId == null && aparatId == null && twitchClipId == null && twitchStreamId == null) {
+                    xPostRef = XPostUrlParser.parse(url);
+                }
             }
+        }
+        if (coubId == null && mp4File == null && hlsFile == null && youtubeId == null && vimeoId == null && aparatId == null && twitchClipId == null && twitchStreamId == null && xPostRef == null && originalUrl != null) {
+            xPostRef = XPostUrlParser.parse(originalUrl);
         }
 
         initied = false;
         isCompleted = false;
+        isStream = false;
+        isLooping = mutedLoop;
+        isMuted = mutedLoop;
         isAutoplay = autoplay;
         playVideoUrl = null;
         playAudioUrl = null;
+        fallbackVideoUrl = fallbackStreamUrl;
+        fallbackVideoType = isDirectHlsUrl(fallbackStreamUrl) ? "hls" : "other";
         destroy();
         firstFrameRendered = false;
         currentAlpha = 1.0f;
@@ -2355,14 +2456,19 @@ public class WebPlayerView extends ViewGroup implements VideoPlayer.VideoPlayerD
         updateShareButton();
         updateInlineButton();
         updatePlayButton();
-        if (thumb != null) {
+        WebInstantView.cancelLoadPhoto(controlsView.imageReceiver);
+        drawImage = false;
+        if (thumb instanceof WebInstantView.WebPhoto) {
+            WebInstantView.WebPhoto webPhoto = (WebInstantView.WebPhoto) thumb;
+            controlsView.imageReceiver.setImageBitmap((Bitmap) null);
+            WebInstantView.loadPhoto(webPhoto, controlsView.imageReceiver, () -> controlsView.invalidate());
+            drawImage = true;
+        } else if (thumb != null) {
             TLRPC.PhotoSize photoSize = FileLoader.getClosestPhotoSizeWithSize(thumb.sizes, 80, true);
             if (photoSize != null) {
                 controlsView.imageReceiver.setImage(null, null, ImageLocation.getForPhoto(photoSize, thumb), "80_80_b", 0, null, parentObject, 1);
                 drawImage = true;
             }
-        } else {
-            drawImage = false;
         }
 
         if (progressAnimation != null) {
@@ -2375,10 +2481,14 @@ public class WebPlayerView extends ViewGroup implements VideoPlayer.VideoPlayerD
             currentYoutubeId = youtubeId;
             youtubeId = null;
         }
-        if (mp4File != null) {
+        if (mp4File != null || hlsFile != null) {
             initied = true;
-            playVideoUrl = mp4File;
-            playVideoType = "other";
+            playVideoUrl = mp4File != null ? mp4File : hlsFile;
+            playVideoType = mp4File != null ? "other" : "hls";
+            if (mp4File != null && isTweetGifUrl(mp4File)) {
+                isLooping = true;
+                isMuted = true;
+            }
             if (isAutoplay) {
                 preparePlayer();
             }
@@ -2411,12 +2521,16 @@ public class WebPlayerView extends ViewGroup implements VideoPlayer.VideoPlayerD
                 task.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR, null, null, null);
                 currentTask = task;
                 isStream = true;
+            } else if (xPostRef != null) {
+                XVideoTask task = new XVideoTask(xPostRef);
+                task.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR, null, null, null);
+                currentTask = task;
             }
 
             controlsView.show(false, false);
             showProgress(true, false);
         }
-        if (youtubeId != null || vimeoId != null || coubId != null || aparatId != null || mp4File != null || twitchClipId != null || twitchStreamId != null) {
+        if (youtubeId != null || vimeoId != null || coubId != null || aparatId != null || mp4File != null || hlsFile != null || twitchClipId != null || twitchStreamId != null || xPostRef != null) {
             controlsView.setVisibility(VISIBLE);
             return true;
         }
@@ -2464,6 +2578,9 @@ public class WebPlayerView extends ViewGroup implements VideoPlayer.VideoPlayerD
         if (currentTask != null) {
             currentTask.cancel(true);
             currentTask = null;
+        }
+        if (controlsView != null && controlsView.imageReceiver != null) {
+            WebInstantView.cancelLoadPhoto(controlsView.imageReceiver);
         }
         webView.stopLoading();
     }

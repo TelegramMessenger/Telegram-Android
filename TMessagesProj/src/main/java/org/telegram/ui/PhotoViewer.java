@@ -16898,6 +16898,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         } else if (pageBlocksAdapter != null) {
             int[] size = new int[1];
             TLObject media = pageBlocksAdapter.getMedia(index);
+            if (media instanceof org.telegram.ui.web.WebInstantView.WebPhoto) {
+                org.telegram.ui.web.WebInstantView.WebPhoto webPhoto = (org.telegram.ui.web.WebInstantView.WebPhoto) media;
+                org.telegram.ui.web.WebInstantView.loadPhoto(webPhoto, imageReceiver, null);
+                return;
+            }
             TLRPC.PhotoSize fileLocation = pageBlocksAdapter.getFileLocation(media, size);
             if (fileLocation != null) {
                 if (media instanceof TLRPC.Photo) {

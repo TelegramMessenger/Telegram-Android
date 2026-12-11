@@ -211,7 +211,9 @@ public class WebInstantView {
                     currentImageReceivers.add(new Pair<>(imageReceiver, receivedSize));
                 return;
             }
+            if (photo.url == null) return;
             currentImageReceivers = new ArrayList<>();
+            currentImageReceivers.add(new Pair<>(imageReceiver, receivedSize));
             loadingPhotos.put(photo.url, currentImageReceivers);
             new HttpGetBitmapTask(bitmap -> AndroidUtilities.runOnUIThread(() -> {
                 if (loadingPhotos == null) return;
