@@ -1836,8 +1836,14 @@ public class SharedConfig {
     }
 
     public static void saveDebugConfig() {
-        SharedPreferences pref = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
-        pref.edit().putBoolean("drawActionBarShadow", drawActionBarShadow);
+        SharedPreferences pref =
+                ApplicationLoader.applicationContext.getSharedPreferences(
+                        "mainconfig",
+                        Activity.MODE_PRIVATE
+                );
+        pref.edit()
+                .putBoolean("drawActionBarShadow", drawActionBarShadow)
+                .apply();
     }
 
 
