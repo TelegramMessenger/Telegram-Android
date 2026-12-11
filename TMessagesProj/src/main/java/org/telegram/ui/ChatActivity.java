@@ -1302,6 +1302,7 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_SEND_MONEY = 117;
     public final static int OPTION_STOP_LIVE_LOCATION = 118;
     public final static int OPTION_GIFT_ONCHAIN_OFFER_DECLINE = 119;
+    private final static int OPTION_SHARE_STICKER_EXTERNAL = 120;
 
     private final static int[] allowedNotificationsDuringChatListAnimations = new int[]{
             NotificationCenter.messagesRead,
@@ -35193,6 +35194,10 @@ public class ChatActivity extends BaseFragment implements
                 }
                 break;
             }
+            case OPTION_SHARE_STICKER_EXTERNAL: {
+                StickerExternalShare.start(getParentActivity(), currentAccount, selectedObject.getDocument(), selectedObject);
+                break;
+            }
             case OPTION_SHARE: {
                 String path = selectedObject.messageOwner.attachPath;
                 if (path != null && path.length() > 0) {
@@ -47619,6 +47624,11 @@ public class ChatActivity extends BaseFragment implements
                         icons.add(R.drawable.msg_shareout);
                     }
                 } else if (type == 7) {
+                    if (!noforwardsOrPaidMedia && !isEphemeral && selectedObject.getDocument() != null) {
+                        items.add(LocaleController.getString(R.string.StickerShareExternal));
+                        options.add(OPTION_SHARE_STICKER_EXTERNAL);
+                        icons.add(R.drawable.msg_shareout);
+                    }
                     if (selectedObject.isMask()) {
                         items.add(LocaleController.getString(R.string.AddToMasks));
                         options.add(OPTION_ADD_TO_STICKERS_OR_MASKS);
