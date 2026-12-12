@@ -9412,7 +9412,45 @@ public class Theme {
         return createDefaultWallpaper(0, 0);
     }
 
+    // Turan Messenger: the bundled wallpaper (swallows + kyrgyz ornament) replaces the stock default
+    // chat background. Theme previews (w/h given) keep the original look.
+    private static Drawable createTuranWallpaper() {
+        try {
+            final android.content.res.Resources resources = ApplicationLoader.applicationContext.getResources();
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inScaled = false;
+            opts.inJustDecodeBounds = true;
+            BitmapFactory.decodeResource(resources, R.drawable.wallpaper_turan, opts);
+            if (opts.outWidth <= 0 || opts.outHeight <= 0) {
+                return null;
+            }
+            final long maxPixels = 2L * AndroidUtilities.displaySize.x * AndroidUtilities.displaySize.y;
+            int sample = 1;
+            while ((long) (opts.outWidth / sample) * (opts.outHeight / sample) > maxPixels) {
+                sample *= 2;
+            }
+            opts.inJustDecodeBounds = false;
+            opts.inSampleSize = sample;
+            Bitmap bitmap = BitmapFactory.decodeResource(resources, R.drawable.wallpaper_turan, opts);
+            if (bitmap == null) {
+                return null;
+            }
+            BitmapDrawable drawable = new BitmapDrawable(bitmap);
+            drawable.setFilterBitmap(true);
+            return drawable;
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        return null;
+    }
+
     public static Drawable createDefaultWallpaper(int w, int h) {
+        if (w <= 0 || h <= 0) {
+            Drawable turan = createTuranWallpaper();
+            if (turan != null) {
+                return turan;
+            }
+        }
         MotionBackgroundDrawable motionBackgroundDrawable = new MotionBackgroundDrawable(0xffdbddbb, 0xff6ba587, 0xffd5d88d, 0xff88b884, w != 0);
         Bitmap patternBitmap = null;
         if (w <= 0 || h <= 0) {

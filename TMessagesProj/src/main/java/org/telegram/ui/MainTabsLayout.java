@@ -143,6 +143,25 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             }
         }
 
+        if (GlassTabView.FLAT_STYLE && visibleChildCount > 0) {
+            // flat bar: every tab gets the same share of the whole width, so the tabs are spread out evenly
+            final float equalWidth = (float) maxTotalWidthForTabs / visibleChildCount;
+            boolean allFit = true;
+            for (int a = 0, N = getChildCount(); a < N; a++) {
+                if (isViewVisible(getChildAt(a)) && tabsTextWidth[a] > equalWidth) {
+                    allFit = false;
+                    break;
+                }
+            }
+            if (allFit) {
+                for (int a = 0, N = getChildCount(); a < N; a++) {
+                    if (isViewVisible(getChildAt(a))) {
+                        tabsTextWidthWithMargin[a] = equalWidth;
+                    }
+                }
+            }
+        }
+
         int l = 0;
         for (int a = 0, N = getChildCount(); a < N; a++) {
             if (!isViewVisible(getChildAt(a))) {

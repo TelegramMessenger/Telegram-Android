@@ -1,0 +1,151 @@
+name: Build Turan APK (standalone)
+
+# Final, release-signed, installable APK of Turan Messenger:
+#   ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --no-daemon
+# The APK is taken ONLY from TMessagesProj_AppStandalone/build/outputs/apk/ (never from build/intermediates).
+# It is checked (signature, alignment, package, ABI, manifest) and copied to dist/Turan-Messenger.apk.
+# If anything fails, no APK is uploaded and the full error is shown in the run annotations.
+# Starts on every push to a claude/** branch, or manually: Actions > Build Turan APK (standalone) > Run workflow.
+on:
+  push:
+    branches: ['claude/**']
+  workflow_dispatch:
+
+concurrency:
+  group: build-standalone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build standalone
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      ANDROID_NDK_VERSION: 27.2.12479018
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h /
+
+      - name: Checkout with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "build-tools;36.0.0" "platforms;android-36" "platform-tools" \
+            "ndk;${ANDROID_NDK_VERSION}" "cmake;3.22.1"
+
+      - name: Only 64-bit and 32-bit ARM phones (x86 is not needed)
+        run: |
+          for f in TMessagesProj_AppStandalone/build.gradle TMessagesProj_App/build.gradle TMessagesProj/build.gradle; do
+            [ -f "$f" ] && sed -i 's/abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"/abiFilters "armeabi-v7a", "arm64-v8a"/' "$f"
+          done
+          grep -rn 'abiFilters' --include=build.gradle TMessagesProj_AppStandalone TMessagesProj_App TMessagesProj || true
+
+      - name: Put Telegram API keys into the app (from repository secrets, never from the code)
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          if [[ "$TG_API_ID" =~ ^[0-9]+$ ]] && [[ "$TG_API_HASH" =~ ^[0-9a-f]{32}$ ]]; then
+            F=TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+            sed -i "s/public static int APP_ID = [0-9]*;/public static int APP_ID = ${TG_API_ID};/" "$F"
+            sed -i "s/public static String APP_HASH = \"[0-9a-f]*\";/public static String APP_HASH = \"${TG_API_HASH}\";/" "$F"
+            grep -q "APP_ID = ${TG_API_ID};" "$F" && grep -q "APP_HASH = \"${TG_API_HASH}\";" "$F"
+            echo "::notice title=API keys::own API keys were put into the build"
+          else
+            echo "::warning title=API keys::secrets TG_API_ID / TG_API_HASH are missing or invalid, building with the default keys"
+          fi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Build standalone APK
+        run: |
+          set -o pipefail
+          ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --no-daemon \
+            -Dorg.gradle.jvmargs="-Xmx10g -XX:MaxMetaspaceSize=1g" \
+            --stacktrace 2>&1 | tee build.log
+
+      - name: Show the full build error
+        if: failure()
+        run: |
+          # the last part of the Gradle log as one annotation (visible in the run summary and the check-run annotations)
+          MSG=$(tail -n 220 build.log | tail -c 60000 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\r//g;s/\n/%0A/g')
+          echo "::error title=Gradle build failed (last lines of the log)::${MSG}"
+
+      - name: Verify the APK and copy it to dist/
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          OUT=TMessagesProj_AppStandalone/build/outputs/apk
+          fail() { echo "::error title=APK check failed::$*"; exit 1; }
+
+          # 1. APK only from build/outputs/apk (never from intermediates)
+          mapfile -t APKS < <(find "$OUT" -type f -name '*.apk' | sort)
+          echo "APKs in $OUT:"; printf '  %s\n' "${APKS[@]:-<none>}"
+          [ "${#APKS[@]}" -eq 1 ] || fail "expected exactly one APK in $OUT, found ${#APKS[@]}"
+          APK="${APKS[0]}"
+          case "$APK" in *intermediates*) fail "APK path contains intermediates: $APK";; esac
+
+          # 2. signature
+          echo "=== apksigner verify --verbose ==="
+          "$BT/apksigner" verify --verbose --print-certs "$APK" | tee sign.txt
+          grep -q '^Verifies' sign.txt || fail "apksigner: signature does not verify"
+          grep -q 'APK Signature Scheme v2): true' sign.txt || fail "apksigner: v2 signature missing"
+          if grep -qi 'Android Debug' sign.txt; then fail "APK is signed with the Android Debug key"; fi
+
+          # 3. alignment
+          "$BT/zipalign" -c -P 16 4 "$APK" || fail "APK is not zip-aligned"
+
+          # 4. package name, SDK, ABI
+          echo "=== aapt2 dump badging ==="
+          "$BT/aapt2" dump badging "$APK" > badging.txt
+          grep -E "^(package:|sdkVersion|targetSdkVersion|application-label:|native-code|launchable-activity)" badging.txt
+          PKG=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" badging.txt)
+          BASE=$(sed -n 's/^APP_PACKAGE=//p' gradle.properties | tr -d '\r')
+          [ "$PKG" = "${BASE}.web" ] || fail "unexpected package name '$PKG' (expected '${BASE}.web')"
+          NATIVE=$(sed -n "s/^native-code: //p" badging.txt | tr -d "'")
+          [ -n "$NATIVE" ] || fail "no native-code (ABI) in the APK"
+          for abi in $NATIVE; do
+            case "$abi" in arm64-v8a|armeabi-v7a) ;; *) fail "unexpected ABI in the APK: $abi";; esac
+          done
+          LIBS=$(unzip -l "$APK" | awk '{print $4}' | grep '^lib/' | cut -d/ -f2 | sort | uniq -c | tr '\n' ' ')
+          echo "native libs per ABI: $LIBS"
+
+          # 5. AndroidManifest.xml
+          echo "=== AndroidManifest.xml (key attributes) ==="
+          "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" > manifest.txt
+          grep -Ei 'package=|versionName|versionCode|minSdkVersion|targetSdkVersion|extractNativeLibs|android:label|debuggable|testOnly' manifest.txt | head -20 || true
+          if grep -E 'testOnly|debuggable' manifest.txt | grep -qE '\(type 0x12\)0x(ffffffff|1)$'; then
+            fail "manifest has testOnly or debuggable set to true"
+          fi
+
+          # 6. copy
+          mkdir -p dist
+          cp "$APK" dist/Turan-Messenger.apk
+          SHA=$(sha256sum dist/Turan-Messenger.apk | cut -d' ' -f1)
+          SIZE=$(stat -c %s dist/Turan-Messenger.apk)
+          echo "::notice title=Turan-Messenger.apk::package=${PKG} abi=${NATIVE} size=${SIZE} sha256=${SHA} source=${APK}"
+
+      - name: Upload dist/Turan-Messenger.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: Turan-Messenger
+          path: dist/Turan-Messenger.apk
+          if-no-files-found: error
+          retention-days: 14

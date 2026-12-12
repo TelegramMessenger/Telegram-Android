@@ -113,6 +113,7 @@ public class WallpapersListActivity extends BaseFragment implements Notification
     private FileWallpaper addedFileWallpaper;
     private ColorWallpaper catsWallpaper;
     private FileWallpaper themeWallpaper;
+    private ArrayList<FileWallpaper> turanWallpapers;
 
     private RecyclerListView listView;
     private ListAdapter listAdapter;
@@ -926,6 +927,14 @@ public class WallpapersListActivity extends BaseFragment implements Notification
             view.setChecked(index, selectedWallPapers.indexOfKey(wallPaper.id) >= 0, true);
         } else {
             String slug = getWallPaperSlug(object);
+            if (object instanceof FileWallpaper && ((FileWallpaper) object).resId > 0 && ((FileWallpaper) object).path == null) {
+                FileWallpaper bundled = (FileWallpaper) object;
+                File bundledFile = materializeBundledWallpaper(bundled);
+                if (bundledFile == null) {
+                    return;
+                }
+                object = new FileWallpaper(bundled.slug, bundledFile, bundledFile);
+            }
             if (object instanceof TLRPC.TL_wallPaper) {
                 TLRPC.TL_wallPaper wallPaper = (TLRPC.TL_wallPaper) object;
                 if (wallPaper.pattern) {
@@ -963,6 +972,50 @@ public class WallpapersListActivity extends BaseFragment implements Notification
         };
         params.occupyNavigationBar = true;
         showAsSheet(themePreviewActivity, params);
+    }
+
+    private static final String TURAN_SLUG_PREFIX = "turan_";
+
+    public static boolean isTuranSlug(String slug) {
+        return slug != null && slug.startsWith(TURAN_SLUG_PREFIX);
+    }
+
+    /** Wallpapers that ship inside the app (Kyrgyz ornaments, yurt, felt carpet, swallows). */
+    private static ArrayList<FileWallpaper> createTuranWallpapers() {
+        ArrayList<FileWallpaper> list = new ArrayList<>();
+        list.add(new FileWallpaper(TURAN_SLUG_PREFIX + "swallows", R.drawable.wallpaper_turan, R.drawable.wallpaper_turan_swallows_thumb));
+        list.add(new FileWallpaper(TURAN_SLUG_PREFIX + "yurt", R.drawable.wallpaper_turan_yurt, R.drawable.wallpaper_turan_yurt_thumb));
+        list.add(new FileWallpaper(TURAN_SLUG_PREFIX + "curtain", R.drawable.wallpaper_turan_curtain, R.drawable.wallpaper_turan_curtain_thumb));
+        list.add(new FileWallpaper(TURAN_SLUG_PREFIX + "felt", R.drawable.wallpaper_turan_felt, R.drawable.wallpaper_turan_felt_thumb));
+        return list;
+    }
+
+    /** Saves a bundled wallpaper as an ordinary picture file, so it can be previewed, saved and uploaded like a photo from the gallery. */
+    private static File materializeBundledWallpaper(FileWallpaper wallpaper) {
+        File file = new File(WallpaperFiles.getPicturesDirectory(), wallpaper.slug + ".jpg");
+        if (file.exists() && file.length() > 0) {
+            return file;
+        }
+        Bitmap bitmap = null;
+        try {
+            android.content.res.Resources resources = ApplicationLoader.applicationContext.getResources();
+            android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            android.graphics.BitmapFactory.decodeResource(resources, wallpaper.resId, bounds);
+            android.graphics.BitmapFactory.Options options = new android.graphics.BitmapFactory.Options();
+            options.inSampleSize = bounds.outWidth > 1600 ? 2 : 1;
+            bitmap = android.graphics.BitmapFactory.decodeResource(resources, wallpaper.resId, options);
+            if (bitmap != null && WallpaperFiles.saveBitmap(bitmap, Bitmap.CompressFormat.JPEG, 95, file)) {
+                return file;
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        } finally {
+            if (bitmap != null) {
+                bitmap.recycle();
+            }
+        }
+        return null;
     }
 
     private String getWallPaperSlug(Object object) {
@@ -1318,7 +1371,7 @@ public class WallpapersListActivity extends BaseFragment implements Notification
                 }
                 wallPapers.add(0, addedColorWallpaper);
             } else {
-                if (themeInfo.overrideWallpaper != null && !allWallPapersDict.containsKey(selectedBackgroundSlug)) {
+                if (themeInfo.overrideWallpaper != null && !allWallPapersDict.containsKey(selectedBackgroundSlug) && !isTuranSlug(selectedBackgroundSlug)) {
                     addedFileWallpaper = new FileWallpaper(selectedBackgroundSlug, WallpaperFiles.userPicture(themeInfo.overrideWallpaper.fileName), WallpaperFiles.userPicture(themeInfo.overrideWallpaper.originalFileName));
                     wallPapers.add(themeWallpaper != null ? 1 : 0, addedFileWallpaper);
                 }
@@ -1336,6 +1389,20 @@ public class WallpapersListActivity extends BaseFragment implements Notification
             wallPapers.add(0, catsWallpaper);
         } else {
             wallPapers.add(1, catsWallpaper);
+        }
+        if (currentType == TYPE_ALL) {
+            if (turanWallpapers == null) {
+                turanWallpapers = createTuranWallpapers();
+            }
+            // Turan shows only its own wallpapers: no standard Telegram ones (server list, colors, default cats)
+            for (int i = wallPapers.size() - 1; i >= 0; i--) {
+                Object item = wallPapers.get(i);
+                if (item instanceof TLRPC.TL_wallPaper || item == catsWallpaper || turanWallpapers.contains(item)
+                        || item instanceof ColorWallpaper && item != addedColorWallpaper) {
+                    wallPapers.remove(i);
+                }
+            }
+            wallPapers.addAll(turanWallpapers);
         }
         updateRows();
     }
@@ -1903,7 +1970,8 @@ public class WallpapersListActivity extends BaseFragment implements Notification
                                 }
                             } else if (object instanceof FileWallpaper) {
                                 FileWallpaper fileWallpaper = (FileWallpaper) object;
-                                if (selectedBackgroundSlug.equals(fileWallpaper.slug)) {
+                                if (selectedBackgroundSlug.equals(fileWallpaper.slug)
+                                        || (Theme.DEFAULT_BACKGROUND_SLUG.equals(selectedBackgroundSlug) || TextUtils.isEmpty(selectedBackgroundSlug)) && (TURAN_SLUG_PREFIX + "swallows").equals(fileWallpaper.slug)) {
                                     selectedWallpaper = object;
                                 } else {
                                     selectedWallpaper = null;

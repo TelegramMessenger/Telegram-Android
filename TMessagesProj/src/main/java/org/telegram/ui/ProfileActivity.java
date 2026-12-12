@@ -468,6 +468,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private ActionBarMenuItem videoCallItem;
     private ActionBarMenuItem editItem;
     private ActionBarMenuItem otherItem;
+    private ActionBarMenuItem dayNightItem;
+    private RLottieDrawable daySunDrawable;
     private ActionBarMenuItem searchItem;
     private ActionBarMenuSubItem editColorItem;
     private ActionBarMenuSubItem linkItem;
@@ -617,6 +619,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int copy_link_profile = 42;
     private final static int set_username = 43;
     private final static int bot_privacy = 44;
+    private final static int day_night_toggle = 97; // Turan Messenger: light/dark switch on the own profile page
     private final static int delete_group = 45;
     private final static int enable_no_forwards = 46;
     private final static int disable_no_forwards = 47;
@@ -2994,6 +2997,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         return;
                     }
                     finishFragment();
+                } else if (id == day_night_toggle) {
+                    toggleDayNightTheme();
                 } else if (id == block_contact) {
                     onBlockContactClicked(false);
                 } else if (id == add_contact) {
@@ -4488,6 +4493,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             callItem.setContentDescription(LocaleController.getString(R.string.Call));
         }
         if (myProfile) {
+            // Turan Messenger: sun/moon button, switches between the light and the dark theme
+            daySunDrawable = new RLottieDrawable(R.raw.sun, dp(28), dp(28), true, null);
+            daySunDrawable.setCurrentFrame(Theme.isCurrentThemeDay() ? 0 : daySunDrawable.getFramesCount() - 1);
+            daySunDrawable.setPlayInDirectionOfCustomEndFrame(true);
+            dayNightItem = menu.addItem(day_night_toggle, daySunDrawable);
+            dayNightItem.setContentDescription(LocaleController.getString(R.string.ThemeDay) + " / " + LocaleController.getString(R.string.ThemeNight));
             editItem = menu.addItem(edit_profile, R.drawable.group_edit_profile);
             editItem.setContentDescription(LocaleController.getString(R.string.Edit));
         } else {
@@ -12989,6 +13000,44 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             return Theme.changeColorAccent(getThemedColor(Theme.key_windowBackgroundWhiteBlueIcon), accentColor, color, Theme.isCurrentThemeDark(), accentColor);
         }
         return color;
+    }
+
+    /** Turan Messenger: same switch as Settings > Appearance > sun/moon (last used day and night themes are remembered). */
+    private void toggleDayNightTheme() {
+        if (dayNightItem == null) {
+            return;
+        }
+        SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
+        String dayThemeName = preferences.getString("lastDayTheme", "Blue");
+        if (Theme.getTheme(dayThemeName) == null || Theme.getTheme(dayThemeName).isDark()) {
+            dayThemeName = "Blue";
+        }
+        String nightThemeName = preferences.getString("lastDarkTheme", "Dark Blue");
+        if (Theme.getTheme(nightThemeName) == null || !Theme.getTheme(nightThemeName).isDark()) {
+            nightThemeName = "Dark Blue";
+        }
+        Theme.ThemeInfo themeInfo = Theme.getActiveTheme();
+        if (dayThemeName.equals(nightThemeName)) {
+            if (themeInfo.isDark() || dayThemeName.equals("Dark Blue") || dayThemeName.equals("Night")) {
+                dayThemeName = "Blue";
+            } else {
+                nightThemeName = "Dark Blue";
+            }
+        }
+
+        final boolean toDark = dayThemeName.equals(themeInfo.getKey());
+        themeInfo = Theme.getTheme(toDark ? nightThemeName : dayThemeName);
+
+        int[] pos = new int[2];
+        dayNightItem.getIconView().getLocationInWindow(pos);
+        pos[0] += dayNightItem.getIconView().getMeasuredWidth() / 2;
+        pos[1] += dayNightItem.getIconView().getMeasuredHeight() / 2;
+        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needSetDayNightTheme, themeInfo, false, pos, -1, toDark, dayNightItem.getIconView());
+
+        daySunDrawable.setCustomEndFrame(toDark ? daySunDrawable.getFramesCount() - 1 : 0);
+        dayNightItem.getIconView().playAnimation();
+
+        Theme.turnOffAutoNight(ProfileActivity.this);
     }
 
     private void createActionBarMenu(boolean animated) {

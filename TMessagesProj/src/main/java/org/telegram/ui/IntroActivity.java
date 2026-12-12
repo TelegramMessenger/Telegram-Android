@@ -135,29 +135,34 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
 
         titles = new CharSequence[]{
                 null,
-                LocaleController.getString(R.string.Page2Title),
-                LocaleController.getString(R.string.Page3Title),
-                LocaleController.getString(R.string.Page5Title),
-                LocaleController.getString(R.string.Page4Title),
-                LocaleController.getString(R.string.Page6Title)
+                turanBrand(LocaleController.getString(R.string.Page2Title)),
+                turanBrand(LocaleController.getString(R.string.Page3Title)),
+                turanBrand(LocaleController.getString(R.string.Page5Title)),
+                turanBrand(LocaleController.getString(R.string.Page4Title)),
+                turanBrand(LocaleController.getString(R.string.Page6Title))
         };
         messages = new String[]{
-                LocaleController.getString(R.string.Page1Message),
-                LocaleController.getString(R.string.Page2Message),
-                LocaleController.getString(R.string.Page3Message),
-                LocaleController.getString(R.string.Page5Message),
-                LocaleController.getString(R.string.Page4Message),
-                LocaleController.getString(R.string.Page6Message)
+                turanBrand(LocaleController.getString(R.string.Page1Message)),
+                turanBrand(LocaleController.getString(R.string.Page2Message)),
+                turanBrand(LocaleController.getString(R.string.Page3Message)),
+                turanBrand(LocaleController.getString(R.string.Page5Message)),
+                turanBrand(LocaleController.getString(R.string.Page4Message)),
+                turanBrand(LocaleController.getString(R.string.Page6Message))
         };
         return true;
+    }
+
+    /** The welcome pages are about Turan, not Telegram (the texts may come from a language pack). */
+    private static String turanBrand(String text) {
+        return text == null ? null : text.replace("Telegram", "Turan").replace("Телеграм", "Turan");
     }
 
     @Override
     public View createView(Context context) {
         logoDrawable = context.getResources().getDrawable(R.drawable.telegram_logo).mutate();
         logoDrawable.setBounds(0, dp(8.666f), dp(115), dp(35));
-        SpannableStringBuilder ssb = new SpannableStringBuilder(LocaleController.getString(R.string.Page1Title));
-        ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        SpannableStringBuilder ssb = new SpannableStringBuilder("Turan");
+        ssb.setSpan(new android.text.style.RelativeSizeSpan(1.35f), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         titles[0] = ssb;
 
 
@@ -248,50 +253,18 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
         frameLayout2 = new FrameLayout(context);
         frameContainerView.addView(frameLayout2, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 0, 78, 0, 0));
 
-        TextureView textureView = new TextureView(context);
-        frameLayout2.addView(textureView, LayoutHelper.createFrame(ICON_WIDTH_DP, ICON_HEIGHT_DP, Gravity.CENTER));
-        textureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
-            @Override
-            public void onSurfaceTextureAvailable(@NonNull SurfaceTexture surface, int width, int height) {
-                if (eglThread == null && surface != null) {
-                    eglThread = new EGLThread(surface);
-                    eglThread.setSurfaceTextureSize(width, height);
-                    eglThread.postRunnable(()->{
-                        float time = (System.currentTimeMillis() - currentDate) / 1000.0f;
-                        Intro.setPage(currentViewPagerPage);
-                        Intro.setDate(time);
-                        Intro.onDrawFrame(0);
-                        if (eglThread != null && eglThread.isAlive() && eglThread.eglDisplay != null && eglThread.eglSurface != null) {
-                            try {
-                                eglThread.egl10.eglSwapBuffers(eglThread.eglDisplay, eglThread.eglSurface);
-                            } catch (Exception ignored) {} // If display or surface already destroyed
-                        }
-                    });
-                    eglThread.postRunnable(eglThread.drawRunnable);
-                }
-            }
-
-            @Override
-            public void onSurfaceTextureSizeChanged(@NonNull SurfaceTexture surface, final int width, final int height) {
-                if (eglThread != null) {
-                    eglThread.setSurfaceTextureSize(width, height);
-                }
-            }
-
-            @Override
-            public boolean onSurfaceTextureDestroyed(@NonNull SurfaceTexture surface) {
-                if (eglThread != null) {
-                    eglThread.shutdown();
-                    eglThread = null;
-                }
-                return true;
-            }
-
-            @Override
-            public void onSurfaceTextureUpdated(@NonNull SurfaceTexture surface) {
-
-            }
-        });
+        // the Turan bird on a rounded blue tile (instead of the Telegram paper plane scene)
+        FrameLayout logoTile = new FrameLayout(context);
+        logoTile.setClipChildren(false);
+        GradientDrawable tileBackground = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xff4FB3F0, 0xff2D8DC9, 0xff1F6FA8});
+        tileBackground.setCornerRadius(dp(32));
+        logoTile.setBackground(tileBackground);
+        logoTile.setElevation(dp(8));
+        android.widget.ImageView logoBird = new android.widget.ImageView(context);
+        logoBird.setImageResource(R.mipmap.icon_turan_foreground);
+        logoBird.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        logoTile.addView(logoBird, LayoutHelper.createFrame(200, 200, Gravity.CENTER));
+        frameLayout2.addView(logoTile, LayoutHelper.createFrame(116, 116, Gravity.CENTER));
 
         viewPager = new ViewPager(context);
         viewPager.setAdapter(new IntroAdapter());
