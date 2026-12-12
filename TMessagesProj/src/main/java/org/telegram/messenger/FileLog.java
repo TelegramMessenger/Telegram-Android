@@ -52,6 +52,11 @@ public class FileLog {
     private FastDateFormat dateFormat = null;
     private FastDateFormat fileDateFormat = null;
     private DispatchQueue2 logQueue = null;
+    // Buffers formatted lines in memory and lets one background thread batch-write and
+    // flush them, instead of a flush per call — adapted from Signal Android's
+    // PersistentLogger (WriteThread + double-buffer drain) to cut disk I/O from a steady
+    // trickle of log calls down to one write+flush per drained batch.
+    private final LogRequests pendingLogs = new LogRequests();
 
     private File currentFile = null;
     private File networkFile = null;
@@ -347,6 +352,7 @@ public class FileLog {
             streamWriter = new OutputStreamWriter(stream);
             streamWriter.write("-----start log " + date + "-----\n");
             streamWriter.flush();
+            new WriteThread(pendingLogs, streamWriter).start();
 
             FileOutputStream tlStream = new FileOutputStream(tlRequestsFile);
             tlStreamWriter = new OutputStreamWriter(tlStream);
@@ -403,19 +409,14 @@ public class FileLog {
         ensureInitied();
         Log.e(tag, message, exception);
         if (getInstance().streamWriter != null) {
-            getInstance().logQueue.postRunnable(() -> {
-                try {
-                    getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: " + message + "\n");
-                    getInstance().streamWriter.write(exception.toString());
-                    StackTraceElement[] stack = exception.getStackTrace();
-                    for (int a = 0; a < stack.length; a++) {
-                        getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: \tat " + stack[a] + "\n");
-                    }
-                    getInstance().streamWriter.flush();
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
-            });
+            StringBuilder sb = new StringBuilder();
+            sb.append(getInstance().dateFormat.format(System.currentTimeMillis())).append(" E/tmessages: ").append(message).append("\n");
+            sb.append(exception.toString());
+            StackTraceElement[] stack = exception.getStackTrace();
+            for (int a = 0; a < stack.length; a++) {
+                sb.append(getInstance().dateFormat.format(System.currentTimeMillis())).append(" E/tmessages: \tat ").append(stack[a]).append("\n");
+            }
+            getInstance().pendingLogs.add(new LogRequest(sb.toString()));
         }
     }
 
@@ -426,14 +427,7 @@ public class FileLog {
         ensureInitied();
         Log.e(tag, message);
         if (getInstance().streamWriter != null) {
-            getInstance().logQueue.postRunnable(() -> {
-                try {
-                    getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: " + message + "\n");
-                    getInstance().streamWriter.flush();
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
-            });
+            getInstance().pendingLogs.add(new LogRequest(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: " + message + "\n"));
         }
     }
 
@@ -466,26 +460,21 @@ public class FileLog {
         ensureInitied();
         e.printStackTrace();
         if (getInstance().streamWriter != null) {
-            getInstance().logQueue.postRunnable(() -> {
-                try {
-                    getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: " + e + "\n");
-                    StackTraceElement[] stack = e.getStackTrace();
-                    for (int a = 0; a < stack.length; a++) {
-                        getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: \tat " + stack[a] + "\n");
-                    }
-                    Throwable cause = e.getCause();
-                    if (cause != null) {
-                        getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: Caused by " + cause + "\n");
-                        stack = cause.getStackTrace();
-                        for (int a = 0; a < stack.length; a++) {
-                            getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: \tat " + stack[a] + "\n");
-                        }
-                    }
-                    getInstance().streamWriter.flush();
-                } catch (Exception e1) {
-                    e1.printStackTrace();
+            StringBuilder sb = new StringBuilder();
+            sb.append(getInstance().dateFormat.format(System.currentTimeMillis())).append(" E/tmessages: ").append(e).append("\n");
+            StackTraceElement[] stack = e.getStackTrace();
+            for (int a = 0; a < stack.length; a++) {
+                sb.append(getInstance().dateFormat.format(System.currentTimeMillis())).append(" E/tmessages: \tat ").append(stack[a]).append("\n");
+            }
+            Throwable cause = e.getCause();
+            if (cause != null) {
+                sb.append(getInstance().dateFormat.format(System.currentTimeMillis())).append(" E/tmessages: Caused by ").append(cause).append("\n");
+                stack = cause.getStackTrace();
+                for (int a = 0; a < stack.length; a++) {
+                    sb.append(getInstance().dateFormat.format(System.currentTimeMillis())).append(" E/tmessages: \tat ").append(stack[a]).append("\n");
                 }
-            });
+            }
+            getInstance().pendingLogs.add(new LogRequest(sb.toString()));
         } else {
             e.printStackTrace();
         }
@@ -538,30 +527,28 @@ public class FileLog {
         ensureInitied();
         e.printStackTrace();
         if (getInstance().streamWriter != null) {
-            getInstance().logQueue.postRunnable(() -> {
-                try {
-                    getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " FATAL/tmessages: " + e + "\n");
-                    StackTraceElement[] stack = e.getStackTrace();
-                    for (int a = 0; a < stack.length; a++) {
-                        getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " FATAL/tmessages: \tat " + stack[a] + "\n");
-                    }
-                    Throwable cause = e.getCause();
-                    if (cause != null) {
-                        getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: Caused by " + cause + "\n");
-                        stack = cause.getStackTrace();
-                        for (int a = 0; a < stack.length; a++) {
-                            getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: \tat " + stack[a] + "\n");
-                        }
-                    }
-                    getInstance().streamWriter.flush();
-                } catch (Exception e1) {
-                    e1.printStackTrace();
+            StringBuilder sb = new StringBuilder();
+            sb.append(getInstance().dateFormat.format(System.currentTimeMillis())).append(" FATAL/tmessages: ").append(e).append("\n");
+            StackTraceElement[] stack = e.getStackTrace();
+            for (int a = 0; a < stack.length; a++) {
+                sb.append(getInstance().dateFormat.format(System.currentTimeMillis())).append(" FATAL/tmessages: \tat ").append(stack[a]).append("\n");
+            }
+            Throwable cause = e.getCause();
+            if (cause != null) {
+                sb.append(getInstance().dateFormat.format(System.currentTimeMillis())).append(" E/tmessages: Caused by ").append(cause).append("\n");
+                stack = cause.getStackTrace();
+                for (int a = 0; a < stack.length; a++) {
+                    sb.append(getInstance().dateFormat.format(System.currentTimeMillis())).append(" E/tmessages: \tat ").append(stack[a]).append("\n");
                 }
-
-                if (BuildVars.DEBUG_PRIVATE_VERSION) {
-                    System.exit(2);
-                }
-            });
+            }
+            getInstance().pendingLogs.add(new LogRequest(sb.toString()));
+            if (BuildVars.DEBUG_PRIVATE_VERSION) {
+                // A fatal line must reach disk before the process dies — the batched writer
+                // defers writes to cut I/O, so a crash can't wait for its normal cadence.
+                // Block for this one drain, mirroring Signal Android's PersistentLogger.flush().
+                getInstance().pendingLogs.blockForFlushed();
+                System.exit(2);
+            }
         } else {
             e.printStackTrace();
             if (BuildVars.DEBUG_PRIVATE_VERSION) {
@@ -584,17 +571,7 @@ public class FileLog {
         ensureInitied();
         Log.d(tag, message);
         if (getInstance().streamWriter != null) {
-            getInstance().logQueue.postRunnable(() -> {
-                try {
-                    getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " D/tmessages: " + message + "\n");
-                    getInstance().streamWriter.flush();
-                } catch (Exception e) {
-                    e.printStackTrace();
-                    if (AndroidUtilities.isENOSPC(e)) {
-                        LaunchActivity.checkFreeDiscSpaceStatic(1);
-                    }
-                }
-            });
+            getInstance().pendingLogs.add(new LogRequest(getInstance().dateFormat.format(System.currentTimeMillis()) + " D/tmessages: " + message + "\n"));
         }
     }
 
@@ -605,14 +582,7 @@ public class FileLog {
         ensureInitied();
         Log.w(tag, message);
         if (getInstance().streamWriter != null) {
-            getInstance().logQueue.postRunnable(() -> {
-                try {
-                    getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " W/tmessages: " + message + "\n");
-                    getInstance().streamWriter.flush();
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
-            });
+            getInstance().pendingLogs.add(new LogRequest(getInstance().dateFormat.format(System.currentTimeMillis()) + " W/tmessages: " + message + "\n"));
         }
     }
 
@@ -646,5 +616,109 @@ public class FileLog {
             super(e);
         }
 
+    }
+
+    private static class LogRequest {
+        final String text;
+
+        LogRequest(String text) {
+            this.text = text;
+        }
+    }
+
+    /**
+     * Holds formatted lines that have not reached disk yet. A caller only appends; the
+     * single {@link WriteThread} drains and writes them. The drain swaps in a reusable
+     * buffer instead of allocating a fresh list every time — this method is called a lot.
+     * Ported from Signal Android's {@code PersistentLogger.LogRequests}.
+     */
+    private static class LogRequests {
+        private ArrayList<LogRequest> logs = new ArrayList<>();
+        private final Object logLock = new Object();
+
+        private boolean flushed;
+        private final Object flushedLock = new Object();
+
+        void add(LogRequest entry) {
+            synchronized (logLock) {
+                logs.add(entry);
+                logLock.notify();
+            }
+        }
+
+        ArrayList<LogRequest> blockForRequests(ArrayList<LogRequest> swapBuffer) {
+            synchronized (logLock) {
+                while (logs.isEmpty()) {
+                    try {
+                        logLock.wait();
+                    } catch (InterruptedException ignored) {
+                    }
+                }
+                ArrayList<LogRequest> result = logs;
+                logs = swapBuffer;
+                flushed = false;
+                return result;
+            }
+        }
+
+        /** Blocks until the batch that was pending when this was called has reached disk. */
+        void blockForFlushed() {
+            synchronized (flushedLock) {
+                while (!flushed) {
+                    try {
+                        flushedLock.wait();
+                    } catch (InterruptedException ignored) {
+                    }
+                }
+            }
+        }
+
+        void notifyFlushed() {
+            synchronized (flushedLock) {
+                flushed = true;
+                flushedLock.notify();
+            }
+        }
+    }
+
+    /**
+     * Drains {@link LogRequests} and writes whatever accumulated since the last drain in
+     * one pass, flushing once per batch instead of once per call (PHC-19778-style disk I/O
+     * reduction, ported from Signal Android's {@code PersistentLogger.WriteThread}). A
+     * burst of log calls — a retry loop, a flaky socket — collapses into one write+flush
+     * here instead of one each; a quiet period writes (and flushes) as soon as the next
+     * line arrives, so nothing waits on a fixed timer.
+     */
+    private static class WriteThread extends Thread {
+        private final LogRequests requests;
+        private final OutputStreamWriter writer;
+
+        WriteThread(LogRequests requests, OutputStreamWriter writer) {
+            super("tmessages-filelog-writer");
+            this.requests = requests;
+            this.writer = writer;
+            setPriority(Thread.MIN_PRIORITY);
+        }
+
+        @Override
+        public void run() {
+            ArrayList<LogRequest> buffer = new ArrayList<>();
+            while (true) {
+                buffer = requests.blockForRequests(buffer);
+                try {
+                    for (int a = 0, size = buffer.size(); a < size; a++) {
+                        writer.write(buffer.get(a).text);
+                    }
+                    writer.flush();
+                } catch (Exception e) {
+                    e.printStackTrace();
+                    if (AndroidUtilities.isENOSPC(e)) {
+                        LaunchActivity.checkFreeDiscSpaceStatic(1);
+                    }
+                }
+                buffer.clear();
+                requests.notifyFlushed();
+            }
+        }
     }
 }
