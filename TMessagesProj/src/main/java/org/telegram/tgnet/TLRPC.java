@@ -19664,6 +19664,7 @@ public class TLRPC {
 
         public void readParams(InputSerializedData stream, boolean exception) {
             flags = stream.readInt32(exception);
+            invert_media = hasFlag(flags, FLAG_3);
             message = stream.readString(exception);
             if (hasFlag(flags, FLAG_1)) {
                 entities = Vector.deserialize(stream, MessageEntity::TLdeserialize, exception);
@@ -19675,6 +19676,7 @@ public class TLRPC {
 
         public void serializeToStream(OutputSerializedData stream) {
             stream.writeInt32(constructor);
+            flags = setFlag(flags, FLAG_3, invert_media);
             stream.writeInt32(flags);
             stream.writeString(message);
             if (hasFlag(flags, FLAG_1)) {

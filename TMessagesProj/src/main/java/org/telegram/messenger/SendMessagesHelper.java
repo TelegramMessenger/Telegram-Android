@@ -10576,6 +10576,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         params2.replyQuote = quote;
                         params2.payStars = stars;
                         params2.monoForumPeer = monoForumPeerId;
+                        params2.invert_media = result.send_message.invert_media;
                         accountInstance.getSendMessagesHelper().sendMessage(params2);
                     }
                 });
