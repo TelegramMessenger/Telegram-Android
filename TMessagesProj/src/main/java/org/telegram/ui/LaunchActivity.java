@@ -1694,23 +1694,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             error = true;
                         }
                     } else {
-                        String text = intent.getStringExtra(Intent.EXTRA_TEXT);
-                        if (text == null) {
-                            CharSequence textSequence = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
-                            if (textSequence != null) {
-                                text = textSequence.toString();
-                            }
-                        }
-                        String subject = intent.getStringExtra(Intent.EXTRA_SUBJECT);
-
-                        if (!TextUtils.isEmpty(text)) {
-                            if ((text.startsWith("http://") || text.startsWith("https://")) && !TextUtils.isEmpty(subject)) {
-                                text = subject + "\n" + text;
-                            }
-                            sendingText = text;
-                        } else if (!TextUtils.isEmpty(subject)) {
-                            sendingText = subject;
-                        }
+                        sendingText = getSharedText(intent);
 
                         Parcelable parcelable = intent.getParcelableExtra(Intent.EXTRA_STREAM);
                         if (parcelable != null) {
@@ -1830,6 +1814,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             }
                         }
                         if (uris != null) {
+                            sendingText = getSharedText(intent);
                             if (type != null && (type.startsWith("image/") || type.startsWith("video/"))) {
                                 for (int a = 0; a < uris.size(); a++) {
                                     Parcelable parcelable = uris.get(a);
@@ -3507,6 +3492,24 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             }
         }
         return -1;
+    }
+
+    private static CharSequence getSharedText(Intent intent) {
+        String text = intent.getStringExtra(Intent.EXTRA_TEXT);
+        if (text == null) {
+            CharSequence textSequence = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            if (textSequence != null) {
+                text = textSequence.toString();
+            }
+        }
+        String subject = intent.getStringExtra(Intent.EXTRA_SUBJECT);
+        if (!TextUtils.isEmpty(text)) {
+            if ((text.startsWith("http://") || text.startsWith("https://")) && !TextUtils.isEmpty(subject)) {
+                text = subject + "\n" + text;
+            }
+            return text;
+        }
+        return TextUtils.isEmpty(subject) ? null : subject;
     }
 
     private void openDialogsToSend(boolean animated) {
