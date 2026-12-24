@@ -29,6 +29,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
         void onFolder(int folderId);
         void onProfile();
         void onSettings();
+        void onManageFolders();
     }
 
     private final Theme.ResourcesProvider resourcesProvider;
@@ -36,6 +37,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
     private TextView selectedItem;
     private TextView messagesItem;
     private LinearLayout folderItems;
+    private int selectedFolderId;
 
     public KyloGramNavigationRail(@NonNull Context context,
                                   Theme.ResourcesProvider resourcesProvider,
@@ -60,6 +62,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
         addGap(12);
         messagesItem = makeItem("✉", "Direct messages", true);
         messagesItem.setOnClickListener(v -> {
+            selectedFolderId = 0;
             select(messagesItem);
             listener.onMessages();
         });
@@ -83,7 +86,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
 
         TextView add = makeItem("+", "Manage folders", false);
         add.setTextSize(24);
-        add.setOnClickListener(v -> listener.onSettings());
+        add.setOnClickListener(v -> listener.onManageFolders());
         addView(add, itemParams(48));
 
         View spacer = new View(context);
@@ -119,10 +122,14 @@ public final class KyloGramNavigationRail extends LinearLayout {
             String icon = name.isEmpty() ? "•" : name.substring(0, 1).toUpperCase();
             TextView folderItem = makeItem(icon, name, false);
             folderItem.setOnClickListener(v -> {
+                selectedFolderId = folderId;
                 select(folderItem);
                 listener.onFolder(folderId);
             });
             folderItems.addView(folderItem, itemParams(48));
+            if (folderId == selectedFolderId) {
+                select(folderItem);
+            }
             shown++;
         }
     }
