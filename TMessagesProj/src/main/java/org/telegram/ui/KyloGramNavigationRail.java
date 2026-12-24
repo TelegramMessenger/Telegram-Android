@@ -36,6 +36,8 @@ public final class KyloGramNavigationRail extends LinearLayout {
     private final Listener listener;
     private TextView selectedItem;
     private TextView messagesItem;
+    private TextView brandItem;
+    private TextView sectionItem;
     private LinearLayout folderItems;
     private int selectedFolderId;
 
@@ -53,11 +55,11 @@ public final class KyloGramNavigationRail extends LinearLayout {
         setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(10), AndroidUtilities.dp(8), AndroidUtilities.dp(10));
         setBackgroundColor(surfaceColor());
 
-        TextView brand = makeItem("K", "KyloGram", true);
-        brand.setTextSize(23);
-        brand.setTypeface(AndroidUtilities.bold());
-        brand.setTextColor(accentColor());
-        addView(brand, itemParams(52));
+        brandItem = makeItem("K", "KyloGram", true);
+        brandItem.setTextSize(23);
+        brandItem.setTypeface(AndroidUtilities.bold());
+        brandItem.setTextColor(accentColor());
+        addView(brandItem, itemParams(52));
         
         addGap(12);
         messagesItem = makeItem("✉", "Direct messages", true);
@@ -71,13 +73,13 @@ public final class KyloGramNavigationRail extends LinearLayout {
         select(messagesItem);
 
         addGap(12);
-        TextView section = new TextView(context);
-        section.setText("SERVERS");
-        section.setTextSize(9);
-        section.setTypeface(AndroidUtilities.bold());
-        section.setTextColor(mutedColor());
-        section.setGravity(Gravity.CENTER);
-        addView(section, itemParams(24));
+        sectionItem = new TextView(context);
+        sectionItem.setText("SERVERS");
+        sectionItem.setTextSize(9);
+        sectionItem.setTypeface(AndroidUtilities.bold());
+        sectionItem.setTextColor(mutedColor());
+        sectionItem.setGravity(Gravity.CENTER);
+        addView(sectionItem, itemParams(24));
 
         folderItems = new LinearLayout(context);
         folderItems.setOrientation(VERTICAL);
@@ -137,6 +139,26 @@ public final class KyloGramNavigationRail extends LinearLayout {
         if (selectedFolderId != 0 && !selectedFolderFound) {
             selectedFolderId = 0;
             select(messagesItem);
+        }
+    }
+
+    public void updateColors() {
+        setBackgroundColor(surfaceColor());
+        brandItem.setTextColor(accentColor());
+        sectionItem.setTextColor(mutedColor());
+        messagesItem.setTextColor(textColor());
+        messagesItem.setBackground(roundRect(15, Color.TRANSPARENT));
+        for (int i = 0; i < folderItems.getChildCount(); i++) {
+            View child = folderItems.getChildAt(i);
+            if (child instanceof TextView) {
+                TextView item = (TextView) child;
+                item.setTextColor(textColor());
+                item.setBackground(roundRect(15, Color.TRANSPARENT));
+            }
+        }
+        if (selectedItem != null) {
+            selectedItem.setTextColor(Color.WHITE);
+            selectedItem.setBackground(roundRect(15, accentColor()));
         }
     }
 
