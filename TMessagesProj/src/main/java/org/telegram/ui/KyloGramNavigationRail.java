@@ -67,7 +67,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
 
         addGap(12);
         TextView section = new TextView(context);
-        section.setText("HUBS");
+        section.setText("SERVERS");
         section.setTextSize(9);
         section.setTypeface(AndroidUtilities.bold());
         section.setTextColor(mutedColor());
@@ -159,7 +159,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
     }
 
     private int surfaceColor() {
-        return Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider);
+        return Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
     }
 
     private int textColor() {
