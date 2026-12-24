@@ -52,6 +52,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
     private LinearLayout folderItems;
     private LinearLayout spaceItems;
     private int selectedFolderId;
+    private long selectedDialogId;
 
     public KyloGramNavigationRail(@NonNull Context context,
                                   Theme.ResourcesProvider resourcesProvider,
@@ -182,10 +183,14 @@ public final class KyloGramNavigationRail extends LinearLayout {
                 listener.onDialog(dialog.id);
             });
             folderItems.addView(spaceItem, itemParams(48));
+            if (selectedDialogId == dialog.id) {
+                select(spaceItem);
+            }
         }
     }
 
     public void setSelectedDialog(long dialogId) {
+        selectedDialogId = dialogId;
         if (folderItems == null) {
             return;
         }
@@ -211,6 +216,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
     public void setSelectedFolder(int folderId) {
         selectedFolderId = Math.max(0, folderId);
         if (selectedFolderId == 0) {
+            selectedDialogId = 0;
             select(messagesItem);
             return;
         }
