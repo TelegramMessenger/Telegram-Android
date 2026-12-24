@@ -74,7 +74,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
 
         addGap(12);
         sectionItem = new TextView(context);
-        sectionItem.setText("SERVERS");
+        sectionItem.setText("SPACES");
         sectionItem.setTextSize(9);
         sectionItem.setTypeface(AndroidUtilities.bold());
         sectionItem.setTextColor(mutedColor());
@@ -113,6 +113,9 @@ public final class KyloGramNavigationRail extends LinearLayout {
             return;
         }
         folderItems.removeAllViews();
+        if (folders == null) {
+            folders = new ArrayList<>();
+        }
         int shown = 0;
         boolean selectedFolderFound = false;
         for (int i = 0; i < folders.size() && shown < 7; i++) {
@@ -124,6 +127,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
             String name = folder.name == null ? "•" : folder.name.toString().trim();
             String icon = name.isEmpty() ? "•" : name.substring(0, 1).toUpperCase();
             TextView folderItem = makeItem(icon, name, false);
+            folderItem.setTextSize(18);
             folderItem.setOnClickListener(v -> {
                 selectedFolderId = folderId;
                 select(folderItem);
@@ -195,7 +199,8 @@ public final class KyloGramNavigationRail extends LinearLayout {
         view.setGravity(Gravity.CENTER);
         view.setTextColor(brand ? accentColor() : textColor());
         view.setContentDescription(description);
-        view.setBackground(roundRect(brand ? 17 : 15, brand ? accentColor() & 0x22ffffff | 0x22000000 : Color.TRANSPARENT));
+        view.setBackground(roundRect(brand ? 17 : 15, brand ? 0x18E53945 : Color.TRANSPARENT));
+        view.setIncludeFontPadding(false);
         view.setFocusable(true);
         view.setClickable(true);
         return view;
@@ -209,6 +214,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
         selectedItem = view;
         view.setTextColor(Color.WHITE);
         view.setBackground(roundRect(15, accentColor()));
+        view.setElevation(AndroidUtilities.dp(3));
     }
 
     private GradientDrawable roundRect(int radius, int color) {
