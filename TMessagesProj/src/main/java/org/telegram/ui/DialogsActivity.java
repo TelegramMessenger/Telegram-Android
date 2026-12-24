@@ -6769,7 +6769,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
      * click path used by the dialogs list, preserving forum/community checks.
      */
     public boolean openDialogFromNavigation(long dialogId, INavigationLayout destination) {
-        if (dialogId == 0 || destination == null || getParentActivity() == null) {
+        return openDialogFromNavigation(dialogId, destination, this);
+    }
+
+    public boolean openDialogFromNavigation(long dialogId, INavigationLayout destination, BaseFragment accessFragment) {
+        if (dialogId == 0 || destination == null || accessFragment == null) {
             return false;
         }
         Bundle args = new Bundle();
@@ -6780,7 +6784,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else {
             args.putLong("chat_id", -dialogId);
         }
-        if (!getMessagesController().checkCanOpenChat(args, this)) {
+        if (!getMessagesController().checkCanOpenChat(args, accessFragment)) {
             return false;
         }
         TLRPC.Chat chat = DialogObject.isChatDialog(dialogId) ? getMessagesController().getChat(-dialogId) : null;
