@@ -18,6 +18,10 @@ import org.telegram.ui.Components.BackupImageView;
 /** Persistent account identity bar inspired by Discord's mobile You Bar, styled for KyloGram. */
 public final class KyloGramUserBar extends LinearLayout {
 
+    private final BackupImageView avatar;
+    private final TextView displayName;
+    private final TextView username;
+
     public KyloGramUserBar(@NonNull Context context,
                            Theme.ResourcesProvider resourcesProvider,
                            TLRPC.User user,
@@ -38,7 +42,7 @@ public final class KyloGramUserBar extends LinearLayout {
         setFocusable(true);
         setOnClickListener(v -> onProfile.run());
 
-        BackupImageView avatar = new BackupImageView(context);
+        avatar = new BackupImageView(context);
         avatar.setRoundRadius(AndroidUtilities.dp(22));
         AvatarDrawable avatarDrawable = new AvatarDrawable(user);
         avatar.setForUserOrChat(user, avatarDrawable);
@@ -52,7 +56,7 @@ public final class KyloGramUserBar extends LinearLayout {
         identityParams.rightMargin = AndroidUtilities.dp(8);
         addView(identity, identityParams);
 
-        TextView displayName = new TextView(context);
+        displayName = new TextView(context);
         displayName.setText(user == null ? "KyloGram user" : UserObject.getUserName(user));
         displayName.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
         displayName.setTextSize(15);
@@ -61,7 +65,7 @@ public final class KyloGramUserBar extends LinearLayout {
         displayName.setEllipsize(android.text.TextUtils.TruncateAt.END);
         identity.addView(displayName, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
-        TextView username = new TextView(context);
+        username = new TextView(context);
         username.setText(user != null && user.username != null && !user.username.isEmpty() ? "@" + user.username : "Personal account");
         username.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
         username.setTextSize(12);
@@ -78,6 +82,12 @@ public final class KyloGramUserBar extends LinearLayout {
         settings.setBackground(makeCircle(0x14E53945));
         settings.setOnClickListener(v -> onSettings.run());
         addView(settings, new LayoutParams(AndroidUtilities.dp(42), AndroidUtilities.dp(42)));
+    }
+
+    public void updateUser(TLRPC.User user) {
+        displayName.setText(user == null ? "KyloGram user" : UserObject.getUserName(user));
+        username.setText(user != null && user.username != null && !user.username.isEmpty() ? "@" + user.username : "Personal account");
+        avatar.setForUserOrChat(user, new AvatarDrawable(user));
     }
 
     private GradientDrawable makeCircle(int color) {
