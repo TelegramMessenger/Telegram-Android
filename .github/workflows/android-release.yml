@@ -38,15 +38,18 @@ jobs:
         with:
           packages: 'platform-tools'
 
+      - name: Resolve Android SDK path
+        id: android-sdk-path
+        run: echo "path=$ANDROID_HOME" >> "$GITHUB_OUTPUT"
       - name: Cache Android SDK components
         uses: actions/cache@v4
         with:
           path: |
-            ${{ env.ANDROID_HOME }}/platforms/android-36
-            ${{ env.ANDROID_HOME }}/build-tools/36.0.0
-            ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
-            ${{ env.ANDROID_HOME }}/cmake/3.22.1
-            ${{ env.ANDROID_HOME }}/licenses
+            ${{ steps.android-sdk-path.outputs.path }}/platforms/android-36
+            ${{ steps.android-sdk-path.outputs.path }}/build-tools/36.0.0
+            ${{ steps.android-sdk-path.outputs.path }}/ndk/27.2.12479018
+            ${{ steps.android-sdk-path.outputs.path }}/cmake/3.22.1
+            ${{ steps.android-sdk-path.outputs.path }}/licenses
           key: android-sdk-ubuntu24-api36-bt36-ndk27.2-cmake3.22-v1
 
       - name: Install missing Android build dependencies
