@@ -2960,6 +2960,7 @@ public class ChatActivity extends BaseFragment implements
             .add(NotificationCenter.loadingMessagesFailed)
             .add(NotificationCenter.didUpdateConnectionState)
             .add(NotificationCenter.updateInterfaces)
+            .add(NotificationCenter.dialogFiltersUpdated)
             .add(NotificationCenter.updateDefaultSendAsPeer)
             .add(NotificationCenter.userIsPremiumBlockedUpadted)
             .add(NotificationCenter.didLoadSendAsPeers)
@@ -21890,6 +21891,9 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void didReceivedNotification(int id, int account, final Object... args) {
+        if (id == NotificationCenter.dialogFiltersUpdated && kyloGramNavigationRail != null) {
+            kyloGramNavigationRail.updateFolders(getMessagesController().getDialogFilters());
+        }
         if (id == NotificationCenter.messagesDidLoad) {
             didReceivedNotification_messagesDidLoad(id, account, args);
         } else {
@@ -25601,6 +25605,9 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
         } else if (id == NotificationCenter.needSetDayNightTheme) {
+            if (kyloGramNavigationRail != null) {
+                kyloGramNavigationRail.updateColors();
+            }
             Theme.ThemeInfo theme = (Theme.ThemeInfo) args[0];
             if (theme != null) {
                 if (chatThemeBottomSheet != null) {
