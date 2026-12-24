@@ -525,6 +525,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private int undoViewIndex;
     private UndoView[] undoView = new UndoView[2];
     private FilterTabsView filterTabsView;
+    private KyloGramNavigationRail kyloGramNavigationRail;
+    private static final int KYLOGRAM_RAIL_WIDTH_DP = 72;
     private boolean askingForPermissions;
     private int searchViewPagerIndex;
     @Nullable
@@ -1136,23 +1138,30 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 layoutParams.height = ActionBar.getCurrentActionBarHeight();
             }
 
-            measureChildWithMargins(actionBar, widthMeasureSpec, 0, heightMeasureSpec, 0);
+            final int railWidth = kyloGramNavigationRail != null ? dp(KYLOGRAM_RAIL_WIDTH_DP) : 0;
+            final int contentWidth = Math.max(dp(180), widthSize - railWidth);
+            final int contentWidthSpec = View.MeasureSpec.makeMeasureSpec(contentWidth, View.MeasureSpec.EXACTLY);
+            if (railWidth > 0) {
+                kyloGramNavigationRail.measure(View.MeasureSpec.makeMeasureSpec(railWidth, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(heightSize, View.MeasureSpec.EXACTLY));
+            }
+            FrameLayout.LayoutParams actionBarParams = (FrameLayout.LayoutParams) actionBar.getLayoutParams();
+            actionBarParams.width = contentWidth;
+            measureChildWithMargins(actionBar, contentWidthSpec, 0, heightMeasureSpec, 0);
 
             int keyboardSize = measureKeyboardHeight();
             int childCount = getChildCount();
 
             for (int i = 0; i < childCount; i++) {
                 View child = getChildAt(i);
-                if (child == null || child.getVisibility() == GONE || child == actionBar) {
+                if (child == null || child.getVisibility() == GONE || child == actionBar || child == kyloGramNavigationRail) {
                     continue;
                 }
                 if (child instanceof DatabaseMigrationHint) {
-                    int contentWidthSpec = View.MeasureSpec.makeMeasureSpec(widthSize, View.MeasureSpec.EXACTLY);
                     int h = View.MeasureSpec.getSize(heightMeasureSpec);
                     int contentHeightSpec = View.MeasureSpec.makeMeasureSpec(Math.max(dp(10), h + dp(2) - actionBar.getMeasuredHeight()), View.MeasureSpec.EXACTLY);
                     child.measure(contentWidthSpec, contentHeightSpec);
                 } else if (child instanceof ViewPage) {
-                    int contentWidthSpec = View.MeasureSpec.makeMeasureSpec(widthSize, View.MeasureSpec.EXACTLY);
                     int h = heightSize + dp(2);
                     if (rightSlidingDialogContainer.hasFragment()) {
                         if (canShowFilterTabsView) {
@@ -1175,7 +1184,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 } else if (child == searchViewPager) {
                     searchViewPager.setTranslationY(searchViewPagerTranslationY);
                     searchViewPager.postsSearchContainer.setKeyboardHeight(keyboardSize);
-                    final int contentWidthSpec = MeasureSpec.makeMeasureSpec(widthSize, View.MeasureSpec.EXACTLY);
                     final int h = MeasureSpec.getSize(heightMeasureSpec) + dp(ADDITIONAL_LIST_HEIGHT_DP);
                     final int contentHeightSpec = MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY);
                     checkUi_searchPagesPaddings(true);
@@ -1185,21 +1193,21 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 } else if (commentView != null && commentView.isPopupView(child)) {
                     if (AndroidUtilities.isInMultiwindow) {
                         if (AndroidUtilities.isTablet()) {
-                            child.measure(View.MeasureSpec.makeMeasureSpec(widthSize, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(Math.min(dp(320), heightSize - AndroidUtilities.statusBarHeight + getPaddingTop()), View.MeasureSpec.EXACTLY));
+                            child.measure(contentWidthSpec, View.MeasureSpec.makeMeasureSpec(Math.min(dp(320), heightSize - AndroidUtilities.statusBarHeight + getPaddingTop()), View.MeasureSpec.EXACTLY));
                         } else {
-                            child.measure(View.MeasureSpec.makeMeasureSpec(widthSize, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(heightSize - AndroidUtilities.statusBarHeight + getPaddingTop(), View.MeasureSpec.EXACTLY));
+                            child.measure(contentWidthSpec, View.MeasureSpec.makeMeasureSpec(heightSize - AndroidUtilities.statusBarHeight + getPaddingTop(), View.MeasureSpec.EXACTLY));
                         }
                     } else {
-                        child.measure(View.MeasureSpec.makeMeasureSpec(widthSize, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(child.getLayoutParams().height, View.MeasureSpec.EXACTLY));
+                        child.measure(contentWidthSpec, View.MeasureSpec.makeMeasureSpec(child.getLayoutParams().height, View.MeasureSpec.EXACTLY));
                     }
                 } else if (child == rightSlidingDialogContainer) {
                     int h = View.MeasureSpec.getSize(heightMeasureSpec);
                     int transitionPadding = ((isSlideBackTransition) ? (int) (h * 0.05f) : 0);
                     h += transitionPadding;
                     rightSlidingDialogContainer.setTransitionPaddingBottom(transitionPadding);
-                    child.measure(widthMeasureSpec, View.MeasureSpec.makeMeasureSpec(Math.max(dp(10), h), View.MeasureSpec.EXACTLY));
+                    child.measure(contentWidthSpec, View.MeasureSpec.makeMeasureSpec(Math.max(dp(10), h), View.MeasureSpec.EXACTLY));
                 } else {
-                    measureChildWithMargins(child, widthMeasureSpec, 0, heightMeasureSpec, 0);
+                    measureChildWithMargins(child, contentWidthSpec, 0, heightMeasureSpec, 0);
                 }
             }
 
@@ -1222,12 +1230,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             int keyboardSize = measureKeyboardHeight();
             setBottomClip(paddingBottom);
 
-            final int W = getMeasuredWidth();
+            final int railWidth = kyloGramNavigationRail != null ? dp(KYLOGRAM_RAIL_WIDTH_DP) : 0;
+            final int W = getMeasuredWidth() - railWidth;
             final int H = getMeasuredHeight();
 
             for (int i = 0; i < count; i++) {
                 final View child = getChildAt(i);
                 if (child == null || child.getVisibility() == GONE) {
+                    continue;
+                }
+                if (child == kyloGramNavigationRail) {
+                    child.layout(0, 0, child.getMeasuredWidth(), child.getMeasuredHeight());
                     continue;
                 }
                 final FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) child.getLayoutParams();
@@ -1304,6 +1317,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 } else if (dialogStoriesCell != null && dialogStoriesCell.getPremiumHint() == child) {
                     continue;
                 }
+                childLeft += railWidth;
                 child.layout(childLeft, childTop, childLeft + width, childTop + height);
             }
 
@@ -3126,6 +3140,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         wasDrawn = false;
         pacmanAnimation = null;
         filterTabsView = null;
+        kyloGramNavigationRail = null;
         selectedDialogs.clear();
 
         maximumVelocity = ViewConfiguration.get(context).getScaledMaximumFlingVelocity();
@@ -3997,8 +4012,35 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         });
 
+
         ContentView contentView = new ContentView(context);
         fragmentView = contentView;
+        if (initialDialogsType == DIALOGS_TYPE_DEFAULT && !onlySelect && folderId == 0 && communityId == 0) {
+            TLRPC.User currentUser = getUserConfig().getCurrentUser();
+            kyloGramNavigationRail = new KyloGramNavigationRail(context, resourceProvider,
+                    getMessagesController().getDialogFilters(),
+                    currentUser == null ? "KyloGram user" : UserObject.getUserName(currentUser),
+                    currentUser == null ? "" : currentUser.username,
+                    new KyloGramNavigationRail.Listener() {
+                        @Override
+                        public void onMessages() { selectKyloGramFolder(0); }
+                        @Override
+                        public void onFolder(int folderId) { selectKyloGramFolder(folderId); }
+                        @Override
+                        public void onProfile() {
+                            android.os.Bundle args = new android.os.Bundle();
+                            args.putLong("user_id", getUserConfig().getClientUserId());
+                            args.putBoolean("my_profile", true);
+                            presentFragment(new ProfileActivity(args, null));
+                        }
+                        @Override
+                        public void onSettings() { presentFragment(new SettingsActivity()); }
+                        @Override
+                        public void onManageFolders() { presentFragment(new FilterCreateActivity(null, false)); }
+                    });
+            contentView.addView(kyloGramNavigationRail,
+                    new FrameLayout.LayoutParams(dp(KYLOGRAM_RAIL_WIDTH_DP), LayoutParams.MATCH_PARENT, Gravity.LEFT | Gravity.TOP));
+        }
 
         final PointF tmpPoint = new PointF();
         iBlur3Capture = (canvas, position) -> {
@@ -6788,6 +6830,36 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             filterTabsView.scrollToTab(tab, index);
         } else {
             filterTabsView.selectLastTab();
+        }
+    }
+
+
+    private void selectKyloGramFolder(int folderIndex) {
+        if (viewPages == null || viewPages.length == 0 || filterTabsView == null || searching) {
+            return;
+        }
+        ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
+        if (folderIndex < 0 || folderIndex >= filters.size()) {
+            return;
+        }
+        MessagesController.DialogFilter filter = filters.get(folderIndex);
+        if (filter.locked) {
+            filterTabsView.shakeLock(folderIndex);
+            showDialog(new LimitReachedBottomSheet(this, getParentActivity(), LimitReachedBottomSheet.TYPE_FOLDERS, currentAccount, null));
+            return;
+        }
+        for (int i = 0; i < viewPages.length; i++) {
+            viewPages[i].selectedType = folderIndex;
+            if (i > 0) {
+                viewPages[i].setVisibility(View.GONE);
+            }
+        }
+        filterTabsView.selectTabWithId(folderIndex, 0f);
+        switchToCurrentSelectedMode(false);
+        updateUnreadOnlyBanner(folderIndex, true);
+        if (kyloGramNavigationRail != null) {
+            kyloGramNavigationRail.updateFolders(filters);
+            kyloGramNavigationRail.setSelectedFolder(folderIndex);
         }
     }
 
