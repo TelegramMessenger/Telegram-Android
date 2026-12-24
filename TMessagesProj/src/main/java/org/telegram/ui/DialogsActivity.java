@@ -1297,7 +1297,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         childTop += dp(DialogStoriesCell.HEIGHT_IN_DP);
                     }
                     if (child == dialogStoriesCell && dialogStoriesCell.getPremiumHint() != null) {
-                        dialogStoriesCell.getPremiumHint().layout(childLeft, childTop - dp(24 + 8 + 22) + height, childLeft + width, childTop - dp(24 + 8 + 22) + height + dialogStoriesCell.getPremiumHint().getMeasuredHeight());
+                        dialogStoriesCell.getPremiumHint().layout(childLeft + railWidth, childTop - dp(24 + 8 + 22) + height, childLeft + railWidth + width, childTop - dp(24 + 8 + 22) + height + dialogStoriesCell.getPremiumHint().getMeasuredHeight());
                     }
                     if (child == searchTabsAndFiltersLayout) {
                         // childTop -= dp(4);
