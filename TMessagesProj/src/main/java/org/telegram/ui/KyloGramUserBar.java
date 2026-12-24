@@ -90,6 +90,16 @@ public final class KyloGramUserBar extends LinearLayout {
         avatar.setForUserOrChat(user, new AvatarDrawable(user));
     }
 
+    public void updateColors(Theme.ResourcesProvider resourcesProvider) {
+        GradientDrawable surface = new GradientDrawable();
+        surface.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+        surface.setCornerRadius(AndroidUtilities.dp(18));
+        surface.setStroke(AndroidUtilities.dp(1), 0x22E53945);
+        setBackground(surface);
+        displayName.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+        username.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
+    }
+
     private GradientDrawable makeCircle(int color) {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setColor(color);
