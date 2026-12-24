@@ -144,21 +144,36 @@ public final class KyloGramNavigationRail extends LinearLayout {
 
     public void updateColors() {
         setBackgroundColor(surfaceColor());
-        brandItem.setTextColor(accentColor());
-        sectionItem.setTextColor(mutedColor());
-        messagesItem.setTextColor(textColor());
-        messagesItem.setBackground(roundRect(15, Color.TRANSPARENT));
-        for (int i = 0; i < folderItems.getChildCount(); i++) {
-            View child = folderItems.getChildAt(i);
-            if (child instanceof TextView) {
-                TextView item = (TextView) child;
+        for (int i = 0; i < getChildCount(); i++) {
+            View child = getChildAt(i);
+            if (!(child instanceof TextView)) {
+                continue;
+            }
+            TextView item = (TextView) child;
+            if (item == brandItem) {
+                item.setTextColor(accentColor());
+            } else if (item == sectionItem) {
+                item.setTextColor(mutedColor());
+            } else if (item == selectedItem) {
+                item.setTextColor(Color.WHITE);
+                item.setBackground(roundRect(15, accentColor()));
+            } else {
                 item.setTextColor(textColor());
                 item.setBackground(roundRect(15, Color.TRANSPARENT));
             }
         }
-        if (selectedItem != null) {
-            selectedItem.setTextColor(Color.WHITE);
-            selectedItem.setBackground(roundRect(15, accentColor()));
+        for (int i = 0; i < folderItems.getChildCount(); i++) {
+            View child = folderItems.getChildAt(i);
+            if (child instanceof TextView) {
+                TextView item = (TextView) child;
+                if (item == selectedItem) {
+                    item.setTextColor(Color.WHITE);
+                    item.setBackground(roundRect(15, accentColor()));
+                } else {
+                    item.setTextColor(textColor());
+                    item.setBackground(roundRect(15, Color.TRANSPARENT));
+                }
+            }
         }
     }
 
