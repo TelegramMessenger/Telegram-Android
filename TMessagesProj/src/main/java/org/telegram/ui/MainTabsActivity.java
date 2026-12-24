@@ -496,12 +496,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         pagerParams.leftMargin = dp(72);
         viewPager.setLayoutParams(pagerParams);
 
+        TLRPC.User kyloCurrentUser = UserConfig.getInstance(currentAccount).getCurrentUser();
         kyloGramNavigationRail = new KyloGramNavigationRail(
                 context,
                 resourceProvider,
                 getMessagesController().getDialogFilters() == null
                         ? new java.util.ArrayList<>()
                         : getMessagesController().getDialogFilters(),
+                kyloCurrentUser != null ? UserObject.getUserName(kyloCurrentUser) : "Profile",
+                kyloCurrentUser != null ? kyloCurrentUser.username : null,
                 new KyloGramNavigationRail.Listener() {
                     @Override
                     public void onMessages() {
