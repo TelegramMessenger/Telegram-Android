@@ -23,6 +23,7 @@ public final class KyloGramUserBar extends LinearLayout {
     private final BackupImageView avatar;
     private final TextView displayName;
     private final TextView username;
+    private final View onlineIndicator;
 
     public KyloGramUserBar(@NonNull Context context,
                            Theme.ResourcesProvider resourcesProvider,
@@ -55,10 +56,10 @@ public final class KyloGramUserBar extends LinearLayout {
         avatarContainer.addView(avatar, new FrameLayout.LayoutParams(
                 AndroidUtilities.dp(44), AndroidUtilities.dp(44), Gravity.TOP | Gravity.LEFT));
 
-        View onlineIndicator = new View(context);
+        onlineIndicator = new View(context);
         GradientDrawable onlineDot = new GradientDrawable();
         onlineDot.setShape(GradientDrawable.OVAL);
-        onlineDot.setColor(0xFF35B879);
+        onlineDot.setColor(isOnline(user) ? 0xFF35B879 : 0xFF858B94);
         onlineDot.setStroke(AndroidUtilities.dp(2), Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
         onlineIndicator.setBackground(onlineDot);
         FrameLayout.LayoutParams onlineParams = new FrameLayout.LayoutParams(
@@ -105,6 +106,11 @@ public final class KyloGramUserBar extends LinearLayout {
         displayName.setText(user == null ? "KyloGram user" : UserObject.getUserName(user));
         username.setText(user != null && user.username != null && !user.username.isEmpty() ? "@" + user.username : "Personal account");
         avatar.setForUserOrChat(user, new AvatarDrawable(user));
+        GradientDrawable statusDot = new GradientDrawable();
+        statusDot.setShape(GradientDrawable.OVAL);
+        statusDot.setColor(isOnline(user) ? 0xFF35B879 : 0xFF858B94);
+        statusDot.setStroke(AndroidUtilities.dp(2), Theme.getColor(Theme.key_windowBackgroundWhite));
+        onlineIndicator.setBackground(statusDot);
     }
 
     public void updateColors(Theme.ResourcesProvider resourcesProvider) {
@@ -115,6 +121,11 @@ public final class KyloGramUserBar extends LinearLayout {
         setBackground(surface);
         displayName.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
         username.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
+    }
+
+    private boolean isOnline(TLRPC.User user) {
+        return user != null && user.status != null
+                && user.status.expires > (int) (System.currentTimeMillis() / 1000L);
     }
 
     private GradientDrawable makeCircle(int color) {
