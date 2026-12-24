@@ -185,6 +185,20 @@ public final class KyloGramNavigationRail extends LinearLayout {
         }
     }
 
+    public void setSelectedDialog(long dialogId) {
+        if (folderItems == null) {
+            return;
+        }
+        for (int i = 0; i < folderItems.getChildCount(); i++) {
+            View child = folderItems.getChildAt(i);
+            Object tag = child.getTag();
+            if (tag instanceof Long && ((Long) tag) == dialogId) {
+                select(child);
+                return;
+            }
+        }
+    }
+
     public void updateProfile(TLRPC.User user) {
         if (profileAvatar != null) {
             profileAvatar.setForUserOrChat(user, new AvatarDrawable(user));
