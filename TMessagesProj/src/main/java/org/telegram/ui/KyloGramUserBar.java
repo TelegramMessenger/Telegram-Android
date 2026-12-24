@@ -3,6 +3,8 @@ package org.telegram.ui;
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -42,11 +44,26 @@ public final class KyloGramUserBar extends LinearLayout {
         setFocusable(true);
         setOnClickListener(v -> onProfile.run());
 
+        FrameLayout avatarContainer = new FrameLayout(context);
+        LayoutParams avatarContainerParams = new LayoutParams(AndroidUtilities.dp(46), AndroidUtilities.dp(46));
+        addView(avatarContainer, avatarContainerParams);
+
         avatar = new BackupImageView(context);
         avatar.setRoundRadius(AndroidUtilities.dp(22));
         AvatarDrawable avatarDrawable = new AvatarDrawable(user);
         avatar.setForUserOrChat(user, avatarDrawable);
-        addView(avatar, new LayoutParams(AndroidUtilities.dp(44), AndroidUtilities.dp(44)));
+        avatarContainer.addView(avatar, new FrameLayout.LayoutParams(
+                AndroidUtilities.dp(44), AndroidUtilities.dp(44), Gravity.TOP | Gravity.LEFT));
+
+        View onlineIndicator = new View(context);
+        GradientDrawable onlineDot = new GradientDrawable();
+        onlineDot.setShape(GradientDrawable.OVAL);
+        onlineDot.setColor(0xFF35B879);
+        onlineDot.setStroke(AndroidUtilities.dp(2), Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+        onlineIndicator.setBackground(onlineDot);
+        FrameLayout.LayoutParams onlineParams = new FrameLayout.LayoutParams(
+                AndroidUtilities.dp(13), AndroidUtilities.dp(13), Gravity.RIGHT | Gravity.BOTTOM);
+        avatarContainer.addView(onlineIndicator, onlineParams);
 
         LinearLayout identity = new LinearLayout(context);
         identity.setOrientation(VERTICAL);
