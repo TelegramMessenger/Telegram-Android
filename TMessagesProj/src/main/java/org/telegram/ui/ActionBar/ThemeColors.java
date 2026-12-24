@@ -25,7 +25,7 @@ public class ThemeColors {
         defaultColors[key_dialogBackgroundGray] = 0xfff0f0f0;
         defaultColors[key_dialogTextBlack] = DEFAULT_BLACK_TEXT;
         defaultColors[key_dialogTextLink] = TELEGRAM_COLOR_TEXT;
-        defaultColors[key_dialogLinkSelection] = 0x3362a9e3;
+        defaultColors[key_dialogLinkSelection] = 0x33e53945;
         defaultColors[key_dialogTextBlue] = TELEGRAM_COLOR;
         defaultColors[key_dialogTextBlue2] = TELEGRAM_COLOR;
         defaultColors[key_dialogTextBlue4] = TELEGRAM_COLOR;
@@ -45,7 +45,7 @@ public class ThemeColors {
         defaultColors[key_dialogCheckboxSquareDisabled] = 0xffb0b0b0;
         defaultColors[key_dialogRadioBackground] = 0xffb3b3b3;
         defaultColors[key_dialogRadioBackgroundChecked] = TELEGRAM_COLOR;
-        defaultColors[key_dialogLineProgress] = 0xff527da3;
+        defaultColors[key_dialogLineProgress] = TELEGRAM_COLOR;
         defaultColors[key_dialogLineProgressBackground] = 0xffdbdbdb;
         defaultColors[key_dialogButton] = TELEGRAM_COLOR_TEXT;
         defaultColors[key_dialogButtonSelector] = 0x0f000000;
@@ -119,7 +119,7 @@ public class ThemeColors {
         defaultColors[key_switchTrackBlueThumb] = 0xffffffff;
         defaultColors[key_switchTrackBlueThumbChecked] = 0xffffffff;
         defaultColors[key_switchTrackBlueSelector] = 0x17404a53;
-        defaultColors[key_switchTrackBlueSelectorChecked] = 0x21024781;
+        defaultColors[key_switchTrackBlueSelectorChecked] = 0x21e53945;
         defaultColors[key_switch2Track] = 0xfff57e7e;
         defaultColors[key_switch2TrackChecked] = TELEGRAM_COLOR;
         defaultColors[key_checkboxSquareBackground] = TELEGRAM_COLOR;
