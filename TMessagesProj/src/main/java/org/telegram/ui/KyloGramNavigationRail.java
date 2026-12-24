@@ -46,7 +46,8 @@ public final class KyloGramNavigationRail extends LinearLayout {
     private TextView messagesItem;
     private TextView brandItem;
     private TextView sectionItem;
-    private TextView profileItem;
+    private FrameLayout profileItem;
+    private BackupImageView profileAvatar;
     private TextView settingsItem;
     private LinearLayout folderItems;
     private LinearLayout spaceItems;
@@ -113,14 +114,24 @@ public final class KyloGramNavigationRail extends LinearLayout {
         add.setOnClickListener(v -> listener.onManageFolders());
         addView(add, itemParams(48));
 
-        profileItem = makeItem("●", "Your profile: " + (profileName == null ? "Profile" : profileName)
-                + (username == null || username.isEmpty() ? "" : " @" + username), false);
-        profileItem.setTextSize(20);
+        profileItem = new FrameLayout(context);
+        profileItem.setFocusable(true);
+        profileItem.setClickable(true);
+        profileAvatar = new BackupImageView(context);
+        profileAvatar.setRoundRadius(AndroidUtilities.dp(19));
+        TLRPC.User currentUser = UserConfig.getInstance(UserConfig.selectedAccount).getCurrentUser();
+        AvatarDrawable profileDrawable = new AvatarDrawable(currentUser);
+        profileAvatar.setForUserOrChat(currentUser, profileDrawable);
+        profileItem.addView(profileAvatar, new FrameLayout.LayoutParams(
+                AndroidUtilities.dp(40), AndroidUtilities.dp(40), Gravity.CENTER));
+        profileItem.setContentDescription("Your profile: " + (profileName == null ? "Profile" : profileName)
+                + (username == null || username.isEmpty() ? "" : " @" + username));
+        profileItem.setBackground(roundRect(15, Color.TRANSPARENT));
         profileItem.setOnClickListener(v -> {
             select(profileItem);
             listener.onProfile();
         });
-        addView(profileItem, itemParams(62));
+        addView(profileItem, itemParams(48));
 
         settingsItem = makeItem("⚙", "App settings", false);
         settingsItem.setOnClickListener(v -> {
@@ -174,6 +185,15 @@ public final class KyloGramNavigationRail extends LinearLayout {
         }
     }
 
+    public void updateProfile(TLRPC.User user) {
+        if (profileAvatar != null) {
+            profileAvatar.setForUserOrChat(user, new AvatarDrawable(user));
+            String name = user == null ? "Profile" : org.telegram.messenger.UserObject.getUserName(user);
+            String handle = user != null && user.username != null && !user.username.isEmpty() ? " @" + user.username : "";
+            profileItem.setContentDescription("Your profile: " + name + handle);
+        }
+    }
+
     public void setSelectedFolder(int folderId) {
         selectedFolderId = Math.max(0, folderId);
         if (selectedFolderId == 0) {
@@ -202,6 +222,8 @@ public final class KyloGramNavigationRail extends LinearLayout {
                 ((TextView) child).setTextColor(mutedColor());
             } else if (child == selectedItem) {
                 child.setBackground(roundRect(15, accentColor()));
+            } else if (child == profileItem) {
+                child.setBackground(roundRect(15, Color.TRANSPARENT));
             } else if (child instanceof TextView) {
                 ((TextView) child).setTextColor(textColor());
                 child.setBackground(roundRect(15, Color.TRANSPARENT));
