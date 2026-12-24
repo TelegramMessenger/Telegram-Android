@@ -55,14 +55,15 @@ public final class KyloGramNavigationRail extends LinearLayout {
         setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(10), AndroidUtilities.dp(8), AndroidUtilities.dp(10));
         setBackgroundColor(surfaceColor());
 
-        brandItem = makeItem("K", "KyloGram", true);
-        brandItem.setTextSize(23);
+        brandItem = makeItem("KYLOGRAM", "KyloGram home", true);
+        brandItem.setTextSize(10.5f);
         brandItem.setTypeface(AndroidUtilities.bold());
         brandItem.setTextColor(accentColor());
-        addView(brandItem, itemParams(52));
+        addView(brandItem, itemParams(38));
         
         addGap(12);
-        messagesItem = makeItem("✉", "Direct messages", true);
+        messagesItem = makeItem("DM", "Direct messages", true);
+        messagesItem.setTextSize(13);
         messagesItem.setOnClickListener(v -> {
             selectedFolderId = 0;
             select(messagesItem);
@@ -74,7 +75,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
 
         addGap(12);
         sectionItem = new TextView(context);
-        sectionItem.setText("SPACES");
+        sectionItem.setText("YOUR SPACES");
         sectionItem.setTextSize(9);
         sectionItem.setTypeface(AndroidUtilities.bold());
         sectionItem.setTextColor(mutedColor());
