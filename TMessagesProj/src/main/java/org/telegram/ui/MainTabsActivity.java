@@ -13,6 +13,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.drawable.ShapeDrawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.SpannableStringBuilder;
@@ -371,8 +372,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         tabsView = new MainTabsLayout(context, resourceProvider);
         tabsView.setClipChildren(false);
-        tabsView.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4));
-        tabsView.setMaxWidth(dp(328 + DialogsActivity.MAIN_TABS_MARGIN * 2));
+        tabsView.setClipToPadding(false);
+        tabsView.setGravity(Gravity.CENTER_HORIZONTAL);
+        tabsView.setPadding(dp(4), dp(8), dp(4), dp(8));
+        tabsView.setMaxWidth(dp(68));
 
         tabs = new GlassTabView[INDEX_PROFILE + 1];
         tabs[INDEX_CHATS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CHATS, R.string.MainTabsChats);
@@ -415,7 +418,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 viewPager.scrollToPosition(position);
             });
 
-            tabsView.addView(tabs[index]);
+            LinearLayout.LayoutParams railTabParams = new LinearLayout.LayoutParams(dp(60), dp(64));
+            railTabParams.bottomMargin = dp(5);
+            tabsView.addView(tabs[index], railTabParams);
             tabsView.setViewVisible(view, true, false);
         }
         checkUi_optionalTabsVisible(false);
@@ -434,8 +439,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         iBlur3FactoryGlass.setLiquidGlassEffectAllowed(true);
 
         tabsViewBackground = iBlur3FactoryGlass.create(tabsView, BlurredBackgroundProviderImpl.mainTabs(resourceProvider));
-        tabsViewBackground.setRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
-        tabsViewBackground.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN - 0.334f));
+        tabsViewBackground.setRadius(dp(22));
+        tabsViewBackground.setPadding(dp(3));
         tabsView.setBackground(tabsViewBackground);
 
         BlurredBackgroundDrawableViewFactory iBlur3FactoryFade = new BlurredBackgroundDrawableViewFactory(iBlur3SourceColor);
@@ -450,9 +455,31 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         tabsViewWrapper = new FrameLayout(context);
         tabsViewWrapper.setOnClickListener(v -> {});
-        tabsViewWrapper.addView(tabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
         tabsViewWrapper.setClipToPadding(false);
-        contentView.addView(tabsViewWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
+        tabsViewWrapper.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+
+        LinearLayout railContent = new LinearLayout(context);
+        railContent.setOrientation(LinearLayout.VERTICAL);
+        railContent.setGravity(Gravity.CENTER_HORIZONTAL);
+        railContent.setPadding(0, dp(8), 0, dp(8));
+
+        TextView brandMark = new TextView(context);
+        brandMark.setText("K");
+        brandMark.setTextColor(android.graphics.Color.WHITE);
+        brandMark.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 25);
+        brandMark.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD));
+        brandMark.setGravity(Gravity.CENTER);
+        GradientDrawable brandBackground = new GradientDrawable();
+        brandBackground.setColor(Theme.getColor(Theme.key_telegram_color));
+        brandBackground.setCornerRadius(dp(19));
+        brandMark.setBackground(brandBackground);
+        railContent.addView(brandMark, new LinearLayout.LayoutParams(dp(48), dp(48)));
+
+        LinearLayout.LayoutParams railTabsParams = new LinearLayout.LayoutParams(dp(68), 0, 1f);
+        railTabsParams.topMargin = dp(12);
+        railContent.addView(tabsView, railTabsParams);
+        tabsViewWrapper.addView(railContent, new FrameLayout.LayoutParams(dp(76), LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT));
+        contentView.addView(tabsViewWrapper, LayoutHelper.createFrame(dp(76), LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT));
 
         // KyloGram replaces Telegram's floating bottom tabs with a persistent
         // community rail. The original tab fragments remain the navigation targets.
@@ -1069,19 +1096,17 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         {
             int bottomMargin = isUpdateLayoutVisible ? (navigationBarHeight + updateLayoutHeight) : 0;
-            if (tabletLayout) {
-                bottomMargin = Math.max(bottomMargin, navigationBarHeight + dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS));
-            }
             lp = (ViewGroup.MarginLayoutParams) viewPager.getLayoutParams();
-            if (lp.bottomMargin != bottomMargin || lp.leftMargin != systemInsets.left || lp.rightMargin != systemInsets.right) {
-                lp.leftMargin = systemInsets.left;
+            int leftMargin = systemInsets.left + dp(76);
+            if (lp.bottomMargin != bottomMargin || lp.leftMargin != leftMargin || lp.rightMargin != systemInsets.right) {
+                lp.leftMargin = leftMargin;
                 lp.rightMargin = systemInsets.right;
                 lp.bottomMargin = bottomMargin;
                 viewPager.setLayoutParams(lp);
             }
         }
 
-        tabsViewWrapper.setPadding(systemInsets.left, 0, systemInsets.right, navigationBarHeight);
+        tabsViewWrapper.setPadding(systemInsets.left, systemInsets.top, 0, navigationBarHeight);
 
         final WindowInsetsCompat consumed = isUpdateLayoutVisible ?
             insets.inset(0, 0, 0, navigationBarHeight) : insets;
@@ -1293,13 +1318,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private void checkUi_tabsPosition() {
         final boolean isUpdateLayoutVisible = updateLayoutWrapper.isUpdateLayoutVisible();
         final int updateLayoutHeight = isUpdateLayoutVisible ? dp(UpdateLayoutWrapper.HEIGHT) : 0;
-        final int normalY = -(updateLayoutHeight);
-        final int hiddenY = normalY + dp(40);
-
         final float factor = animatorTabsVisible.getFloatValue();
-        final float scale = lerp(0.85f, 1f, factor);
 
-        tabsViewWrapper.setTranslationY(lerp(hiddenY, normalY, factor));
+        // The KyloGram rail remains anchored to the left edge while navigating.
+        tabsViewWrapper.setTranslationX(lerp(-dp(18), 0, factor));
         tabsView.setClickable(factor > 1);
         tabsView.setEnabled(factor > 1);
         tabsView.setAlpha(factor);
