@@ -12,7 +12,10 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.DialogObject;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
 
 import java.util.ArrayList;
@@ -28,6 +31,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
     public interface Listener {
         void onMessages();
         void onFolder(int folderId);
+        void onDialog(long dialogId);
         void onProfile();
         void onSettings();
         void onManageFolders();
@@ -42,6 +46,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
     private TextView profileItem;
     private TextView settingsItem;
     private LinearLayout folderItems;
+    private LinearLayout spaceItems;
     private int selectedFolderId;
 
     public KyloGramNavigationRail(@NonNull Context context,
@@ -92,6 +97,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
 
         folderItems = new LinearLayout(context);
         folderItems.setOrientation(VERTICAL);
+        spaceItems = folderItems;
         ScrollView foldersScroll = new ScrollView(context);
         foldersScroll.setFillViewport(false);
         foldersScroll.setVerticalScrollBarEnabled(false);
@@ -126,40 +132,29 @@ public final class KyloGramNavigationRail extends LinearLayout {
             return;
         }
         folderItems.removeAllViews();
-        if (folders == null) {
-            folders = new ArrayList<>();
-        }
-        int shown = 0;
-        boolean selectedFolderFound = false;
-        for (int i = 0; i < folders.size(); i++) {
-            MessagesController.DialogFilter folder = folders.get(i);
-            if (folder == null || folder.isDefault()) {
+        MessagesController controller = MessagesController.getInstance(UserConfig.selectedAccount);
+        for (int i = 0; i < controller.dialogs_dict.size(); i++) {
+            TLRPC.Dialog dialog = controller.dialogs_dict.valueAt(i);
+            if (dialog == null || !DialogObject.isChatDialog(dialog.id)) {
                 continue;
             }
-            final int folderId = folder.id;
-            String name = folder.name == null ? "•" : folder.name.toString().trim();
-            String icon = name.isEmpty() ? "•" : name.substring(0, 1).toUpperCase();
-            TextView folderItem = makeItem(icon, name, false);
-            folderItem.setTextSize(18);
-            folderItem.setTag(folderId);
-            folderItem.setOnClickListener(v -> {
-                selectedFolderId = folderId;
-                select(folderItem);
-                listener.onFolder(folderId);
-            });
-            folderItems.addView(folderItem, itemParams(48));
-            if (folderId == selectedFolderId) {
-                select(folderItem);
-                selectedFolderFound = true;
+            TLRPC.Chat chat = controller.getChat(-dialog.id);
+            if (chat == null || chat.left || chat.kicked) {
+                continue;
             }
-            shown++;
-        }
-        if (selectedFolderId != 0 && !selectedFolderFound) {
-            selectedFolderId = 0;
-            select(messagesItem);
+            String name = chat.title == null ? " " : chat.title.trim();
+            String icon = name.isEmpty() ? "•" : name.substring(0, 1).toUpperCase();
+            TextView spaceItem = makeItem(icon, name, false);
+            spaceItem.setTextSize(18);
+            spaceItem.setTag(dialog.id);
+            spaceItem.setOnClickListener(v -> {
+                selectedFolderId = -1;
+                select(spaceItem);
+                listener.onDialog(dialog.id);
+            });
+            folderItems.addView(spaceItem, itemParams(48));
         }
     }
-
 
     public void setSelectedFolder(int folderId) {
         selectedFolderId = Math.max(0, folderId);
