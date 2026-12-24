@@ -106,7 +106,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
         addView(settings, itemParams(48));
     }
 
-    public void updateFolders(@NonNull ArrayList<MessagesController.DialogFilter> folders) {
+    public void updateFolders(ArrayList<MessagesController.DialogFilter> folders) {
         if (folderItems == null) {
             return;
         }
