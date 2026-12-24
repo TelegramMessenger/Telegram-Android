@@ -3438,7 +3438,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             } else {
                 statusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(null, dp(26));
                 statusDrawable.center = true;
-                actionBar.setTitle("KyloGram", statusDrawable);
+                actionBar.setTitle("KYLOGRAM", statusDrawable);
                 ThemeBind.textColor(actionBar.getTitleTextView(), Theme.key_telegram_color, getResourceProvider());
                 updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
             }
