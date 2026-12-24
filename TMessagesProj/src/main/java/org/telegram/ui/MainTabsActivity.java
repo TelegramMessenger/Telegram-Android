@@ -1209,6 +1209,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if (kyloGramUserBar != null) {
                 kyloGramUserBar.updateUser(UserConfig.getInstance(currentAccount).getCurrentUser());
             }
+        } else if (id == NotificationCenter.dialogFiltersUpdated) {
+            if (kyloGramNavigationRail != null) {
+                kyloGramNavigationRail.updateFolders(getMessagesController().getDialogFilters());
+            }
         } else if (id == NotificationCenter.contactsPermissionBadgeCheck) {
             checkContactsTabBadge();
         } else if (id == NotificationCenter.appConfigUpdated || id == NotificationCenter.currentUserPremiumStatusChanged || id == NotificationCenter.callTabsVisibleToggled) {
@@ -1311,6 +1315,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             .add(NotificationCenter.notificationsCountUpdated)
             .add(NotificationCenter.updateInterfaces)
             .add(NotificationCenter.mainUserInfoChanged)
+            .add(NotificationCenter.dialogFiltersUpdated)
             .add(NotificationCenter.contactsPermissionBadgeCheck)
             .add(NotificationCenter.appConfigUpdated)
             .add(NotificationCenter.currentUserPremiumStatusChanged)
