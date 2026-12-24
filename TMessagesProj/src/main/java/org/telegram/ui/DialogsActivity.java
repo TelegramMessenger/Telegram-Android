@@ -3613,6 +3613,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         return;
                     }
                     viewPages[1].selectedType = tab.id;
+                    if (kyloGramNavigationRail != null) {
+                        kyloGramNavigationRail.setSelectedFolder(tab.id);
+                    }
                     viewPages[1].setVisibility(View.VISIBLE);
                     viewPages[1].setTranslationX(viewPages[0].getMeasuredWidth());
                     showScrollbars(false);
@@ -6969,6 +6972,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     viewPages[a].listView.setScrollingTouchSlop(RecyclerView.TOUCH_SLOP_PAGING);
                 }
                 filterTabsView.finishAddingTabs(animatedUpdateItems);
+                if (kyloGramNavigationRail != null) {
+                    kyloGramNavigationRail.updateFolders(filters);
+                    kyloGramNavigationRail.setSelectedFolder(viewPages[0].selectedType);
+                }
                 if (updateCurrentTab) {
                     switchToCurrentSelectedMode(false);
                 }
