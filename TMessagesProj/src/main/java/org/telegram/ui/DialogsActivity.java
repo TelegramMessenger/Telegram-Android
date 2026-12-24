@@ -3173,6 +3173,49 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         searchItem.setVisibility(View.GONE);
 
         if (!onlySelect && searchString == null && folderId == 0 && communityId == 0) {
+            LinearLayout kyloHeaderActions = new LinearLayout(context);
+            kyloHeaderActions.setOrientation(LinearLayout.HORIZONTAL);
+            kyloHeaderActions.setGravity(Gravity.CENTER_VERTICAL);
+
+            TextView kyloSearch = new TextView(context);
+            kyloSearch.setText("⌕");
+            kyloSearch.setTextSize(25);
+            kyloSearch.setGravity(Gravity.CENTER);
+            kyloSearch.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+            kyloSearch.setBackground(Theme.createRoundRectDrawable(dp(13), getThemedColor(Theme.key_windowBackgroundGray)));
+            kyloSearch.setContentDescription("Search messages");
+            kyloSearch.setOnClickListener(v -> {
+                showSearch(true, false, true);
+                fragmentSearchFieldWatcher.toggleSearch(true);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (fragmentSearchField != null && fragmentSearchField.editText != null) {
+                        fragmentSearchField.editText.requestFocus();
+                        AndroidUtilities.showKeyboard(fragmentSearchField.editText);
+                    }
+                }, 100);
+            });
+            kyloHeaderActions.addView(kyloSearch, LayoutHelper.createLinear(38, 38));
+
+            TextView kyloAddFriends = new TextView(context);
+            kyloAddFriends.setText("＋  Add Friends");
+            kyloAddFriends.setTextSize(13);
+            kyloAddFriends.setTypeface(AndroidUtilities.bold());
+            kyloAddFriends.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+            kyloAddFriends.setGravity(Gravity.CENTER);
+            kyloAddFriends.setPadding(dp(13), 0, dp(13), 0);
+            kyloAddFriends.setBackground(Theme.createRoundRectDrawable(dp(13), 0x16E53945));
+            kyloAddFriends.setContentDescription("Add friends");
+            kyloAddFriends.setOnClickListener(v -> openContactsSelector(kyloAddFriends));
+            LinearLayout.LayoutParams addFriendsParams = LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 38);
+            addFriendsParams.leftMargin = dp(8);
+            kyloHeaderActions.addView(kyloAddFriends, addFriendsParams);
+
+            actionBar.addView(kyloHeaderActions,
+                    LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT,
+                            Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 10, 0));
+        }
+
+        if (!onlySelect && searchString == null && folderId == 0 && communityId == 0) {
             doneItem = new ActionBarMenuItem(context, null, getThemedColor(Theme.key_actionBarDefaultSelector), getThemedColor(Theme.key_actionBarDefaultIcon), true);
             doneItem.setText(LocaleController.getString(R.string.Done).toUpperCase());
             if (doneItem.getTextView() != null) {
