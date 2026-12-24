@@ -520,11 +520,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
                     @Override
                     public void onDialog(long dialogId) {
-                        Bundle args = new Bundle();
-                        
-                        args.putLong("user_id", dialogId > 0 ? dialogId : 0);
-                        args.putLong("chat_id", dialogId < 0 ? -dialogId : 0);
-                        presentFragment(new ChatActivity(args));
+                        DialogsActivity dialogs = getDialogsActivity();
+                        if (dialogs != null && dialogs.openDialogFromNavigation(dialogId)) {
+                            kyloGramNavigationRail.setSelectedDialog(dialogId);
+                        }
                     }
 
                     @Override
