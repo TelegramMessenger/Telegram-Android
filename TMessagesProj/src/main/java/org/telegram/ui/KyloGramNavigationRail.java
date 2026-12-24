@@ -6,6 +6,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
+import android.widget.FrameLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -17,6 +18,8 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.DialogObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.AvatarDrawable;
+import org.telegram.ui.Components.BackupImageView;
 
 import java.util.ArrayList;
 
@@ -39,7 +42,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
 
     private final Theme.ResourcesProvider resourcesProvider;
     private final Listener listener;
-    private TextView selectedItem;
+    private View selectedItem;
     private TextView messagesItem;
     private TextView brandItem;
     private TextView sectionItem;
@@ -133,6 +136,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
         }
         folderItems.removeAllViews();
         MessagesController controller = MessagesController.getInstance(UserConfig.selectedAccount);
+        ArrayList<TLRPC.Dialog> spaces = new ArrayList<>();
         for (int i = 0; i < controller.dialogs_dict.size(); i++) {
             TLRPC.Dialog dialog = controller.dialogs_dict.valueAt(i);
             if (dialog == null || !DialogObject.isChatDialog(dialog.id)) {
@@ -142,11 +146,25 @@ public final class KyloGramNavigationRail extends LinearLayout {
             if (chat == null || chat.left || chat.kicked) {
                 continue;
             }
-            String name = chat.title == null ? " " : chat.title.trim();
-            String icon = name.isEmpty() ? "•" : name.substring(0, 1).toUpperCase();
-            TextView spaceItem = makeItem(icon, name, false);
-            spaceItem.setTextSize(18);
+            spaces.add(dialog);
+        }
+        spaces.sort((first, second) -> Long.compare(second.last_message_date, first.last_message_date));
+        for (TLRPC.Dialog dialog : spaces) {
+            TLRPC.Chat chat = controller.getChat(-dialog.id);
+            String name = chat.title == null ? "Group" : chat.title.trim();
+            FrameLayout spaceItem = new FrameLayout(getContext());
             spaceItem.setTag(dialog.id);
+            spaceItem.setFocusable(true);
+            spaceItem.setClickable(true);
+            spaceItem.setContentDescription(name);
+            spaceItem.setBackground(roundRect(15, Color.TRANSPARENT));
+            BackupImageView avatar = new BackupImageView(getContext());
+            avatar.setRoundRadius(AndroidUtilities.dp(16));
+            AvatarDrawable avatarDrawable = new AvatarDrawable();
+            avatarDrawable.setInfo(chat);
+            avatar.getImageReceiver().setForUserOrChat(chat, avatarDrawable);
+            FrameLayout.LayoutParams avatarParams = new FrameLayout.LayoutParams(AndroidUtilities.dp(40), AndroidUtilities.dp(40), Gravity.CENTER);
+            spaceItem.addView(avatar, avatarParams);
             spaceItem.setOnClickListener(v -> {
                 selectedFolderId = -1;
                 select(spaceItem);
@@ -178,33 +196,23 @@ public final class KyloGramNavigationRail extends LinearLayout {
         setBackgroundColor(surfaceColor());
         for (int i = 0; i < getChildCount(); i++) {
             View child = getChildAt(i);
-            if (!(child instanceof TextView)) {
-                continue;
-            }
-            TextView item = (TextView) child;
-            if (item == brandItem) {
-                item.setTextColor(accentColor());
-            } else if (item == sectionItem) {
-                item.setTextColor(mutedColor());
-            } else if (item == selectedItem) {
-                item.setTextColor(Color.WHITE);
-                item.setBackground(roundRect(15, accentColor()));
-            } else {
-                item.setTextColor(textColor());
-                item.setBackground(roundRect(15, Color.TRANSPARENT));
+            if (child == brandItem) {
+                ((TextView) child).setTextColor(accentColor());
+            } else if (child == sectionItem) {
+                ((TextView) child).setTextColor(mutedColor());
+            } else if (child == selectedItem) {
+                child.setBackground(roundRect(15, accentColor()));
+            } else if (child instanceof TextView) {
+                ((TextView) child).setTextColor(textColor());
+                child.setBackground(roundRect(15, Color.TRANSPARENT));
             }
         }
         for (int i = 0; i < folderItems.getChildCount(); i++) {
             View child = folderItems.getChildAt(i);
-            if (child instanceof TextView) {
-                TextView item = (TextView) child;
-                if (item == selectedItem) {
-                    item.setTextColor(Color.WHITE);
-                    item.setBackground(roundRect(15, accentColor()));
-                } else {
-                    item.setTextColor(textColor());
-                    item.setBackground(roundRect(15, Color.TRANSPARENT));
-                }
+            if (child == selectedItem) {
+                child.setBackground(roundRect(15, accentColor()));
+            } else {
+                child.setBackground(roundRect(15, Color.TRANSPARENT));
             }
         }
     }
@@ -234,13 +242,17 @@ public final class KyloGramNavigationRail extends LinearLayout {
         return view;
     }
 
-    private void select(TextView view) {
+    private void select(View view) {
         if (selectedItem != null) {
-            selectedItem.setTextColor(textColor());
+            if (selectedItem instanceof TextView) {
+                ((TextView) selectedItem).setTextColor(textColor());
+            }
             selectedItem.setBackground(roundRect(15, Color.TRANSPARENT));
         }
         selectedItem = view;
-        view.setTextColor(Color.WHITE);
+        if (view instanceof TextView) {
+            ((TextView) view).setTextColor(Color.WHITE);
+        }
         view.setBackground(roundRect(15, accentColor()));
         view.setElevation(AndroidUtilities.dp(3));
     }
