@@ -1308,13 +1308,13 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         }
 
         if (useForceThreeLines || SharedConfig.useThreeLinesLayout || true) {
-            Theme.dialogs_namePaint[0].setTextSize(dp(17));
-            Theme.dialogs_nameEncryptedPaint[0].setTextSize(dp(17));
-            Theme.dialogs_messagePaint[0].setTextSize(dp(16));
-            Theme.dialogs_messagePrintingPaint[0].setTextSize(dp(16));
+            Theme.dialogs_namePaint[0].setTextSize(dp(18));
+            Theme.dialogs_nameEncryptedPaint[0].setTextSize(dp(18));
+            Theme.dialogs_messagePaint[0].setTextSize(dp(15));
+            Theme.dialogs_messagePrintingPaint[0].setTextSize(dp(15));
 
-            Theme.dialogs_namePaint[1].setTextSize(dp(16));
-            Theme.dialogs_nameEncryptedPaint[1].setTextSize(dp(16));
+            Theme.dialogs_namePaint[1].setTextSize(dp(17));
+            Theme.dialogs_nameEncryptedPaint[1].setTextSize(dp(17));
             Theme.dialogs_messagePaint[1].setTextSize(dp(15));
             Theme.dialogs_messagePrintingPaint[1].setTextSize(dp(15));
 
