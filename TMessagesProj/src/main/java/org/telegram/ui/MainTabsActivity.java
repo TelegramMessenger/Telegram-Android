@@ -151,6 +151,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private UpdateLayoutWrapper updateLayoutWrapper;
     private FrameLayout tabsViewWrapper;
     private MainTabsLayout tabsView;
+    private KyloGramNavigationRail kyloGramNavigationRail;
     private BlurredBackgroundDrawable tabsViewBackground;
     private View fadeView;
 
@@ -452,6 +453,48 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsViewWrapper.addView(tabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
         tabsViewWrapper.setClipToPadding(false);
         contentView.addView(tabsViewWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
+
+        // KyloGram replaces Telegram's floating bottom tabs with a persistent
+        // community rail. The original tab fragments remain the navigation targets.
+        tabsViewWrapper.setVisibility(View.GONE);
+        fadeView.setVisibility(View.GONE);
+        FrameLayout.LayoutParams pagerParams = new FrameLayout.LayoutParams(
+                LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL);
+        pagerParams.leftMargin = dp(72);
+        viewPager.setLayoutParams(pagerParams);
+
+        kyloGramNavigationRail = new KyloGramNavigationRail(
+                context,
+                resourceProvider,
+                getMessagesController().getDialogFilters(),
+                new KyloGramNavigationRail.Listener() {
+                    @Override
+                    public void onMessages() {
+                        openFolder(0);
+                    }
+
+                    @Override
+                    public void onFolder(int folderId) {
+                        openFolder(folderId);
+                    }
+
+                    @Override
+                    public void onProfile() {
+                        int position = indexToPosition(INDEX_PROFILE);
+                        selectTab(position, true);
+                        viewPager.scrollToPosition(position);
+                    }
+
+                    @Override
+                    public void onSettings() {
+                        int position = indexToPosition(INDEX_SETTINGS);
+                        selectTab(position, true);
+                        viewPager.scrollToPosition(position);
+                    }
+                }
+        );
+        contentView.addView(kyloGramNavigationRail,
+                LayoutHelper.createFrame(72, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.TOP));
 
         updateLayoutWrapper = new UpdateLayoutWrapper(context);
         contentView.addView(updateLayoutWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
