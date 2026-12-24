@@ -43,7 +43,7 @@ public final class KyloGramUserBar extends LinearLayout {
         setElevation(AndroidUtilities.dp(3));
         setClickable(true);
         setFocusable(true);
-        setContentDescription("KyloGram account controls. Tap to open settings.");
+        setContentDescription("KyloGram account controls. Tap for settings; tap your avatar or name for your profile.");
         setOnClickListener(v -> onSettings.run());
 
         FrameLayout avatarContainer = new FrameLayout(context);
@@ -56,7 +56,7 @@ public final class KyloGramUserBar extends LinearLayout {
         avatar.setForUserOrChat(user, avatarDrawable);
         avatarContainer.addView(avatar, new FrameLayout.LayoutParams(
                 AndroidUtilities.dp(44), AndroidUtilities.dp(44), Gravity.TOP | Gravity.LEFT));
-        avatarContainer.setContentDescription("Open profile");
+        avatarContainer.setContentDescription("Open your profile");
         avatarContainer.setClickable(true);
         avatarContainer.setFocusable(true);
         avatarContainer.setOnClickListener(v -> onProfile.run());
@@ -78,7 +78,7 @@ public final class KyloGramUserBar extends LinearLayout {
         identityParams.leftMargin = AndroidUtilities.dp(11);
         identityParams.rightMargin = AndroidUtilities.dp(8);
         addView(identity, identityParams);
-        identity.setContentDescription("Open profile");
+        identity.setContentDescription("Open your profile");
         identity.setClickable(true);
         identity.setFocusable(true);
         identity.setOnClickListener(v -> onProfile.run());
@@ -93,7 +93,7 @@ public final class KyloGramUserBar extends LinearLayout {
         identity.addView(displayName, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
         username = new TextView(context);
-        username.setText(user != null && user.username != null && !user.username.isEmpty() ? "@" + user.username : "Personal account");
+        username.setText(accountSubtitle(user));
         username.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
         username.setTextSize(12);
         username.setSingleLine(true);
@@ -107,7 +107,7 @@ public final class KyloGramUserBar extends LinearLayout {
         settings.setTextSize(22);
         settings.setTextColor(0xFFE53945);
         settings.setGravity(Gravity.CENTER);
-        settings.setContentDescription("Settings");
+        settings.setContentDescription("Open app settings");
         settings.setBackground(makeCircle(0x14E53945));
         settings.setOnClickListener(v -> onSettings.run());
         addView(settings, new LayoutParams(AndroidUtilities.dp(42), AndroidUtilities.dp(42)));
@@ -115,7 +115,7 @@ public final class KyloGramUserBar extends LinearLayout {
 
     public void updateUser(TLRPC.User user) {
         displayName.setText(user == null ? "KyloGram user" : UserObject.getUserName(user));
-        username.setText(user != null && user.username != null && !user.username.isEmpty() ? "@" + user.username : "Personal account");
+        username.setText(accountSubtitle(user));
         avatar.setForUserOrChat(user, new AvatarDrawable(user));
         GradientDrawable statusDot = new GradientDrawable();
         statusDot.setShape(GradientDrawable.OVAL);
@@ -132,6 +132,11 @@ public final class KyloGramUserBar extends LinearLayout {
         setBackground(surface);
         displayName.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
         username.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
+    }
+
+    private String accountSubtitle(TLRPC.User user) {
+        String handle = user != null && user.username != null && !user.username.isEmpty() ? "@" + user.username : "Personal account";
+        return handle + (isOnline(user) ? "  ·  Online" : "  ·  Account");
     }
 
     private boolean isOnline(TLRPC.User user) {
