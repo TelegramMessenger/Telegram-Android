@@ -43,7 +43,7 @@ public final class KyloGramUserBar extends LinearLayout {
         setElevation(AndroidUtilities.dp(3));
         setClickable(true);
         setFocusable(true);
-        setContentDescription("KyloGram account controls. Tap for settings; tap your avatar or name for your profile.");
+        setContentDescription(accountDescription(user));
         setOnClickListener(v -> onSettings.run());
 
         FrameLayout avatarContainer = new FrameLayout(context);
