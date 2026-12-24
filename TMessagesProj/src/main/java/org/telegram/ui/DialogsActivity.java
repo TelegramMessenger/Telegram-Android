@@ -6789,7 +6789,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             Bundle communityArgs = new Bundle();
             communityArgs.putLong("community_id", chat.id);
             return destination.presentFragment(new DialogsActivity(communityArgs), true);
-        } else if (chat != null && (chat.forum || chat.monoforum)
+        }
+        if (chat != null && chat.monoforum) {
+            args.putInt("chatMode", ChatActivity.MODE_SUGGESTIONS);
+            args.putBoolean("isSubscriberSuggestions", !ChatObject.canManageMonoForum(currentAccount, chat));
+            return destination.presentFragment(new ChatActivity(args), true);
+        }
+        if (chat != null && chat.forum && !ChatObject.areTabsEnabled(chat)
                 && (dialog == null || !dialog.view_forum_as_messages)) {
             return destination.presentFragment(new TopicsFragment(args), true);
         }
