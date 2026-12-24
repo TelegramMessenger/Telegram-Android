@@ -4039,7 +4039,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         public void onManageFolders() { presentFragment(new FilterCreateActivity(null, false)); }
                     });
             contentView.addView(kyloGramNavigationRail,
-                    new FrameLayout.LayoutParams(dp(KYLOGRAM_RAIL_WIDTH_DP), LayoutParams.MATCH_PARENT, Gravity.LEFT | Gravity.TOP));
+                    new FrameLayout.LayoutParams(dp(KYLOGRAM_RAIL_WIDTH_DP), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.LEFT | Gravity.TOP));
         }
 
         final PointF tmpPoint = new PointF();
