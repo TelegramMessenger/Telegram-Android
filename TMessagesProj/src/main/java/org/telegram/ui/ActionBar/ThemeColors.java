@@ -870,11 +870,11 @@ public class ThemeColors {
         defaultColors[key_starsGradient2] = 0xffEC920A;
 
         defaultColors[key_stories_circle1] = 0xFFFC402C; // 0xFF39DF3C;
-        defaultColors[key_stories_circle2] = 0xFF2fc183; // 0xFF4DBBFF;
+        defaultColors[key_stories_circle2] = 0xFFE53945; // 0xFF4DBBFF;
         defaultColors[key_stories_circle_dialog1] = 0xFFFC402C; // 0xFF4AED55;
-        defaultColors[key_stories_circle_dialog2] = 0xFF2fc183; // 0xFF4DC3FF;
-        defaultColors[key_stories_circle_closeFriends1] = 0xFF81ce2d; // 0xFFC9EB38;
-        defaultColors[key_stories_circle_closeFriends2] = 0xFF18bd36; // 0xFF09C167;
+        defaultColors[key_stories_circle_dialog2] = 0xFFC92E3A; // 0xFF4DC3FF;
+        defaultColors[key_stories_circle_closeFriends1] = 0xFFFF6875; // 0xFFC9EB38;
+        defaultColors[key_stories_circle_closeFriends2] = 0xFFB91F36; // 0xFF09C167;
         defaultColors[key_stories_circle_live1] = 0xFFFF6B5B;
         defaultColors[key_stories_circle_live2] = 0xFFFA4874;
 
