@@ -499,7 +499,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         kyloGramNavigationRail = new KyloGramNavigationRail(
                 context,
                 resourceProvider,
-                getMessagesController().getDialogFilters(),
+                getMessagesController().getDialogFilters() == null
+                        ? new java.util.ArrayList<>()
+                        : getMessagesController().getDialogFilters(),
                 new KyloGramNavigationRail.Listener() {
                     @Override
                     public void onMessages() {
