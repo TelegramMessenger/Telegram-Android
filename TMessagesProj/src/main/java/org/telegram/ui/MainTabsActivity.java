@@ -153,6 +153,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private FrameLayout tabsViewWrapper;
     private MainTabsLayout tabsView;
     private KyloGramNavigationRail kyloGramNavigationRail;
+    private KyloGramUserBar kyloGramUserBar;
     private BlurredBackgroundDrawable tabsViewBackground;
     private View fadeView;
 
@@ -494,6 +495,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         FrameLayout.LayoutParams pagerParams = new FrameLayout.LayoutParams(
                 LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL);
         pagerParams.leftMargin = dp(72);
+        pagerParams.bottomMargin = dp(80);
         viewPager.setLayoutParams(pagerParams);
 
         TLRPC.User kyloCurrentUser = UserConfig.getInstance(currentAccount).getCurrentUser();
@@ -533,6 +535,28 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         );
         contentView.addView(kyloGramNavigationRail,
                 LayoutHelper.createFrame(72, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.TOP));
+
+        kyloGramUserBar = new KyloGramUserBar(
+                context,
+                resourceProvider,
+                kyloCurrentUser,
+                () -> {
+                    int position = indexToPosition(INDEX_PROFILE);
+                    selectTab(position, true);
+                    viewPager.scrollToPosition(position);
+                },
+                () -> {
+                    int position = indexToPosition(INDEX_SETTINGS);
+                    selectTab(position, true);
+                    viewPager.scrollToPosition(position);
+                }
+        );
+        FrameLayout.LayoutParams userBarParams = new FrameLayout.LayoutParams(
+                LayoutHelper.MATCH_PARENT, dp(64), Gravity.BOTTOM | Gravity.LEFT);
+        userBarParams.leftMargin = dp(84);
+        userBarParams.rightMargin = dp(12);
+        userBarParams.bottomMargin = dp(8);
+        contentView.addView(kyloGramUserBar, userBarParams);
 
         updateLayoutWrapper = new UpdateLayoutWrapper(context);
         contentView.addView(updateLayoutWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
@@ -1106,7 +1130,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             }
         }
         {
-            int bottomMargin = isUpdateLayoutVisible ? (navigationBarHeight + updateLayoutHeight) : 0;
+            int bottomMargin = navigationBarHeight + updateLayoutHeight + dp(80);
             lp = (ViewGroup.MarginLayoutParams) viewPager.getLayoutParams();
             int leftMargin = systemInsets.left + dp(76);
             if (lp.bottomMargin != bottomMargin || lp.leftMargin != leftMargin || lp.rightMargin != systemInsets.right) {
@@ -1114,6 +1138,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 lp.rightMargin = systemInsets.right;
                 lp.bottomMargin = bottomMargin;
                 viewPager.setLayoutParams(lp);
+            }
+            if (kyloGramUserBar != null) {
+                FrameLayout.LayoutParams userBarParams = (FrameLayout.LayoutParams) kyloGramUserBar.getLayoutParams();
+                userBarParams.leftMargin = systemInsets.left + dp(84);
+                userBarParams.rightMargin = systemInsets.right + dp(12);
+                userBarParams.bottomMargin = navigationBarHeight + updateLayoutHeight + dp(8);
+                kyloGramUserBar.setLayoutParams(userBarParams);
             }
         }
 
@@ -1174,6 +1205,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         } else if (id == NotificationCenter.mainUserInfoChanged) {
             if (tabs != null && tabs[INDEX_PROFILE] != null) {
                 tabs[INDEX_PROFILE].updateUserAvatar(currentAccount);
+            }
+            if (kyloGramUserBar != null) {
+                kyloGramUserBar.updateUser(UserConfig.getInstance(currentAccount).getCurrentUser());
             }
         } else if (id == NotificationCenter.contactsPermissionBadgeCheck) {
             checkContactsTabBadge();
