@@ -546,7 +546,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         pagerParams.bottomMargin = dp(80);
         viewPager.setLayoutParams(pagerParams);
 
-        chatNavigationLayout = INavigationLayout.newLayout(context, false);
+        chatNavigationLayout = INavigationLayout.newLayout(getParentActivity(), false);
         chatNavigationLayout.setFragmentStack(new ArrayList<>());
         chatNavigationLayout.setWindow(getParentActivity().getWindow());
         chatNavigationHostView = chatNavigationLayout.getView();
