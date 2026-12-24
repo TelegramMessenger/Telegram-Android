@@ -3482,7 +3482,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 statusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(null, dp(26));
                 statusDrawable.center = true;
                 actionBar.setTitle("KYLOGRAM", statusDrawable);
-                ThemeBind.textColor(actionBar.getTitleTextView(), Theme.key_telegram_color, getResourceProvider());
+                TextView kyloBrandTitle = actionBar.getTitleTextView();
+                if (kyloBrandTitle != null) {
+                    kyloBrandTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 19);
+                    kyloBrandTitle.setTypeface(AndroidUtilities.bold());
+                    kyloBrandTitle.setLetterSpacing(0.035f);
+                }
+                ThemeBind.textColor(kyloBrandTitle, Theme.key_telegram_color, getResourceProvider());
                 updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
             }
             if (folderId == 0) {
