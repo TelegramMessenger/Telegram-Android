@@ -532,11 +532,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 new KyloGramNavigationRail.Listener() {
                     @Override
                     public void onMessages() {
+                        closeChatNavigation();
                         openFolder(0);
                     }
 
                     @Override
                     public void onFolder(int folderId) {
+                        closeChatNavigation();
                         openFolder(folderId);
                     }
 
@@ -551,6 +553,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
                     @Override
                     public void onProfile() {
+                        closeChatNavigation();
                         int position = indexToPosition(INDEX_PROFILE);
                         selectTab(position, true);
                         viewPager.scrollToPosition(position);
@@ -558,6 +561,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
                     @Override
                     public void onSettings() {
+                        closeChatNavigation();
                         int position = indexToPosition(INDEX_SETTINGS);
                         selectTab(position, true);
                         viewPager.scrollToPosition(position);
@@ -577,11 +581,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 resourceProvider,
                 kyloCurrentUser,
                 () -> {
+                    closeChatNavigation();
                     int position = indexToPosition(INDEX_PROFILE);
                     selectTab(position, true);
                     viewPager.scrollToPosition(position);
                 },
                 () -> {
+                    closeChatNavigation();
                     int position = indexToPosition(INDEX_SETTINGS);
                     selectTab(position, true);
                     viewPager.scrollToPosition(position);
@@ -605,6 +611,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         updateLayout();
         checkUnreadCount(false);
         return contentView;
+    }
+
+    private void closeChatNavigation() {
+        if (chatNavigationLayout != null && !chatNavigationLayout.getFragmentStack().isEmpty()) {
+            chatNavigationLayout.removeAllFragments();
+        }
+        updateChatNavigationVisibility();
     }
 
     private void updateChatNavigationVisibility() {
@@ -1431,8 +1444,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     public void onFragmentDestroy() {
         destroyed = true;
         if (chatNavigationLayout != null) {
-            chatNavigationLayout.removeAllFragments();
             chatNavigationLayout.setFragmentStackChangedListener(null);
+            chatNavigationLayout.removeAllFragments();
             chatNavigationLayout = null;
             chatNavigationHostView = null;
         }
