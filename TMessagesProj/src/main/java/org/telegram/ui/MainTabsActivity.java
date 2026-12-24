@@ -463,6 +463,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         railContent.setGravity(Gravity.CENTER_HORIZONTAL);
         railContent.setPadding(0, dp(8), 0, dp(8));
 
+        // Keep the account identity anchored at the bottom, separate from destination navigation.
+        tabsView.removeView(tabs[INDEX_PROFILE]);
+
         TextView brandMark = new TextView(context);
         brandMark.setText("K");
         brandMark.setTextColor(android.graphics.Color.WHITE);
@@ -478,6 +481,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         LinearLayout.LayoutParams railTabsParams = new LinearLayout.LayoutParams(dp(68), 0, 1f);
         railTabsParams.topMargin = dp(12);
         railContent.addView(tabsView, railTabsParams);
+        LinearLayout.LayoutParams profileTabParams = new LinearLayout.LayoutParams(dp(60), dp(64));
+        profileTabParams.topMargin = dp(8);
+        railContent.addView(tabs[INDEX_PROFILE], profileTabParams);
         tabsViewWrapper.addView(railContent, new FrameLayout.LayoutParams(dp(76), LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT));
         contentView.addView(tabsViewWrapper, LayoutHelper.createFrame(dp(76), LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT));
 
@@ -1310,9 +1316,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             alpha = 0.0f;
         }
 
-        fadeView.setAlpha(alpha);
-        fadeView.setTranslationY(isProfile * dp(48));
-        fadeView.setVisibility(alpha > 0 ? View.VISIBLE : View.GONE);
+        fadeView.setAlpha(0f);
+        fadeView.setVisibility(View.GONE);
     }
 
     private void checkUi_tabsPosition() {
