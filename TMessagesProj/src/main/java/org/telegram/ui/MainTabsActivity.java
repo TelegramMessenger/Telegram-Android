@@ -531,6 +531,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                         selectTab(position, true);
                         viewPager.scrollToPosition(position);
                     }
+
+                    @Override
+                    public void onManageFolders() {
+                        openFoldersSelector(kyloGramNavigationRail);
+                    }
                 }
         );
         contentView.addView(kyloGramNavigationRail,
