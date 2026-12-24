@@ -131,18 +131,19 @@ public final class KyloGramNavigationRail extends LinearLayout {
             if (folder == null || folder.isDefault()) {
                 continue;
             }
-            final int folderId = folder.id;
+            final int folderIndex = i;
             String name = folder.name == null ? "•" : folder.name.toString().trim();
             String icon = name.isEmpty() ? "•" : name.substring(0, 1).toUpperCase();
             TextView folderItem = makeItem(icon, name, false);
             folderItem.setTextSize(18);
+            folderItem.setTag(folderIndex);
             folderItem.setOnClickListener(v -> {
-                selectedFolderId = folderId;
+                selectedFolderId = folderIndex;
                 select(folderItem);
-                listener.onFolder(folderId);
+                listener.onFolder(folderIndex);
             });
             folderItems.addView(folderItem, itemParams(48));
-            if (folderId == selectedFolderId) {
+            if (folderIndex == selectedFolderId) {
                 select(folderItem);
                 selectedFolderFound = true;
             }
@@ -151,6 +152,25 @@ public final class KyloGramNavigationRail extends LinearLayout {
         if (selectedFolderId != 0 && !selectedFolderFound) {
             selectedFolderId = 0;
             select(messagesItem);
+        }
+    }
+
+
+    public void setSelectedFolder(int folderIndex) {
+        selectedFolderId = Math.max(0, folderIndex);
+        if (selectedFolderId == 0) {
+            select(messagesItem);
+            return;
+        }
+        for (int i = 0; i < folderItems.getChildCount(); i++) {
+            View child = folderItems.getChildAt(i);
+            if (child instanceof TextView) {
+                TextView item = (TextView) child;
+                if (item.getTag() instanceof Integer && ((Integer) item.getTag()) == selectedFolderId) {
+                    select(item);
+                    return;
+                }
+            }
         }
     }
 
