@@ -58,8 +58,8 @@ public final class KyloGramNavigationRail extends LinearLayout {
         setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(10), AndroidUtilities.dp(8), AndroidUtilities.dp(10));
         setBackgroundColor(surfaceColor());
 
-        brandItem = makeItem("KYLOGRAM", "KyloGram home", true);
-        brandItem.setTextSize(10.5f);
+        brandItem = makeItem("K", "KyloGram home", true);
+        brandItem.setTextSize(24);
         brandItem.setTypeface(AndroidUtilities.bold());
         brandItem.setTextColor(accentColor());
         brandItem.setOnClickListener(v -> {
@@ -70,7 +70,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
         addView(brandItem, itemParams(38));
         
         addGap(12);
-        messagesItem = makeItem("DM", "Direct messages", true);
+        messagesItem = makeItem("✉", "Direct messages", true);
         messagesItem.setTextSize(13);
         messagesItem.setOnClickListener(v -> {
             selectedFolderId = 0;
@@ -83,7 +83,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
 
         addGap(12);
         sectionItem = new TextView(context);
-        sectionItem.setText("YOUR SPACES");
+        sectionItem.setText("SPACES");
         sectionItem.setTextSize(9);
         sectionItem.setTypeface(AndroidUtilities.bold());
         sectionItem.setTextColor(mutedColor());
@@ -99,12 +99,12 @@ public final class KyloGramNavigationRail extends LinearLayout {
         addView(foldersScroll, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
         updateFolders(folders);
 
-        TextView add = makeItem("+", "Add a space", false);
+        TextView add = makeItem("+", "Manage spaces", false);
         add.setTextSize(24);
         add.setOnClickListener(v -> listener.onManageFolders());
         addView(add, itemParams(48));
 
-        profileItem = makeItem("◉", "Your profile: " + (profileName == null ? "Profile" : profileName)
+        profileItem = makeItem("●", "Your profile: " + (profileName == null ? "Profile" : profileName)
                 + (username == null || username.isEmpty() ? "" : " @" + username), false);
         profileItem.setTextSize(20);
         profileItem.setOnClickListener(v -> {
@@ -113,7 +113,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
         });
         addView(profileItem, itemParams(62));
 
-        settingsItem = makeItem("⚙", "Settings", false);
+        settingsItem = makeItem("⚙", "App settings", false);
         settingsItem.setOnClickListener(v -> {
             select(settingsItem);
             listener.onSettings();
