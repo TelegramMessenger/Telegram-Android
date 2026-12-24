@@ -6863,7 +6863,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 viewPages[i].setVisibility(View.GONE);
             }
         }
-        filterTabsView.selectTabWithId(folderIndex, 0f);
+        filterTabsView.selectTabWithId(folderIndex, 1f);
         switchToCurrentSelectedMode(false);
         updateUnreadOnlyBanner(folderIndex, true);
         if (kyloGramNavigationRail != null) {
