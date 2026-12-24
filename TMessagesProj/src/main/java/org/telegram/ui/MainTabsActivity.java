@@ -584,8 +584,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                     @Override
                     public void onDialog(long dialogId) {
                         DialogsActivity dialogs = getDialogsActivity();
-                        if (dialogs != null && chatNavigationLayout != null
-                                && dialogs.openDialogFromNavigation(dialogId, chatNavigationLayout)) {
+                        if (dialogs == null) {
+                            dialogs = prepareDialogsActivity(null);
+                        }
+                        BaseFragment accessFragment = getCurrentVisibleFragment();
+                        if (dialogs != null && accessFragment != null && chatNavigationLayout != null
+                                && dialogs.openDialogFromNavigation(dialogId, chatNavigationLayout, accessFragment)) {
                             kyloGramNavigationRail.setSelectedDialog(dialogId);
                         }
                     }
