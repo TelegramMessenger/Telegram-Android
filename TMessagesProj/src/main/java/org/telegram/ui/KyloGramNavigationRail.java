@@ -100,9 +100,9 @@ public final class KyloGramNavigationRail extends LinearLayout {
         View spacer = new View(context);
         addView(spacer, new LayoutParams(1, 0, 1f));
 
-        String profileLabel = "◉\\n" + (profileName == null ? "Profile" : profileName)
-                + (username == null || username.isEmpty() ? "" : "\\n@" + username);
-        TextView profile = makeItem(profileLabel, "Your profile: " + profileLabel.replace('\\n', ' '), false);
+        String profileLabel = "◉\n" + (profileName == null ? "Profile" : profileName)
+                + (username == null || username.isEmpty() ? "" : "\n@" + username);
+        TextView profile = makeItem(profileLabel, "Your profile: " + profileLabel.replace('\n', ' '), false);
         profile.setTextSize(9);
         profile.setMaxLines(3);
         profile.setEllipsize(android.text.TextUtils.TruncateAt.END);
