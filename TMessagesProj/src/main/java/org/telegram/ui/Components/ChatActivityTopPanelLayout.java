@@ -75,7 +75,7 @@ public class ChatActivityTopPanelLayout extends AnimatedLinearLayout {
         if (backgroundDrawable != null) {
             backgroundDrawable.setAlpha((int) (bgAlpha * 255));
             backgroundDrawable.setBounds(getPaddingLeft() - dp(6), 0, getMeasuredWidth() - getPaddingRight() + dp(6), getPaddingTop() + getPaddingBottom() + (int) bgHeight);
-            backgroundDrawable.setRadius(Math.min(dp(22), bgHeight / 2));
+            backgroundDrawable.setRadius(Math.min(dp(26), bgHeight / 2));
         }
     }
 
