@@ -366,10 +366,10 @@ public class ThemeColors {
         defaultColors[key_chat_serviceLink] = 0xffffffff;
         defaultColors[key_chat_serviceIcon] = 0xffffffff;
         defaultColors[key_chat_mediaTimeBackground] = 0x66000000;
-        defaultColors[key_chat_outSentCheck] = 0xff5db050;
-        defaultColors[key_chat_outSentCheckSelected] = 0xff5db050;
-        defaultColors[key_chat_outSentCheckRead] = 0xff5db050;
-        defaultColors[key_chat_outSentCheckReadSelected] = 0xff5db050;
+        defaultColors[key_chat_outSentCheck] = 0xffc92e3a;
+        defaultColors[key_chat_outSentCheckSelected] = 0xffc92e3a;
+        defaultColors[key_chat_outSentCheckRead] = 0xffe53945;
+        defaultColors[key_chat_outSentCheckReadSelected] = 0xffe53945;
         defaultColors[key_chat_outSentClock] = 0xffc92e3a;
         defaultColors[key_chat_outSentClockSelected] = 0xffc92e3a;
         defaultColors[key_chat_inSentClock] = 0xffa1aab3;
@@ -697,7 +697,7 @@ public class ThemeColors {
         defaultColors[key_undo_cancelColor] = 0xFFFF9085;
         defaultColors[key_undo_infoColor] = 0xffffffff;
 
-        defaultColors[key_chat_outTextSelectionHighlight] = 0x2E3F9923;
+        defaultColors[key_chat_outTextSelectionHighlight] = 0x33E53945;
         defaultColors[key_chat_inTextSelectionHighlight] = 0x50E36F62;
         defaultColors[key_chat_TextSelectionCursor] = TELEGRAM_COLOR;
         defaultColors[key_chat_outTextSelectionCursor] = TELEGRAM_COLOR_TEXT;
