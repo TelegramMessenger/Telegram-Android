@@ -8,6 +8,7 @@ import static org.telegram.ui.Components.Premium.LimitReachedBottomSheet.TYPE_AC
 import org.telegram.messenger.FileLog;
 import android.animation.Animator;
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -362,6 +363,44 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         } else {
             tabs[INDEX_CONTACTS].setCounter(null, true, true);
         }
+    }
+
+    @Override
+    public void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (chatNavigationLayout != null) {
+            chatNavigationLayout.onUserLeaveHint();
+        }
+    }
+
+    @Override
+    public void onLowMemory() {
+        super.onLowMemory();
+        if (chatNavigationLayout != null) {
+            chatNavigationLayout.onLowMemory();
+        }
+    }
+
+    @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        if (chatNavigationLayout != null) {
+            BaseFragment fragment = chatNavigationLayout.getLastFragment();
+            if (fragment != null) {
+                fragment.onActivityResultFragment(requestCode, resultCode, data);
+            }
+        }
+        super.onActivityResultFragment(requestCode, resultCode, data);
+    }
+
+    @Override
+    public void onRequestPermissionsResultFragment(int requestCode, String[] permissions, int[] grantResults) {
+        if (chatNavigationLayout != null) {
+            BaseFragment fragment = chatNavigationLayout.getLastFragment();
+            if (fragment != null) {
+                fragment.onRequestPermissionsResultFragment(requestCode, permissions, grantResults);
+            }
+        }
+        super.onRequestPermissionsResultFragment(requestCode, permissions, grantResults);
     }
 
     @Override
