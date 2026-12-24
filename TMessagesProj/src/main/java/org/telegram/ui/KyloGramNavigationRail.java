@@ -34,6 +34,8 @@ public final class KyloGramNavigationRail extends LinearLayout {
     private final Theme.ResourcesProvider resourcesProvider;
     private final Listener listener;
     private TextView selectedItem;
+    private TextView messagesItem;
+    private LinearLayout folderItems;
 
     public KyloGramNavigationRail(@NonNull Context context,
                                   Theme.ResourcesProvider resourcesProvider,
@@ -56,14 +58,14 @@ public final class KyloGramNavigationRail extends LinearLayout {
         addView(brand, itemParams(52));
         
         addGap(12);
-        TextView messages = makeItem("✉", "Direct messages", true);
-        messages.setOnClickListener(v -> {
-            select(messages);
+        messagesItem = makeItem("✉", "Direct messages", true);
+        messagesItem.setOnClickListener(v -> {
+            select(messagesItem);
             listener.onMessages();
         });
-        addView(messages, itemParams(50));
-        selectedItem = messages;
-        select(messages);
+        addView(messagesItem, itemParams(50));
+        selectedItem = messagesItem;
+        select(messagesItem);
 
         addGap(12);
         TextView section = new TextView(context);
@@ -74,6 +76,38 @@ public final class KyloGramNavigationRail extends LinearLayout {
         section.setGravity(Gravity.CENTER);
         addView(section, itemParams(24));
 
+        folderItems = new LinearLayout(context);
+        folderItems.setOrientation(VERTICAL);
+        addView(folderItems, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        updateFolders(folders);
+
+        TextView add = makeItem("+", "Manage folders", false);
+        add.setTextSize(24);
+        add.setOnClickListener(v -> listener.onSettings());
+        addView(add, itemParams(48));
+
+        View spacer = new View(context);
+        addView(spacer, new LayoutParams(1, 0, 1f));
+
+        TextView profile = makeItem("◉", "Your profile: " + (profileName == null ? "Profile" : profileName)
+                + (username == null || username.isEmpty() ? "" : " @" + username), false);
+        profile.setTextSize(20);
+        profile.setOnClickListener(v -> {
+            select(profile);
+            listener.onProfile();
+        });
+        addView(profile, itemParams(62));
+
+        TextView settings = makeItem("⚙", "Settings", false);
+        settings.setOnClickListener(v -> listener.onSettings());
+        addView(settings, itemParams(48));
+    }
+
+    public void updateFolders(@NonNull ArrayList<MessagesController.DialogFilter> folders) {
+        if (folderItems == null) {
+            return;
+        }
+        folderItems.removeAllViews();
         int shown = 0;
         for (int i = 0; i < folders.size() && shown < 7; i++) {
             MessagesController.DialogFilter folder = folders.get(i);
@@ -88,33 +122,9 @@ public final class KyloGramNavigationRail extends LinearLayout {
                 select(folderItem);
                 listener.onFolder(folderId);
             });
-            addView(folderItem, itemParams(48));
+            folderItems.addView(folderItem, itemParams(48));
             shown++;
         }
-
-        TextView add = makeItem("+", "Manage folders", false);
-        add.setTextSize(24);
-        add.setOnClickListener(v -> listener.onSettings());
-        addView(add, itemParams(48));
-
-        View spacer = new View(context);
-        addView(spacer, new LayoutParams(1, 0, 1f));
-
-        String profileLabel = "◉\n" + (profileName == null ? "Profile" : profileName)
-                + (username == null || username.isEmpty() ? "" : "\n@" + username);
-        TextView profile = makeItem(profileLabel, "Your profile: " + profileLabel.replace('\n', ' '), false);
-        profile.setTextSize(9);
-        profile.setMaxLines(3);
-        profile.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        profile.setOnClickListener(v -> {
-            select(profile);
-            listener.onProfile();
-        });
-        addView(profile, itemParams(62));
-
-        TextView settings = makeItem("⚙", "Settings", false);
-        settings.setOnClickListener(v -> listener.onSettings());
-        addView(settings, itemParams(48));
     }
 
     private void addGap(int heightDp) {
