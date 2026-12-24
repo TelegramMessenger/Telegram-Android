@@ -812,18 +812,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
 
         if (!getMessagesController().premiumFeaturesBlocked()) {
-            items.add(SettingCell.Factory.of(11, 0xFFB659FF, 0xFF617CFF, R.drawable.settings_premium, getString(R.string.TelegramPremium)));
+            items.add(SettingCell.Factory.of(11, 0xFFB659FF, 0xFF617CFF, R.drawable.settings_premium, "KyloGram Premium"));
         }
-        final boolean localPremiumPreview = ApplicationLoader.applicationContext
-                .getSharedPreferences("premium_preview", Context.MODE_PRIVATE)
-                .getBoolean("account_" + currentAccount, false);
-        items.add(SettingCell.Factory.of(
-                99, 0xFFB659FF, 0xFF617CFF, R.drawable.settings_premium,
-                "Active Premium (Preview)",
-                "Local preview only — does not change Telegram server status",
-                localPremiumPreview ? "ON" : "OFF"
-        ));
-
         SharedPreferences starsPreviewPrefs = ApplicationLoader.applicationContext
                 .getSharedPreferences("stars_preview", Context.MODE_PRIVATE);
         long localStarsBalance = starsPreviewPrefs.getLong("account_" + currentAccount, 0L);
@@ -1000,18 +990,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 });
                 starsDialog.setNeutralButton("Close", null);
                 showDialog(starsDialog.create());
-                break;
-            }
-            case 99: {
-                SharedPreferences previewPrefs = ApplicationLoader.applicationContext
-                        .getSharedPreferences("premium_preview", Context.MODE_PRIVATE);
-                String key = "account_" + currentAccount;
-                boolean enabled = !previewPrefs.getBoolean(key, false);
-                previewPrefs.edit().putBoolean(key, enabled).apply();
-                Toast.makeText(getParentActivity(),
-                        enabled ? "Premium Preview enabled for this account" : "Premium Preview disabled for this account",
-                        Toast.LENGTH_SHORT).show();
-                listView.adapter.update(true);
                 break;
             }
             case 11:
