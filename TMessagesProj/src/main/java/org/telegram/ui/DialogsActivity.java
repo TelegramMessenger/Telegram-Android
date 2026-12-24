@@ -6851,6 +6851,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         MessagesController.DialogFilter filter = filters.get(folderIndex);
         if (filter.locked) {
             filterTabsView.shakeLock(folderIndex);
+            if (kyloGramNavigationRail != null) {
+                kyloGramNavigationRail.setSelectedFolder(viewPages[0].selectedType);
+            }
             showDialog(new LimitReachedBottomSheet(this, getParentActivity(), LimitReachedBottomSheet.TYPE_FOLDERS, currentAccount, null));
             return;
         }
