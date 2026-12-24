@@ -1206,6 +1206,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 updateLayout.updateAppUpdateViews(currentAccount, LaunchActivity.instance.getMainFragmentsStackSize() == 1);
             }
         } else if (id == NotificationCenter.needSetDayNightTheme) {
+            if (kyloGramNavigationRail != null) {
+                kyloGramNavigationRail.updateColors();
+            }
+            if (kyloGramUserBar != null) {
+                kyloGramUserBar.updateColors(resourceProvider);
+            }
             clearAllHiddenFragments();
         } else if (id == NotificationCenter.mainUserInfoChanged) {
             if (tabs != null && tabs[INDEX_PROFILE] != null) {
