@@ -1118,6 +1118,14 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
 
         tabsViewWrapper.setPadding(systemInsets.left, systemInsets.top, 0, navigationBarHeight);
+        if (kyloGramNavigationRail != null) {
+            kyloGramNavigationRail.setPadding(
+                    dp(8) + systemInsets.left,
+                    dp(10) + systemInsets.top,
+                    dp(8),
+                    navigationBarHeight + dp(10)
+            );
+        }
 
         final WindowInsetsCompat consumed = isUpdateLayoutVisible ?
             insets.inset(0, 0, 0, navigationBarHeight) : insets;
