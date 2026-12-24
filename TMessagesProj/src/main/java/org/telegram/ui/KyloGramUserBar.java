@@ -116,6 +116,7 @@ public final class KyloGramUserBar extends LinearLayout {
     public void updateUser(TLRPC.User user) {
         displayName.setText(user == null ? "KyloGram user" : UserObject.getUserName(user));
         username.setText(accountSubtitle(user));
+        setContentDescription(accountDescription(user));
         avatar.setForUserOrChat(user, new AvatarDrawable(user));
         GradientDrawable statusDot = new GradientDrawable();
         statusDot.setShape(GradientDrawable.OVAL);
@@ -136,7 +137,13 @@ public final class KyloGramUserBar extends LinearLayout {
 
     private String accountSubtitle(TLRPC.User user) {
         String handle = user != null && user.username != null && !user.username.isEmpty() ? "@" + user.username : "Personal account";
-        return handle + (isOnline(user) ? "  ·  Online" : "  ·  Account");
+        return handle + (isOnline(user) ? "  ·  Online" : "  ·  Offline");
+    }
+
+    private String accountDescription(TLRPC.User user) {
+        String name = user == null ? "KyloGram user" : UserObject.getUserName(user);
+        String handle = user != null && user.username != null && !user.username.isEmpty() ? " @" + user.username : "";
+        return name + handle + (isOnline(user) ? ", online. Tap for settings; avatar or name for profile." : ", offline. Tap for settings; avatar or name for profile.");
     }
 
     private boolean isOnline(TLRPC.User user) {
