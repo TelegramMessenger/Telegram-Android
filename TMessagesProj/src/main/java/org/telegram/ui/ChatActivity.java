@@ -9242,6 +9242,21 @@ public class ChatActivity extends BaseFragment implements
                         }
 
                         @Override
+                        public void onDialog(long dialogId) {
+                            Bundle args = new Bundle();
+                            if (DialogObject.isEncryptedDialog(dialogId)) {
+                                args.putInt("enc_id", DialogObject.getEncryptedChatId(dialogId));
+                            } else if (DialogObject.isUserDialog(dialogId)) {
+                                args.putLong("user_id", dialogId);
+                            } else {
+                                args.putLong("chat_id", -dialogId);
+                            }
+                            if (getMessagesController().checkCanOpenChat(args, ChatActivity.this)) {
+                                presentFragment(new ChatActivity(args), true);
+                            }
+                        }
+
+                        @Override
                         public void onProfile() {
                             MainTabsActivity main = getMainTabs();
                             if (main != null) {
