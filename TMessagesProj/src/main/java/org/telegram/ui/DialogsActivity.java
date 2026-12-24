@@ -6768,39 +6768,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
      * Opens a dialog selected from KyloGram's navigation rail through the same
      * click path used by the dialogs list, preserving forum/community checks.
      */
-    public boolean openDialogFromNavigation(long dialogId) {
-        if (dialogId == 0 || getParentActivity() == null) {
+    public boolean openDialogFromNavigation(long dialogId, INavigationLayout destination) {
+        if (dialogId == 0 || destination == null || getParentActivity() == null) {
             return false;
         }
-        if (viewPages != null) {
-            for (int pageIndex = 0; pageIndex < viewPages.length; pageIndex++) {
-                ViewPage page = viewPages[pageIndex];
-                if (page == null || page.dialogsAdapter == null) {
-                    continue;
-                }
-                DialogsAdapter adapter = page.dialogsAdapter;
-                for (int position = 0; position < adapter.getItemCount(); position++) {
-                    Object item = adapter.getItem(position);
-                    long itemDialogId = 0;
-                    if (item instanceof TLRPC.Dialog) {
-                        itemDialogId = ((TLRPC.Dialog) item).id;
-                    } else if (item instanceof TLRPC.Chat) {
-                        itemDialogId = -((TLRPC.Chat) item).id;
-                    } else if (item instanceof TLRPC.User) {
-                        itemDialogId = ((TLRPC.User) item).id;
-                    }
-                    if (itemDialogId == dialogId) {
-                        onItemClick(null, position, adapter, 0, 0);
-                        return true;
-                    }
-                }
-            }
-        }
-
-        // A selected rail item can be outside the currently active filter.
-        // Fall back to the real chat screen after the controller's access check.
         Bundle args = new Bundle();
-        if (DialogObject.isUserDialog(dialogId)) {
+        if (DialogObject.isEncryptedDialog(dialogId)) {
+            args.putInt("enc_id", DialogObject.getEncryptedChatId(dialogId));
+        } else if (DialogObject.isUserDialog(dialogId)) {
             args.putLong("user_id", dialogId);
         } else {
             args.putLong("chat_id", -dialogId);
@@ -6808,17 +6783,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (!getMessagesController().checkCanOpenChat(args, this)) {
             return false;
         }
-        TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
+        TLRPC.Chat chat = dialogId < 0 ? getMessagesController().getChat(-dialogId) : null;
         TLRPC.Dialog dialog = getMessagesController().getDialog(dialogId);
         if (chat != null && ChatObject.isCommunity(chat)) {
             Bundle communityArgs = new Bundle();
             communityArgs.putLong("community_id", chat.id);
-            presentFragment(new DialogsActivity(communityArgs));
+            destination.presentFragment(new DialogsActivity(communityArgs));
         } else if (chat != null && (chat.forum || chat.monoforum)
                 && (dialog == null || !dialog.view_forum_as_messages)) {
-            presentFragment(new TopicsFragment(args));
+            destination.presentFragment(new TopicsFragment(args));
         } else {
-            presentFragment(new ChatActivity(args));
+            destination.presentFragment(new ChatActivity(args));
         }
         return true;
     }
