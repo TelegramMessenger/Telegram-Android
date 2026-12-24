@@ -38,6 +38,8 @@ public final class KyloGramNavigationRail extends LinearLayout {
     private TextView messagesItem;
     private TextView brandItem;
     private TextView sectionItem;
+    private TextView profileItem;
+    private TextView settingsItem;
     private LinearLayout folderItems;
     private int selectedFolderId;
 
@@ -95,18 +97,21 @@ public final class KyloGramNavigationRail extends LinearLayout {
         View spacer = new View(context);
         addView(spacer, new LayoutParams(1, 0, 1f));
 
-        TextView profile = makeItem("◉", "Your profile: " + (profileName == null ? "Profile" : profileName)
+        profileItem = makeItem("◉", "Your profile: " + (profileName == null ? "Profile" : profileName)
                 + (username == null || username.isEmpty() ? "" : " @" + username), false);
-        profile.setTextSize(20);
-        profile.setOnClickListener(v -> {
-            select(profile);
+        profileItem.setTextSize(20);
+        profileItem.setOnClickListener(v -> {
+            select(profileItem);
             listener.onProfile();
         });
-        addView(profile, itemParams(62));
+        addView(profileItem, itemParams(62));
 
-        TextView settings = makeItem("⚙", "Settings", false);
-        settings.setOnClickListener(v -> listener.onSettings());
-        addView(settings, itemParams(48));
+        settingsItem = makeItem("⚙", "Settings", false);
+        settingsItem.setOnClickListener(v -> {
+            select(settingsItem);
+            listener.onSettings();
+        });
+        addView(settingsItem, itemParams(48));
     }
 
     public void updateFolders(ArrayList<MessagesController.DialogFilter> folders) {
