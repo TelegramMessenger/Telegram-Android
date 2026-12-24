@@ -3205,7 +3205,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             kyloAddFriends.setPadding(dp(13), 0, dp(13), 0);
             kyloAddFriends.setBackground(Theme.createRoundRectDrawable(dp(13), 0x16E53945));
             kyloAddFriends.setContentDescription("Add friends");
-            kyloAddFriends.setOnClickListener(v -> openContactsSelector(kyloAddFriends));
+            kyloAddFriends.setOnClickListener(v -> openWriteContacts());
             LinearLayout.LayoutParams addFriendsParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38));
             addFriendsParams.leftMargin = dp(8);
             kyloHeaderActions.addView(kyloAddFriends, addFriendsParams);
@@ -3482,7 +3482,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 statusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(null, dp(26));
                 statusDrawable.center = true;
                 actionBar.setTitle("KYLOGRAM", statusDrawable);
-                TextView kyloBrandTitle = actionBar.getTitleTextView();
+                SimpleTextView kyloBrandTitle = actionBar.getTitleTextView();
                 if (kyloBrandTitle != null) {
                     kyloBrandTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 19);
                     kyloBrandTitle.setTypeface(AndroidUtilities.bold());
