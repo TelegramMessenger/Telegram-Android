@@ -112,6 +112,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
         }
         folderItems.removeAllViews();
         int shown = 0;
+        boolean selectedFolderFound = false;
         for (int i = 0; i < folders.size() && shown < 7; i++) {
             MessagesController.DialogFilter folder = folders.get(i);
             if (folder == null || folder.isDefault()) {
@@ -129,8 +130,13 @@ public final class KyloGramNavigationRail extends LinearLayout {
             folderItems.addView(folderItem, itemParams(48));
             if (folderId == selectedFolderId) {
                 select(folderItem);
+                selectedFolderFound = true;
             }
             shown++;
+        }
+        if (selectedFolderId != 0 && !selectedFolderFound) {
+            selectedFolderId = 0;
+            select(messagesItem);
         }
     }
 
