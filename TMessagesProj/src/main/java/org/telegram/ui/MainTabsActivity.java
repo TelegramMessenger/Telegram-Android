@@ -773,6 +773,23 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
     }
 
+
+    public void openKyloGramFolderFromChat(int folderId) {
+        openFolder(folderId);
+    }
+
+    public void openKyloGramProfileFromChat() {
+        int position = indexToPosition(INDEX_PROFILE);
+        selectTab(position, true);
+        viewPager.scrollToPosition(position);
+    }
+
+    public void openKyloGramSettingsFromChat() {
+        int position = indexToPosition(INDEX_SETTINGS);
+        selectTab(position, true);
+        viewPager.scrollToPosition(position);
+    }
+
     private void openFolder(int folderId) {
         if (viewPager.getCurrentPosition() == positionChats() && dialogsActivity != null) {
             dialogsActivity.scrollToFolder(folderId);
