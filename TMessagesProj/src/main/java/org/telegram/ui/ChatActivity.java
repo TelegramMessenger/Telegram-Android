@@ -9208,10 +9208,14 @@ public class ChatActivity extends BaseFragment implements
         if (parentChatActivity == null && !isInsideContainer && !AndroidUtilities.isTablet()
                 && !isInPreviewMode() && chatMode == 0) {
             TLRPC.User kyloCurrentUser = getUserConfig().getCurrentUser();
+            ArrayList<MessagesController.DialogFilter> kyloFolders = getMessagesController().getDialogFilters();
+            if (kyloFolders == null) {
+                kyloFolders = new ArrayList<>();
+            }
             kyloGramNavigationRail = new KyloGramNavigationRail(
                     context,
                     themeDelegate,
-                    getMessagesController().getDialogFilters(),
+                    kyloFolders,
                     kyloCurrentUser != null ? UserObject.getUserName(kyloCurrentUser) : "Profile",
                     kyloCurrentUser != null ? kyloCurrentUser.username : null,
                     new KyloGramNavigationRail.Listener() {
