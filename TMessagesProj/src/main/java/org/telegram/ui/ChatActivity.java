@@ -525,6 +525,7 @@ public class ChatActivity extends BaseFragment implements
     private BusinessLinksEmptyView businessLinksEmptyView;
     private ViewPositionWatcher viewPositionWatcher;
     public ChatActivityFragmentView contentView;
+    private KyloGramNavigationRail kyloGramNavigationRail;
     private ChatBigEmptyView bigEmptyView;
     private ArrayList<View> actionModeViews = new ArrayList<>();
     public ChatAvatarContainer avatarContainer;
@@ -9200,6 +9201,73 @@ public class ChatActivity extends BaseFragment implements
                     chatActivityEnterView.restoreVoiceRecording(once, timerStart);
                 }
             });
+        }
+
+
+        if (parentChatActivity == null && !isInsideContainer && !AndroidUtilities.isTablet()
+                && !isInPreviewMode() && chatMode == 0) {
+            TLRPC.User kyloCurrentUser = getUserConfig().getCurrentUser();
+            kyloGramNavigationRail = new KyloGramNavigationRail(
+                    context,
+                    themeDelegate,
+                    getMessagesController().getDialogFilters(),
+                    kyloCurrentUser != null ? UserObject.getUserName(kyloCurrentUser) : "Profile",
+                    kyloCurrentUser != null ? kyloCurrentUser.username : null,
+                    new KyloGramNavigationRail.Listener() {
+                        private MainTabsActivity getMainTabs() {
+                            return getParentLayout() == null ? null : getParentLayout().findFragment(MainTabsActivity.class);
+                        }
+
+                        @Override
+                        public void onMessages() {
+                            MainTabsActivity main = getMainTabs();
+                            if (main != null) {
+                                main.openKyloGramFolderFromChat(0);
+                            }
+                            finishFragment();
+                        }
+
+                        @Override
+                        public void onFolder(int folderId) {
+                            MainTabsActivity main = getMainTabs();
+                            if (main != null) {
+                                main.openKyloGramFolderFromChat(folderId);
+                            }
+                            finishFragment();
+                        }
+
+                        @Override
+                        public void onProfile() {
+                            MainTabsActivity main = getMainTabs();
+                            if (main != null) {
+                                main.openKyloGramProfileFromChat();
+                                finishFragment();
+                            } else {
+                                Bundle args = new Bundle();
+                                args.putLong("user_id", getUserConfig().getClientUserId());
+                                args.putBoolean("my_profile", true);
+                                presentFragment(new ProfileActivity(args, null));
+                            }
+                        }
+
+                        @Override
+                        public void onSettings() {
+                            MainTabsActivity main = getMainTabs();
+                            if (main != null) {
+                                main.openKyloGramSettingsFromChat();
+                                finishFragment();
+                            } else {
+                                presentFragment(new SettingsActivity());
+                            }
+                        }
+
+                        @Override
+                        public void onManageFolders() {
+                            presentFragment(new FilterCreateActivity());
+                        }
+                    });
+            contentView.addView(kyloGramNavigationRail, new FrameLayout.LayoutParams(
+                    AndroidUtilities.dp(72), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.LEFT | Gravity.TOP));
         }
 
         return fragmentView;
@@ -19494,7 +19562,8 @@ public class ChatActivity extends BaseFragment implements
             final int allWidth = MeasureSpec.getSize(origWidthMeasureSpec);
             final int allHeight = MeasureSpec.getSize(heightMeasureSpec);
 
-            final int widthSize = allWidth - insetSystemLeft - insetSystemRight;
+            final int railWidth = kyloGramNavigationRail != null ? AndroidUtilities.dp(72) : 0;
+            final int widthSize = allWidth - insetSystemLeft - insetSystemRight - railWidth;
             final int widthMeasureSpec = MeasureSpec.makeMeasureSpec(widthSize, MeasureSpec.EXACTLY);
 
             int heightSize = allHeight;
@@ -19637,7 +19706,10 @@ public class ChatActivity extends BaseFragment implements
                 if (child == null || child.getVisibility() == GONE || child == chatActivityEnterView || child == actionBar) {
                     continue;
                 }
-                if (isFullSizeIgnoreInsetsChild(child)) {
+                if (child == kyloGramNavigationRail) {
+                    child.measure(View.MeasureSpec.makeMeasureSpec(railWidth, View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(allHeight, View.MeasureSpec.EXACTLY));
+                } else if (isFullSizeIgnoreInsetsChild(child)) {
                     int contentWidthSpec = View.MeasureSpec.makeMeasureSpec(allWidth, View.MeasureSpec.EXACTLY);
                     int contentHeightSpec = View.MeasureSpec.makeMeasureSpec(allHeight, View.MeasureSpec.EXACTLY);
                     child.measure(contentWidthSpec, contentHeightSpec);
@@ -19766,11 +19838,16 @@ public class ChatActivity extends BaseFragment implements
             int paddingBottom = 0;
 
             final int selfWidth = getMeasuredWidth();
-            final int selfWidthWithoutInsets = selfWidth - insetSystemLeft - insetSystemRight;
+            final int railWidth = kyloGramNavigationRail != null ? AndroidUtilities.dp(72) : 0;
+            final int selfWidthWithoutInsets = selfWidth - insetSystemLeft - insetSystemRight - railWidth;
 
             for (int i = 0; i < count; i++) {
                 final View child = getChildAt(i);
                 if (child == null || child.getVisibility() == GONE) {
+                    continue;
+                }
+                if (child == kyloGramNavigationRail) {
+                    child.layout(insetSystemLeft, 0, insetSystemLeft + railWidth, getMeasuredHeight());
                     continue;
                 }
                 final FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) child.getLayoutParams();
@@ -19791,14 +19868,14 @@ public class ChatActivity extends BaseFragment implements
 
                 switch (absoluteGravity & Gravity.HORIZONTAL_GRAVITY_MASK) {
                     case Gravity.CENTER_HORIZONTAL:
-                        childLeft = insetSystemLeft + (selfWidthWithoutInsets - width) / 2 + lp.leftMargin - lp.rightMargin;
+                        childLeft = insetSystemLeft + railWidth + (selfWidthWithoutInsets - width) / 2 + lp.leftMargin - lp.rightMargin;
                         break;
                     case Gravity.RIGHT:
                         childLeft = selfWidth - insetSystemRight - width - lp.rightMargin;
                         break;
                     case Gravity.LEFT:
                     default:
-                        childLeft = insetSystemLeft + lp.leftMargin;
+                        childLeft = insetSystemLeft + railWidth + lp.leftMargin;
                 }
 
                 switch (verticalGravity) {
