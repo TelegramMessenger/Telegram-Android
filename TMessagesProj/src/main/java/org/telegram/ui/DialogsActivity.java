@@ -4039,7 +4039,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         @Override
                         public void onSettings() { presentFragment(new SettingsActivity()); }
                         @Override
-                        public void onManageFolders() { presentFragment(new FilterCreateActivity(null, false)); }
+                        public void onManageFolders() { presentFragment(new FilterCreateActivity()); }
                     });
             contentView.addView(kyloGramNavigationRail,
                     new FrameLayout.LayoutParams(dp(KYLOGRAM_RAIL_WIDTH_DP), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.LEFT | Gravity.TOP));
