@@ -62,6 +62,11 @@ public final class KyloGramNavigationRail extends LinearLayout {
         brandItem.setTextSize(10.5f);
         brandItem.setTypeface(AndroidUtilities.bold());
         brandItem.setTextColor(accentColor());
+        brandItem.setOnClickListener(v -> {
+            selectedFolderId = 0;
+            select(messagesItem);
+            listener.onMessages();
+        });
         addView(brandItem, itemParams(38));
         
         addGap(12);
@@ -94,7 +99,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
         addView(foldersScroll, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
         updateFolders(folders);
 
-        TextView add = makeItem("+", "Manage folders", false);
+        TextView add = makeItem("+", "Add a space", false);
         add.setTextSize(24);
         add.setOnClickListener(v -> listener.onManageFolders());
         addView(add, itemParams(48));
