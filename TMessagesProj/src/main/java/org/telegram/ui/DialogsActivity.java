@@ -1331,6 +1331,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         public boolean onInterceptTouchEvent(MotionEvent ev) {
+            if (kyloGramNavigationRail != null && ev != null && ev.getX() < dp(KYLOGRAM_RAIL_WIDTH_DP)) {
+                return false;
+            }
             int action = ev.getActionMasked();
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 if (actionBar.isActionModeShowed()) {
