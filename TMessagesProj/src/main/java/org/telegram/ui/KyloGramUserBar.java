@@ -43,7 +43,8 @@ public final class KyloGramUserBar extends LinearLayout {
         setElevation(AndroidUtilities.dp(3));
         setClickable(true);
         setFocusable(true);
-        setOnClickListener(v -> onProfile.run());
+        setContentDescription("KyloGram account controls. Tap to open settings.");
+        setOnClickListener(v -> onSettings.run());
 
         FrameLayout avatarContainer = new FrameLayout(context);
         LayoutParams avatarContainerParams = new LayoutParams(AndroidUtilities.dp(46), AndroidUtilities.dp(46));
@@ -55,6 +56,10 @@ public final class KyloGramUserBar extends LinearLayout {
         avatar.setForUserOrChat(user, avatarDrawable);
         avatarContainer.addView(avatar, new FrameLayout.LayoutParams(
                 AndroidUtilities.dp(44), AndroidUtilities.dp(44), Gravity.TOP | Gravity.LEFT));
+        avatarContainer.setContentDescription("Open profile");
+        avatarContainer.setClickable(true);
+        avatarContainer.setFocusable(true);
+        avatarContainer.setOnClickListener(v -> onProfile.run());
 
         onlineIndicator = new View(context);
         GradientDrawable onlineDot = new GradientDrawable();
@@ -73,6 +78,10 @@ public final class KyloGramUserBar extends LinearLayout {
         identityParams.leftMargin = AndroidUtilities.dp(11);
         identityParams.rightMargin = AndroidUtilities.dp(8);
         addView(identity, identityParams);
+        identity.setContentDescription("Open profile");
+        identity.setClickable(true);
+        identity.setFocusable(true);
+        identity.setOnClickListener(v -> onProfile.run());
 
         displayName = new TextView(context);
         displayName.setText(user == null ? "KyloGram user" : UserObject.getUserName(user));
@@ -93,6 +102,8 @@ public final class KyloGramUserBar extends LinearLayout {
 
         TextView settings = new TextView(context);
         settings.setText("⚙");
+        settings.setFocusable(true);
+        settings.setClickable(true);
         settings.setTextSize(22);
         settings.setTextColor(0xFFE53945);
         settings.setGravity(Gravity.CENTER);
