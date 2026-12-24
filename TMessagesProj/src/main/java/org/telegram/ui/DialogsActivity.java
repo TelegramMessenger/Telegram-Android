@@ -6788,14 +6788,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (chat != null && ChatObject.isCommunity(chat)) {
             Bundle communityArgs = new Bundle();
             communityArgs.putLong("community_id", chat.id);
-            destination.presentFragment(new DialogsActivity(communityArgs), true);
+            return destination.presentFragment(new DialogsActivity(communityArgs), true);
         } else if (chat != null && (chat.forum || chat.monoforum)
                 && (dialog == null || !dialog.view_forum_as_messages)) {
-            destination.presentFragment(new TopicsFragment(args), true);
-        } else {
-            destination.presentFragment(new ChatActivity(args), true);
+            return destination.presentFragment(new TopicsFragment(args), true);
         }
-        return true;
+        return destination.presentFragment(new ChatActivity(args), true);
     }
 
     public void scrollToFolder(int fid) {
