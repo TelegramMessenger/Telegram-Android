@@ -58,6 +58,7 @@ import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ActionBar.EdgeToEdgeSupportMode;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
@@ -154,6 +155,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private MainTabsLayout tabsView;
     private KyloGramNavigationRail kyloGramNavigationRail;
     private KyloGramUserBar kyloGramUserBar;
+    private INavigationLayout chatNavigationLayout;
+    private View chatNavigationHostView;
     private BlurredBackgroundDrawable tabsViewBackground;
     private View fadeView;
 
@@ -330,6 +333,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     @Override
     public void onResume() {
         super.onResume();
+        if (chatNavigationLayout != null) {
+            chatNavigationLayout.onResume();
+        }
         blur3_updateColors();
         checkContactsTabBadge();
         checkUnreadCount(true);
@@ -360,6 +366,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     @Override
     public void onPause() {
+        if (chatNavigationLayout != null) {
+            chatNavigationLayout.onPause();
+        }
         super.onPause();
         if (accountSwitchHint != null) {
             accountSwitchHint.hide();
@@ -498,6 +507,19 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         pagerParams.bottomMargin = dp(80);
         viewPager.setLayoutParams(pagerParams);
 
+        chatNavigationLayout = INavigationLayout.newLayout(context, false);
+        chatNavigationLayout.setFragmentStack(new ArrayList<>());
+        chatNavigationLayout.setWindow(getParentActivity().getWindow());
+        chatNavigationHostView = chatNavigationLayout.getView();
+        chatNavigationHostView.setVisibility(View.GONE);
+        FrameLayout.LayoutParams chatHostParams = new FrameLayout.LayoutParams(
+                LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL);
+        chatHostParams.leftMargin = dp(72);
+        chatNavigationHostView.setLayoutParams(chatHostParams);
+        contentView.addView(chatNavigationHostView);
+
+        chatNavigationLayout.setFragmentStackChangedListener(this::updateChatNavigationVisibility);
+
         TLRPC.User kyloCurrentUser = UserConfig.getInstance(currentAccount).getCurrentUser();
         kyloGramNavigationRail = new KyloGramNavigationRail(
                 context,
@@ -521,7 +543,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                     @Override
                     public void onDialog(long dialogId) {
                         DialogsActivity dialogs = getDialogsActivity();
-                        if (dialogs != null && dialogs.openDialogFromNavigation(dialogId)) {
+                        if (dialogs != null && chatNavigationLayout != null
+                                && dialogs.openDialogFromNavigation(dialogId, chatNavigationLayout)) {
                             kyloGramNavigationRail.setSelectedDialog(dialogId);
                         }
                     }
@@ -582,6 +605,21 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         updateLayout();
         checkUnreadCount(false);
         return contentView;
+    }
+
+    private void updateChatNavigationVisibility() {
+        if (chatNavigationLayout == null || chatNavigationHostView == null || viewPager == null) {
+            return;
+        }
+        boolean showingChat = !chatNavigationLayout.getFragmentStack().isEmpty();
+        chatNavigationHostView.setVisibility(showingChat ? View.VISIBLE : View.GONE);
+        viewPager.setVisibility(showingChat ? View.GONE : View.VISIBLE);
+        if (kyloGramUserBar != null) {
+            kyloGramUserBar.setVisibility(showingChat ? View.GONE : View.VISIBLE);
+        }
+        if (kyloGramNavigationRail != null) {
+            kyloGramNavigationRail.setVisibility(View.VISIBLE);
+        }
     }
 
     private void checkUnreadCount(boolean animated) {
@@ -995,6 +1033,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     @Override
     public boolean onBackPressed(boolean invoked) {
+        if (chatNavigationLayout != null && !chatNavigationLayout.getFragmentStack().isEmpty()) {
+            if (invoked) {
+                chatNavigationLayout.onBackPressed();
+            }
+            return false;
+        }
         final boolean result = super.onBackPressed(invoked);
         if (result) {
             final int startPosition = getStartPosition();
@@ -1163,6 +1207,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             }
         }
         {
+            if (chatNavigationHostView != null && chatNavigationHostView.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams chatParams = (FrameLayout.LayoutParams) chatNavigationHostView.getLayoutParams();
+                chatParams.leftMargin = systemInsets.left + dp(72);
+                chatParams.rightMargin = systemInsets.right;
+                chatNavigationHostView.setLayoutParams(chatParams);
+            }
             int bottomMargin = navigationBarHeight + updateLayoutHeight + dp(80);
             lp = (ViewGroup.MarginLayoutParams) viewPager.getLayoutParams();
             int leftMargin = systemInsets.left + dp(76);
@@ -1380,6 +1430,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     @Override
     public void onFragmentDestroy() {
         destroyed = true;
+        if (chatNavigationLayout != null) {
+            chatNavigationLayout.removeAllFragments();
+            chatNavigationLayout.setFragmentStackChangedListener(null);
+            chatNavigationLayout = null;
+            chatNavigationHostView = null;
+        }
         Bulletin.removeDelegate(this);
         Bulletin.removeDelegate(contentView);
 
