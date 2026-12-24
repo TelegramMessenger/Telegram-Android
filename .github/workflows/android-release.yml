@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -38,20 +38,39 @@ jobs:
         with:
           packages: 'platform-tools'
 
-      - name: Install Android build dependencies
+      - name: Cache Android SDK components
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/platforms/android-36
+            ${{ env.ANDROID_HOME }}/build-tools/36.0.0
+            ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+            ${{ env.ANDROID_HOME }}/cmake/3.22.1
+            ${{ env.ANDROID_HOME }}/licenses
+          key: android-sdk-ubuntu24-api36-bt36-ndk27.2-cmake3.22-v1
+
+      - name: Install missing Android build dependencies
+        shell: bash
         run: |
-          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
-          yes | sdkmanager --licenses
+          packages=()
+          [[ -d "$ANDROID_HOME/platforms/android-36" ]] || packages+=("platforms;android-36")
+          [[ -d "$ANDROID_HOME/build-tools/36.0.0" ]] || packages+=("build-tools;36.0.0")
+          [[ -d "$ANDROID_HOME/ndk/27.2.12479018" ]] || packages+=("ndk;27.2.12479018")
+          [[ -d "$ANDROID_HOME/cmake/3.22.1" ]] || packages+=("cmake;3.22.1")
+          if (( ${#packages[@]} )); then
+            sdkmanager "${packages[@]}"
+          fi
+          if [[ ! -f "$ANDROID_HOME/licenses/android-sdk-license" ]]; then
+            yes | sdkmanager --licenses
+          fi
 
       - name: Configure Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build universal APK
-        env:
-          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx5g\\ -XX:MaxMetaspaceSize=1g"
         run: |
           chmod +x ./gradlew
-          ./gradlew :TMessagesProj_App:assembleAfatRelease --no-daemon --stacktrace
+          ./gradlew :TMessagesProj_App:assembleAfatRelease --build-cache --stacktrace
 
       - name: Upload APK as workflow artifact
         uses: actions/upload-artifact@v4
