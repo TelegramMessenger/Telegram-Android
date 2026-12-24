@@ -16000,7 +16000,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     void setMessageObjectInternal(MessageObject messageObject) {
         if (((messageObject.messageOwner.flags & TLRPC.MESSAGE_FLAG_HAS_VIEWS) != 0 || messageObject.messageOwner.replies != null) && !currentMessageObject.scheduled && !currentMessageObject.isSponsored()) {
-            if (!currentMessageObject.viewsReloaded) {
+            if (!measuringMessage && !currentMessageObject.viewsReloaded) {
                 MessagesController.getInstance(currentAccount).addToViewsQueue(currentMessageObject);
                 currentMessageObject.viewsReloaded = true;
             }
@@ -23803,6 +23803,19 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         invalidate();
     }
 
+    private boolean measuringMessage;
+
+    private void setMessageContentForMeasurement(MessageObject object, MessageObject.GroupedMessages groupedMessages) {
+        // Measuring a history batch can bind messages that never appear on screen.
+        boolean wasMeasuring = measuringMessage;
+        measuringMessage = true;
+        try {
+            setMessageContent(object, groupedMessages, false, false, false, false);
+        } finally {
+            measuringMessage = wasMeasuring;
+        }
+    }
+
     public int computedGroupCaptionY;
     public MessageObject.TextLayoutBlocks computedCaptionLayout;
     public int computeHeight(MessageObject object, MessageObject.GroupedMessages groupedMessages, boolean withCaption) {
@@ -23821,7 +23834,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 MessageObject o = groupedMessages.messages.get(i);
                 MessageObject.GroupedMessagePosition position = groupedMessages.getPosition(o);
                 if (position != null && (position.flags & MessageObject.POSITION_FLAG_LEFT) != 0) {
-                    setMessageContent(o, groupedMessages, false, false, false, false);
+                    setMessageContentForMeasurement(o, groupedMessages);
                     if (withCaption && !TextUtils.isEmpty(currentCaption)) {
                         updateCaptionLayout();
                         computedGroupCaptionY = (int) (h + captionY);
@@ -23833,7 +23846,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             return h;
         }
 
-        setMessageContent(object, groupedMessages, false, false, false, false);
+        setMessageContentForMeasurement(object, groupedMessages);
         photoImage.setIgnoreImageSet(false);
         avatarImage.setIgnoreImageSet(false);
         replyImageReceiver.setIgnoreImageSet(false);
@@ -23858,14 +23871,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 MessageObject o = groupedMessages.messages.get(i);
                 MessageObject.GroupedMessagePosition position = groupedMessages.getPosition(o);
                 if (position != null && (position.flags & MessageObject.POSITION_FLAG_TOP) != 0) {
-                    setMessageContent(o, groupedMessages, false, false, false, false);
+                    setMessageContentForMeasurement(o, groupedMessages);
                     h += backgroundWidth;
                 }
             }
             return h;
         }
 
-        setMessageContent(object, groupedMessages, false, false, false, false);
+        setMessageContentForMeasurement(object, groupedMessages);
         photoImage.setIgnoreImageSet(false);
         avatarImage.setIgnoreImageSet(false);
         replyImageReceiver.setIgnoreImageSet(false);
