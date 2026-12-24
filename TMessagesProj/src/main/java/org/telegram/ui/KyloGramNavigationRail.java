@@ -6,6 +6,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -86,16 +87,17 @@ public final class KyloGramNavigationRail extends LinearLayout {
 
         folderItems = new LinearLayout(context);
         folderItems.setOrientation(VERTICAL);
-        addView(folderItems, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        ScrollView foldersScroll = new ScrollView(context);
+        foldersScroll.setFillViewport(false);
+        foldersScroll.setVerticalScrollBarEnabled(false);
+        foldersScroll.addView(folderItems, new ScrollView.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        addView(foldersScroll, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
         updateFolders(folders);
 
         TextView add = makeItem("+", "Manage folders", false);
         add.setTextSize(24);
         add.setOnClickListener(v -> listener.onManageFolders());
         addView(add, itemParams(48));
-
-        View spacer = new View(context);
-        addView(spacer, new LayoutParams(1, 0, 1f));
 
         profileItem = makeItem("◉", "Your profile: " + (profileName == null ? "Profile" : profileName)
                 + (username == null || username.isEmpty() ? "" : " @" + username), false);
@@ -124,7 +126,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
         }
         int shown = 0;
         boolean selectedFolderFound = false;
-        for (int i = 0; i < folders.size() && shown < 7; i++) {
+        for (int i = 0; i < folders.size(); i++) {
             MessagesController.DialogFilter folder = folders.get(i);
             if (folder == null || folder.isDefault()) {
                 continue;
