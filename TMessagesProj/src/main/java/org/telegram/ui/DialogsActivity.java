@@ -6783,7 +6783,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (!getMessagesController().checkCanOpenChat(args, this)) {
             return false;
         }
-        TLRPC.Chat chat = dialogId < 0 ? getMessagesController().getChat(-dialogId) : null;
+        TLRPC.Chat chat = DialogObject.isChatDialog(dialogId) ? getMessagesController().getChat(-dialogId) : null;
         TLRPC.Dialog dialog = getMessagesController().getDialog(dialogId);
         if (chat != null && ChatObject.isCommunity(chat)) {
             Bundle communityArgs = new Bundle();
