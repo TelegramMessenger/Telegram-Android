@@ -1,0 +1,89 @@
+package org.telegram.ui;
+
+import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.TLRPC;
+import org.telegram.messenger.UserObject;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.AvatarDrawable;
+import org.telegram.ui.Components.BackupImageView;
+
+/** Persistent account identity bar inspired by Discord's mobile You Bar, styled for KyloGram. */
+public final class KyloGramUserBar extends LinearLayout {
+
+    public KyloGramUserBar(@NonNull Context context,
+                           Theme.ResourcesProvider resourcesProvider,
+                           TLRPC.User user,
+                           @NonNull Runnable onProfile,
+                           @NonNull Runnable onSettings) {
+        super(context);
+        setOrientation(HORIZONTAL);
+        setGravity(Gravity.CENTER_VERTICAL);
+        setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(8), AndroidUtilities.dp(12), AndroidUtilities.dp(8));
+
+        GradientDrawable surface = new GradientDrawable();
+        surface.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+        surface.setCornerRadius(AndroidUtilities.dp(18));
+        surface.setStroke(AndroidUtilities.dp(1), 0x22E53945);
+        setBackground(surface);
+        setElevation(AndroidUtilities.dp(3));
+        setClickable(true);
+        setFocusable(true);
+        setOnClickListener(v -> onProfile.run());
+
+        BackupImageView avatar = new BackupImageView(context);
+        avatar.setRoundRadius(AndroidUtilities.dp(22));
+        AvatarDrawable avatarDrawable = new AvatarDrawable(user);
+        avatar.setForUserOrChat(user, avatarDrawable);
+        addView(avatar, new LayoutParams(AndroidUtilities.dp(44), AndroidUtilities.dp(44)));
+
+        LinearLayout identity = new LinearLayout(context);
+        identity.setOrientation(VERTICAL);
+        identity.setGravity(Gravity.CENTER_VERTICAL);
+        LayoutParams identityParams = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
+        identityParams.leftMargin = AndroidUtilities.dp(11);
+        identityParams.rightMargin = AndroidUtilities.dp(8);
+        addView(identity, identityParams);
+
+        TextView displayName = new TextView(context);
+        displayName.setText(user == null ? "KyloGram user" : UserObject.getUserName(user));
+        displayName.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+        displayName.setTextSize(15);
+        displayName.setTypeface(AndroidUtilities.bold());
+        displayName.setSingleLine(true);
+        displayName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        identity.addView(displayName, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+
+        TextView username = new TextView(context);
+        username.setText(user != null && user.username != null && !user.username.isEmpty() ? "@" + user.username : "Personal account");
+        username.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
+        username.setTextSize(12);
+        username.setSingleLine(true);
+        username.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        identity.addView(username, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+
+        TextView settings = new TextView(context);
+        settings.setText("⚙");
+        settings.setTextSize(22);
+        settings.setTextColor(0xFFE53945);
+        settings.setGravity(Gravity.CENTER);
+        settings.setContentDescription("Settings");
+        settings.setBackground(makeCircle(0x14E53945));
+        settings.setOnClickListener(v -> onSettings.run());
+        addView(settings, new LayoutParams(AndroidUtilities.dp(42), AndroidUtilities.dp(42)));
+    }
+
+    private GradientDrawable makeCircle(int color) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(color);
+        drawable.setShape(GradientDrawable.OVAL);
+        return drawable;
+    }
+}
