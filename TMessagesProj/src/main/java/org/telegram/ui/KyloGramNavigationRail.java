@@ -110,7 +110,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
             select(profile);
             listener.onProfile();
         });
-        addView(profile, itemParams(48));
+        addView(profile, itemParams(62));
 
         TextView settings = makeItem("⚙", "Settings", false);
         settings.setOnClickListener(v -> listener.onSettings());
