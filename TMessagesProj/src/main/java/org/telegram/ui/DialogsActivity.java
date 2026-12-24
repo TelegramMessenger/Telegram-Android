@@ -3194,7 +3194,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                 }, 100);
             });
-            kyloHeaderActions.addView(kyloSearch, LayoutHelper.createLinear(38, 38));
+            kyloHeaderActions.addView(kyloSearch, new LinearLayout.LayoutParams(dp(38), dp(38)));
 
             TextView kyloAddFriends = new TextView(context);
             kyloAddFriends.setText("＋  Add Friends");
@@ -3206,7 +3206,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             kyloAddFriends.setBackground(Theme.createRoundRectDrawable(dp(13), 0x16E53945));
             kyloAddFriends.setContentDescription("Add friends");
             kyloAddFriends.setOnClickListener(v -> openContactsSelector(kyloAddFriends));
-            LinearLayout.LayoutParams addFriendsParams = LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 38);
+            LinearLayout.LayoutParams addFriendsParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38));
             addFriendsParams.leftMargin = dp(8);
             kyloHeaderActions.addView(kyloAddFriends, addFriendsParams);
 
