@@ -1246,8 +1246,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if (tabs != null && tabs[INDEX_PROFILE] != null) {
                 tabs[INDEX_PROFILE].updateUserAvatar(currentAccount);
             }
+            TLRPC.User updatedUser = UserConfig.getInstance(currentAccount).getCurrentUser();
             if (kyloGramUserBar != null) {
-                kyloGramUserBar.updateUser(UserConfig.getInstance(currentAccount).getCurrentUser());
+                kyloGramUserBar.updateUser(updatedUser);
+            }
+            if (kyloGramNavigationRail != null) {
+                kyloGramNavigationRail.updateProfile(updatedUser);
             }
         } else if (id == NotificationCenter.dialogFiltersUpdated || id == NotificationCenter.dialogsNeedReload) {
             if (kyloGramNavigationRail != null) {
