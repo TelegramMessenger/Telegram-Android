@@ -858,13 +858,15 @@ public class ProfileGalleryView extends CircularViewPager implements Notificatio
         resetCurrentItem();
     }
 
-    public boolean removePhotoAtIndex(int index) {
+    public boolean removePhotoAtIndex(int index, TLRPC.Photo photo) {
         if (index < 0 || index >= photos.size()) {
             return false;
         }
-        TLRPC.Photo photo = photos.get(index);
-        if (photo != null && dialogPhotos != null) {
-            dialogPhotos.removePhoto(photo.id);
+        if (photos.get(index) != null && dialogPhotos != null) {
+            // deleteUserPhoto could have already removed it, then index points to the next photo
+            if (photo != null) {
+                dialogPhotos.removePhoto(photo.id);
+            }
             return true;
         } else {
             photos.remove(index);

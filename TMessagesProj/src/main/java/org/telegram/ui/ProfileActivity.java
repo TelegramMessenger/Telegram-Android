@@ -3406,7 +3406,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             getMessagesController().deleteUserPhoto(inputPhoto);
                             getMessagesStorage().clearUserPhoto(userId, photo.id);
                         }
-                        if (avatarsViewPager.removePhotoAtIndex(position) || avatarsViewPager.getRealCount() <= 0) {
+                        if (avatarsViewPager.removePhotoAtIndex(position, photo) || avatarsViewPager.getRealCount() <= 0) {
                             avatarsViewPager.setVisibility(View.GONE);
                             avatarImage.setForegroundAlpha(1f);
                             avatarContainer.setVisibility(View.VISIBLE);

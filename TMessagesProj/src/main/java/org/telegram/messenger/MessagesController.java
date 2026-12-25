@@ -6579,6 +6579,8 @@ public class MessagesController extends BaseController implements NotificationCe
                             putUsers(res.users, false);
                             onLoaded(offset, count, res);
                         });
+                    } else {
+                        AndroidUtilities.runOnUIThread(this::onLoadFailed);
                     }
                 });
             } else {
@@ -6613,9 +6615,17 @@ public class MessagesController extends BaseController implements NotificationCe
                             }
                             onLoaded(offset, count, res);
                         });
+                    } else {
+                        AndroidUtilities.runOnUIThread(this::onLoadFailed);
                     }
                 });
             }
+        }
+
+        private void onLoadFailed() {
+            loading = false;
+            lastLoadOffset = -1;
+            lastLoadCount = -1;
         }
 
         private void onLoaded(int offset, int count, TLRPC.photos_Photos res) {
