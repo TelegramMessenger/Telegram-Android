@@ -2598,9 +2598,11 @@ public class ChatActivity extends BaseFragment implements
     public boolean isInsideContainer;
     public boolean reversed;
     private long wallpaperRandomSeed;
+    private boolean kylogramMode;
 
     public ChatActivity(Bundle args) {
         super(args);
+        kylogramMode = args != null && args.getBoolean("kylogramMode", false);
 
         navbarContentSourceWallpaper = new GlassSourceWrapped();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SharedConfig.chatBlurEnabled()) {
@@ -9177,7 +9179,7 @@ public class ChatActivity extends BaseFragment implements
         }
 
         // without the tabs, the view still keeps the topic for the sidebar
-        final boolean useTabsView = (!isSubscriberSuggestions && ChatObject.isMonoForum(currentChat)
+        final boolean useTabsView = !kylogramMode && (!isSubscriberSuggestions && ChatObject.isMonoForum(currentChat)
             || ChatObject.isForum(currentChat) && (ChatObject.areTabsEnabled(currentChat) || ChatObject.isSidebarEnabled(currentChat))
             || UserObject.isBotForum(currentUser)) && chatMode != MODE_PINNED;
 
@@ -10251,7 +10253,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private boolean isSideMenued() {
-        return topicsTabs != null ? topicsTabs.areTabsEnabled() : ChatObject.isForum(currentChat) && areTopicsTabsEnabled();
+        return !kylogramMode && (topicsTabs != null ? topicsTabs.areTabsEnabled() : ChatObject.isForum(currentChat) && areTopicsTabsEnabled());
     }
     /**
      * Widget messages take the side menu's width as they arrive, not when a cell binds them: their widgets
@@ -10272,11 +10274,12 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private boolean isSideMenuEnabled() {
-        return topicsTabs != null && topicsTabs.isSideMenuEnabled();
+        return !kylogramMode && topicsTabs != null && topicsTabs.isSideMenuEnabled();
     }
 
     /** The topics in a panel from the right (TopicsSidePanel), apart from the tabs: a forum's choice, always in direct messages, bot forums and saved messages. */
     private boolean isTopicsSidebarEnabled() {
+        if (kylogramMode) return false;
         if (isSavedMessagesSidebar()) {
             return getMessagesController().getSavedMessagesController().hasDialogs();
         }

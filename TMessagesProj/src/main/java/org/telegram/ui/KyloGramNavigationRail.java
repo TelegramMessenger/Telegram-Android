@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.Drawable;
+import androidx.core.graphics.drawable.DrawableCompat;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -240,24 +241,25 @@ public final class KyloGramNavigationRail extends LinearLayout {
             View child = getChildAt(i);
             if (child == brandItem) {
                 ((TextView) child).setTextColor(accentColor());
+                child.setBackground(roundRect(17, accentSurfaceColor()));
             } else if (child == sectionItem) {
                 ((TextView) child).setTextColor(mutedColor());
             } else if (child == selectedItem) {
                 child.setBackground(roundRect(15, accentColor()));
+                if (child instanceof TextView) updateIconTint((TextView) child, Color.WHITE);
             } else if (child == profileItem) {
                 child.setBackground(roundRect(15, Color.TRANSPARENT));
             } else if (child instanceof TextView) {
-                ((TextView) child).setTextColor(textColor());
+                TextView textView = (TextView) child;
+                textView.setTextColor(textColor());
+                updateIconTint(textView, textColor());
                 child.setBackground(roundRect(15, Color.TRANSPARENT));
             }
         }
         for (int i = 0; i < folderItems.getChildCount(); i++) {
             View child = folderItems.getChildAt(i);
-            if (child == selectedItem) {
-                child.setBackground(roundRect(15, accentColor()));
-            } else {
-                child.setBackground(roundRect(15, Color.TRANSPARENT));
-            }
+            if (child == selectedItem) child.setBackground(roundRect(15, accentColor()));
+            else child.setBackground(roundRect(15, Color.TRANSPARENT));
         }
     }
 
@@ -279,7 +281,7 @@ public final class KyloGramNavigationRail extends LinearLayout {
         view.setGravity(Gravity.CENTER);
         view.setTextColor(brand ? accentColor() : textColor());
         view.setContentDescription(description);
-        view.setBackground(roundRect(brand ? 17 : 15, brand ? 0x18E53945 : Color.TRANSPARENT));
+        view.setBackground(roundRect(brand ? 17 : 15, brand ? accentSurfaceColor() : Color.TRANSPARENT));
         view.setIncludeFontPadding(false);
         view.setFocusable(true);
         view.setClickable(true);
@@ -287,23 +289,33 @@ public final class KyloGramNavigationRail extends LinearLayout {
     }
 
     private void setIcon(TextView view, int resourceId) {
-        Drawable icon = getResources().getDrawable(resourceId).mutate();
-        icon.setTint(textColor());
+        Drawable icon = DrawableCompat.wrap(getResources().getDrawable(resourceId).mutate());
+        DrawableCompat.setTint(icon, textColor());
         icon.setBounds(0, 0, AndroidUtilities.dp(23), AndroidUtilities.dp(23));
         view.setCompoundDrawables(null, icon, null, null);
         view.setGravity(Gravity.CENTER);
     }
 
+    private void updateIconTint(TextView view, int color) {
+        for (Drawable icon : view.getCompoundDrawables()) {
+            if (icon != null) DrawableCompat.setTint(icon, color);
+        }
+    }
+
     private void select(View view) {
         if (selectedItem != null) {
             if (selectedItem instanceof TextView) {
-                ((TextView) selectedItem).setTextColor(textColor());
+                TextView oldSelected = (TextView) selectedItem;
+                oldSelected.setTextColor(textColor());
+                updateIconTint(oldSelected, textColor());
             }
             selectedItem.setBackground(roundRect(15, Color.TRANSPARENT));
         }
         selectedItem = view;
         if (view instanceof TextView) {
-            ((TextView) view).setTextColor(Color.WHITE);
+            TextView textView = (TextView) view;
+            textView.setTextColor(Color.WHITE);
+            updateIconTint(textView, Color.WHITE);
         }
         view.setBackground(roundRect(15, accentColor()));
         view.setElevation(AndroidUtilities.dp(3));
@@ -329,6 +341,10 @@ public final class KyloGramNavigationRail extends LinearLayout {
     }
 
     private int accentColor() {
-        return 0xFFE53945;
+        return Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
+    }
+
+    private int accentSurfaceColor() {
+        return (accentColor() & 0x00FFFFFF) | 0x18000000;
     }
 }

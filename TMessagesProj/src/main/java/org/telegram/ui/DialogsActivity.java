@@ -3511,7 +3511,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         });
 
         if (
-            (initialDialogsType == DIALOGS_TYPE_DEFAULT && !onlySelect || initialDialogsType == DIALOGS_TYPE_FORWARD) &&
+            !hasMainTabs && (initialDialogsType == DIALOGS_TYPE_DEFAULT && !onlySelect || initialDialogsType == DIALOGS_TYPE_FORWARD) &&
             folderId == 0 && communityId == 0 && TextUtils.isEmpty(searchString)
         ) {
             filterTabsView = new FilterTabsView(context, resourceProvider) {
@@ -6776,6 +6776,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return false;
         }
         Bundle args = new Bundle();
+        args.putBoolean("kylogramMode", true);
         if (DialogObject.isEncryptedDialog(dialogId)) {
             args.putInt("enc_id", DialogObject.getEncryptedChatId(dialogId));
         } else if (DialogObject.isUserDialog(dialogId)) {
@@ -6797,10 +6798,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             args.putInt("chatMode", ChatActivity.MODE_SUGGESTIONS);
             args.putBoolean("isSubscriberSuggestions", !ChatObject.canManageMonoForum(currentAccount, chat));
             return destination.presentFragment(new ChatActivity(args), true);
-        }
-        if (chat != null && chat.forum && !ChatObject.areTabsEnabled(chat)
-                && (dialog == null || !dialog.view_forum_as_messages)) {
-            return destination.presentFragment(new TopicsFragment(args), true);
         }
         return destination.presentFragment(new ChatActivity(args), true);
     }

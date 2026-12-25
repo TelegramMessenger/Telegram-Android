@@ -557,7 +557,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         chatNavigationHostView.setVisibility(View.GONE);
         FrameLayout.LayoutParams chatHostParams = new FrameLayout.LayoutParams(
                 LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL);
-        chatHostParams.leftMargin = dp(72);
+        chatHostParams.leftMargin = dp(76);
+        chatHostParams.bottomMargin = dp(80);
         chatNavigationHostView.setLayoutParams(chatHostParams);
         contentView.addView(chatNavigationHostView);
 
@@ -1273,8 +1274,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         {
             if (chatNavigationHostView != null && chatNavigationHostView.getLayoutParams() instanceof FrameLayout.LayoutParams) {
                 FrameLayout.LayoutParams chatParams = (FrameLayout.LayoutParams) chatNavigationHostView.getLayoutParams();
-                chatParams.leftMargin = systemInsets.left + dp(72);
+                chatParams.leftMargin = systemInsets.left + dp(76);
                 chatParams.rightMargin = systemInsets.right;
+                chatParams.bottomMargin = navigationBarHeight + updateLayoutHeight + dp(80);
                 chatNavigationHostView.setLayoutParams(chatParams);
             }
             int bottomMargin = navigationBarHeight + updateLayoutHeight + dp(80);

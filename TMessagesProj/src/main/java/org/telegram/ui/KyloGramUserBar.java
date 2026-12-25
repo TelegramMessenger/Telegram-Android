@@ -2,6 +2,8 @@ package org.telegram.ui;
 
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.Drawable;
+import androidx.core.graphics.drawable.DrawableCompat;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -24,6 +26,8 @@ public final class KyloGramUserBar extends LinearLayout {
     private final TextView displayName;
     private final TextView username;
     private final View onlineIndicator;
+    private final TextView settingsButton;
+    private final Theme.ResourcesProvider resourcesProvider;
 
     public KyloGramUserBar(@NonNull Context context,
                            Theme.ResourcesProvider resourcesProvider,
@@ -31,6 +35,7 @@ public final class KyloGramUserBar extends LinearLayout {
                            @NonNull Runnable onProfile,
                            @NonNull Runnable onSettings) {
         super(context);
+        this.resourcesProvider = resourcesProvider;
         setOrientation(HORIZONTAL);
         setGravity(Gravity.CENTER_VERTICAL);
         setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(8), AndroidUtilities.dp(12), AndroidUtilities.dp(8));
@@ -100,17 +105,15 @@ public final class KyloGramUserBar extends LinearLayout {
         username.setEllipsize(android.text.TextUtils.TruncateAt.END);
         identity.addView(username, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
-        TextView settings = new TextView(context);
-        settings.setText("⚙");
-        settings.setFocusable(true);
-        settings.setClickable(true);
-        settings.setTextSize(22);
-        settings.setTextColor(0xFFE53945);
-        settings.setGravity(Gravity.CENTER);
-        settings.setContentDescription("Open app settings");
-        settings.setBackground(makeCircle(0x14E53945));
-        settings.setOnClickListener(v -> onSettings.run());
-        addView(settings, new LayoutParams(AndroidUtilities.dp(42), AndroidUtilities.dp(42)));
+        settingsButton = new TextView(context);
+        settingsButton.setFocusable(true);
+        settingsButton.setClickable(true);
+        settingsButton.setGravity(Gravity.CENTER);
+        settingsButton.setContentDescription("Open app settings");
+        settingsButton.setBackground(makeCircle(accentSurfaceColor()));
+        settingsButton.setOnClickListener(v -> onSettings.run());
+        updateSettingsIcon();
+        addView(settingsButton, new LayoutParams(AndroidUtilities.dp(42), AndroidUtilities.dp(42)));
     }
 
     public void updateUser(TLRPC.User user) {
@@ -133,6 +136,8 @@ public final class KyloGramUserBar extends LinearLayout {
         setBackground(surface);
         displayName.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
         username.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
+        settingsButton.setBackground(makeCircle(accentSurfaceColor()));
+        updateSettingsIcon();
     }
 
     private String accountSubtitle(TLRPC.User user) {
@@ -149,6 +154,25 @@ public final class KyloGramUserBar extends LinearLayout {
     private boolean isOnline(TLRPC.User user) {
         return user != null && user.status != null
                 && user.status.expires > (int) (System.currentTimeMillis() / 1000L);
+    }
+
+    private int accentButtonColor() {
+        return Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
+    }
+
+    private int accentSurfaceColor() {
+        return (accentButtonColor() & 0x00FFFFFF) | 0x14000000;
+    }
+
+    private int accentStrokeColor() {
+        return (accentButtonColor() & 0x00FFFFFF) | 0x22000000;
+    }
+
+    private void updateSettingsIcon() {
+        Drawable icon = DrawableCompat.wrap(getResources().getDrawable(android.R.drawable.ic_menu_preferences).mutate());
+        DrawableCompat.setTint(icon, accentButtonColor());
+        icon.setBounds(0, 0, AndroidUtilities.dp(22), AndroidUtilities.dp(22));
+        settingsButton.setCompoundDrawables(null, icon, null, null);
     }
 
     private GradientDrawable makeCircle(int color) {
