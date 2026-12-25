@@ -158,6 +158,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private KyloGramUserBar kyloGramUserBar;
     private INavigationLayout chatNavigationLayout;
     private View chatNavigationHostView;
+    private boolean directMessagesVisible;
     private BlurredBackgroundDrawable tabsViewBackground;
     private View fadeView;
 
@@ -545,6 +546,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         pagerParams.leftMargin = dp(72);
         pagerParams.bottomMargin = dp(80);
         viewPager.setLayoutParams(pagerParams);
+        // The KyloGram home canvas stays empty until the Direct Messages destination is selected.
+        directMessagesVisible = false;
+        viewPager.setVisibility(View.GONE);
 
         chatNavigationLayout = INavigationLayout.newLayout(getParentActivity(), false);
         chatNavigationLayout.setFragmentStack(new ArrayList<>());
@@ -572,7 +576,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                     @Override
                     public void onMessages() {
                         closeChatNavigation();
-                        openFolder(0);
+                        directMessagesVisible = true;
+                        selectTab(positionChats(), true);
+                        viewPager.setVisibility(View.VISIBLE);
                     }
 
                     @Override
@@ -669,7 +675,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         boolean showingChat = !chatNavigationLayout.getFragmentStack().isEmpty();
         chatNavigationHostView.setVisibility(showingChat ? View.VISIBLE : View.GONE);
-        viewPager.setVisibility(showingChat ? View.GONE : View.VISIBLE);
+        viewPager.setVisibility(showingChat || !directMessagesVisible ? View.GONE : View.VISIBLE);
         if (kyloGramUserBar != null) {
             kyloGramUserBar.setVisibility(showingChat ? View.GONE : View.VISIBLE);
         }
@@ -1114,6 +1120,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
 
         bundle.putBoolean("hasMainTabs", true);
+        bundle.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_USERS_ONLY);
         dialogsActivity = new DialogsActivity(bundle);
         dialogsActivity.setMainTabsActivityController(new MainTabsActivityControllerImpl());
         putFragmentAtPosition(positionChats(), dialogsActivity);
@@ -1144,6 +1151,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         } else if (position == positionChats()) {
             Bundle args = new Bundle();
             args.putBoolean("hasMainTabs", true);
+            args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_USERS_ONLY);
             dialogsActivity = new DialogsActivity(args);
             dialogsActivity.setMainTabsActivityController(new MainTabsActivityControllerImpl());
             return dialogsActivity;
