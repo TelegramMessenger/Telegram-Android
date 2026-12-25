@@ -29,6 +29,7 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import androidx.recyclerview.widget.DiffUtil;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager.widget.ViewPager;
 
@@ -624,14 +625,77 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     }
 
 
+    private DialogsEmptyCell emptyScrollLockOwner;
+    private LinearLayoutManager emptyScrollLockLayoutManager;
+
+    private void updateEmptyScrollLock(DialogsEmptyCell cell) {
+        if (dialogsType == 7 || dialogsType == 8 || dialogsCount != 0
+                || lastDialogsEmptyType == DialogsEmptyCell.TYPE_FILTER_NO_UNREAD_CHATS
+                || !cell.isAttachedToWindow() || !cell.isUtyanAnimating()
+                || !(cell.getParent() instanceof RecyclerView)) {
+            releaseEmptyScrollLock(cell);
+            return;
+        }
+        RecyclerView.LayoutManager layoutManager = ((RecyclerView) cell.getParent()).getLayoutManager();
+        if (!(layoutManager instanceof LinearLayoutManager)) {
+            releaseEmptyScrollLock(cell);
+            return;
+        }
+        if (emptyScrollLockOwner != cell || emptyScrollLockLayoutManager != layoutManager) {
+            releaseEmptyScrollLock(emptyScrollLockOwner);
+            emptyScrollLockOwner = cell;
+            emptyScrollLockLayoutManager = (LinearLayoutManager) layoutManager;
+            emptyScrollLockLayoutManager.setScrollDisabled(true);
+        }
+    }
+
+    private void releaseEmptyScrollLock(DialogsEmptyCell cell) {
+        if (cell == null || emptyScrollLockOwner != cell) {
+            return;
+        }
+        emptyScrollLockLayoutManager.setScrollDisabled(false);
+        emptyScrollLockOwner = null;
+        emptyScrollLockLayoutManager = null;
+    }
+
     @Override
     public void onViewAttachedToWindow(RecyclerView.ViewHolder holder) {
+        if (holder.itemView instanceof DialogsEmptyCell) {
+            updateEmptyScrollLock((DialogsEmptyCell) holder.itemView);
+        }
         if (holder.itemView instanceof DialogCell) {
             DialogCell dialogCell = (DialogCell) holder.itemView;
             dialogCell.onReorderStateChanged(isReordering, false);
             dialogCell.checkCurrentDialogIndex(dialogsListFrozen);
             dialogCell.setChecked(selectedDialogs.contains(dialogCell.getDialogId()), false);
         }
+    }
+
+    @Override
+    public void onViewDetachedFromWindow(RecyclerView.ViewHolder holder) {
+        if (holder.itemView instanceof DialogsEmptyCell) {
+            releaseEmptyScrollLock((DialogsEmptyCell) holder.itemView);
+        }
+        super.onViewDetachedFromWindow(holder);
+    }
+
+    @Override
+    public void onViewRecycled(RecyclerView.ViewHolder holder) {
+        if (holder.itemView instanceof DialogsEmptyCell) {
+            DialogsEmptyCell cell = (DialogsEmptyCell) holder.itemView;
+            releaseEmptyScrollLock(cell);
+            cell.setOnUtyanAnimationEndListener(null);
+            cell.setOnUtyanAnimationUpdateListener(null);
+        }
+        super.onViewRecycled(holder);
+    }
+
+    @Override
+    public void onDetachedFromRecyclerView(RecyclerView recyclerView) {
+        if (emptyScrollLockLayoutManager == recyclerView.getLayoutManager()) {
+            releaseEmptyScrollLock(emptyScrollLockOwner);
+        }
+        super.onDetachedFromRecyclerView(recyclerView);
     }
 
     @Override
@@ -968,6 +1032,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                 break;
             }
             case VIEW_TYPE_DIALOG: {
+                if (dialogsCount > 0) {
+                    releaseEmptyScrollLock(emptyScrollLockOwner);
+                }
                 TLRPC.Dialog dialog = (TLRPC.Dialog) getItem(i);
                 Object nextObject = getItem(i + 1);
                 TLRPC.Dialog nextDialog = (nextObject instanceof TLRPC.Dialog) ? (TLRPC.Dialog) nextObject : null;
@@ -1081,13 +1148,21 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             case VIEW_TYPE_EMPTY: {
                 DialogsEmptyCell cell = (DialogsEmptyCell) holder.itemView;
                 int fromDialogsEmptyType = lastDialogsEmptyType;
-                cell.setType(lastDialogsEmptyType = dialogsEmptyType(), isOnlySelect);
-                if (dialogsType != 7 && dialogsType != 8 && lastDialogsEmptyType != DialogsEmptyCell.TYPE_FILTER_NO_UNREAD_CHATS) {
-                    cell.setOnUtyanAnimationEndListener(() -> parentFragment.setScrollDisabled(false));
+                lastDialogsEmptyType = dialogsEmptyType();
+                boolean animateContacts = dialogsType != 7 && dialogsType != 8
+                        && lastDialogsEmptyType != DialogsEmptyCell.TYPE_FILTER_NO_UNREAD_CHATS;
+                if (animateContacts) {
+                    cell.setOnUtyanAnimationEndListener(() -> releaseEmptyScrollLock(cell));
                     cell.setOnUtyanAnimationUpdateListener(progress -> parentFragment.setContactsAlpha(progress));
+                } else {
+                    releaseEmptyScrollLock(cell);
+                    cell.setOnUtyanAnimationEndListener(null);
+                    cell.setOnUtyanAnimationUpdateListener(null);
+                }
+                cell.setType(lastDialogsEmptyType, isOnlySelect);
+                if (animateContacts) {
                     if (!cell.isUtyanAnimationTriggered() && dialogsCount == 0) {
                         parentFragment.setContactsAlpha(0f);
-                        parentFragment.setScrollDisabled(true);
                     }
                     if (onlineContacts != null && fromDialogsEmptyType == DialogsEmptyCell.TYPE_WELCOME_NO_CONTACTS) {
                         if (!cell.isUtyanAnimationTriggered()) {
@@ -1100,6 +1175,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                     } else if (cell.isUtyanAnimationTriggered() && lastDialogsEmptyType == DialogsEmptyCell.TYPE_WELCOME_NO_CONTACTS) {
                         cell.startUtyanExpandAnimation();
                     }
+                    updateEmptyScrollLock(cell);
                 }
                 break;
             }

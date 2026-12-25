@@ -199,6 +199,10 @@ public class DialogsEmptyCell extends LinearLayout {
         return utyanAnimationTriggered;
     }
 
+    public boolean isUtyanAnimating() {
+        return utyanAnimator != null && utyanAnimator.isRunning();
+    }
+
     public void startUtyanExpandAnimation() {
         if (utyanAnimator != null) {
             utyanAnimator.cancel();
