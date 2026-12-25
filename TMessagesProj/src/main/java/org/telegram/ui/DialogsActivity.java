@@ -3176,14 +3176,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             LinearLayout kyloHeaderActions = new LinearLayout(context);
             kyloHeaderActions.setOrientation(LinearLayout.HORIZONTAL);
             kyloHeaderActions.setGravity(Gravity.CENTER_VERTICAL);
+            kyloHeaderActions.setPadding(dp(4), 0, dp(4), 0);
 
             TextView kyloSearch = new TextView(context);
-            kyloSearch.setText("⌕");
-            kyloSearch.setTextSize(25);
             kyloSearch.setGravity(Gravity.CENTER);
-            kyloSearch.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+            kyloSearch.setTextColor(getThemedColor(Theme.key_actionBarDefaultIcon));
             kyloSearch.setBackground(Theme.createRoundRectDrawable(dp(13), getThemedColor(Theme.key_windowBackgroundGray)));
             kyloSearch.setContentDescription("Search messages");
+            android.graphics.drawable.Drawable searchIcon = context.getDrawable(android.R.drawable.ic_menu_search).mutate();
+            searchIcon.setTint(getThemedColor(Theme.key_actionBarDefaultIcon));
+            searchIcon.setBounds(0, 0, dp(21), dp(21));
+            kyloSearch.setCompoundDrawables(null, searchIcon, null, null);
             kyloSearch.setOnClickListener(v -> {
                 showSearch(true, false, true);
                 fragmentSearchFieldWatcher.toggleSearch(true);
@@ -3194,25 +3197,30 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                 }, 100);
             });
-            kyloHeaderActions.addView(kyloSearch, new LinearLayout.LayoutParams(dp(38), dp(38)));
+            kyloHeaderActions.addView(kyloSearch, new LinearLayout.LayoutParams(dp(42), dp(42)));
 
             TextView kyloAddFriends = new TextView(context);
-            kyloAddFriends.setText("＋  Add Friends");
+            kyloAddFriends.setText("Add friends");
             kyloAddFriends.setTextSize(13);
             kyloAddFriends.setTypeface(AndroidUtilities.bold());
-            kyloAddFriends.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+            kyloAddFriends.setTextColor(getThemedColor(Theme.key_actionBarDefaultTitle));
             kyloAddFriends.setGravity(Gravity.CENTER);
-            kyloAddFriends.setPadding(dp(13), 0, dp(13), 0);
-            kyloAddFriends.setBackground(Theme.createRoundRectDrawable(dp(13), 0x16E53945));
+            kyloAddFriends.setPadding(dp(12), 0, dp(14), 0);
+            kyloAddFriends.setBackground(Theme.createRoundRectDrawable(dp(13), getThemedColor(Theme.key_windowBackgroundGray)));
+            android.graphics.drawable.Drawable addFriendsIcon = context.getDrawable(android.R.drawable.ic_input_add).mutate();
+            addFriendsIcon.setTint(Theme.getColor(Theme.key_featuredStickers_addButton, resourceProvider));
+            addFriendsIcon.setBounds(0, 0, dp(18), dp(18));
+            kyloAddFriends.setCompoundDrawables(addFriendsIcon, null, null, null);
+            kyloAddFriends.setCompoundDrawablePadding(dp(7));
             kyloAddFriends.setContentDescription("Add friends");
             kyloAddFriends.setOnClickListener(v -> openWriteContacts());
-            LinearLayout.LayoutParams addFriendsParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38));
+            LinearLayout.LayoutParams addFriendsParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42));
             addFriendsParams.leftMargin = dp(8);
             kyloHeaderActions.addView(kyloAddFriends, addFriendsParams);
 
             actionBar.addView(kyloHeaderActions,
                     LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT,
-                            Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 10, 0));
+                            Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 12, 0));
         }
 
         if (!onlySelect && searchString == null && folderId == 0 && communityId == 0) {
@@ -3481,13 +3489,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             } else {
                 statusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(null, dp(26));
                 statusDrawable.center = true;
-                actionBar.setTitle("KYLOGRAM", statusDrawable);
+                actionBar.setTitle("KyloGram", statusDrawable);
                 SimpleTextView kyloBrandTitle = actionBar.getTitleTextView();
                 if (kyloBrandTitle != null) {
-                    kyloBrandTitle.setTextSize(AndroidUtilities.dp(19));
+                    kyloBrandTitle.setTextSize(AndroidUtilities.dp(18));
                     kyloBrandTitle.setTypeface(AndroidUtilities.bold());
                 }
-                ThemeBind.textColor(kyloBrandTitle, Theme.key_telegram_color, getResourceProvider());
+                ThemeBind.textColor(kyloBrandTitle, Theme.key_actionBarDefaultTitle, getResourceProvider());
                 updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
             }
             if (folderId == 0) {
