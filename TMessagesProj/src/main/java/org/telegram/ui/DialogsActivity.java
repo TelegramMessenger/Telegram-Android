@@ -3484,9 +3484,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 actionBar.setTitle("KYLOGRAM", statusDrawable);
                 SimpleTextView kyloBrandTitle = actionBar.getTitleTextView();
                 if (kyloBrandTitle != null) {
-                    kyloBrandTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 19);
+                    kyloBrandTitle.setTextSize(AndroidUtilities.dp(19));
                     kyloBrandTitle.setTypeface(AndroidUtilities.bold());
-                    kyloBrandTitle.setLetterSpacing(0.035f);
                 }
                 ThemeBind.textColor(kyloBrandTitle, Theme.key_telegram_color, getResourceProvider());
                 updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
