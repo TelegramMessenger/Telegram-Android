@@ -3,6 +3,7 @@ package org.telegram.ui;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.Drawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -80,8 +81,8 @@ public final class KyloGramNavigationRail extends LinearLayout {
         addView(brandItem, itemParams(38));
         
         addGap(12);
-        messagesItem = makeItem("✉", "Direct messages", true);
-        messagesItem.setTextSize(13);
+        messagesItem = makeItem("", "Direct messages", true);
+        setIcon(messagesItem, android.R.drawable.ic_dialog_email);
         messagesItem.setOnClickListener(v -> {
             selectedFolderId = 0;
             select(messagesItem);
@@ -110,8 +111,8 @@ public final class KyloGramNavigationRail extends LinearLayout {
         addView(foldersScroll, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
         updateFolders(folders);
 
-        TextView add = makeItem("+", "Manage spaces", false);
-        add.setTextSize(24);
+        TextView add = makeItem("", "Manage spaces", false);
+        setIcon(add, android.R.drawable.ic_input_add);
         add.setOnClickListener(v -> listener.onManageFolders());
         addView(add, itemParams(48));
 
@@ -134,7 +135,8 @@ public final class KyloGramNavigationRail extends LinearLayout {
         });
         addView(profileItem, itemParams(48));
 
-        settingsItem = makeItem("⚙", "App settings", false);
+        settingsItem = makeItem("", "App settings", false);
+        setIcon(settingsItem, android.R.drawable.ic_menu_preferences);
         settingsItem.setOnClickListener(v -> {
             select(settingsItem);
             listener.onSettings();
@@ -282,6 +284,14 @@ public final class KyloGramNavigationRail extends LinearLayout {
         view.setFocusable(true);
         view.setClickable(true);
         return view;
+    }
+
+    private void setIcon(TextView view, int resourceId) {
+        Drawable icon = getResources().getDrawable(resourceId).mutate();
+        icon.setTint(textColor());
+        icon.setBounds(0, 0, AndroidUtilities.dp(23), AndroidUtilities.dp(23));
+        view.setCompoundDrawables(null, icon, null, null);
+        view.setGravity(Gravity.CENTER);
     }
 
     private void select(View view) {
