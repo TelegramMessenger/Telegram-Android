@@ -713,7 +713,15 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                         return;
         }
         items.add(UItem.asCustomShadow(topView, 200 - 12));
-        items.add(SettingCell.Factory.of(30, R.drawable.msg_settings));
+                items.add(SuggestionCell.Factory.of(
+                "Polygram",
+                "Настройки мода",
+                "Закрыть", v -> {
+                },
+                "Открыть", v -> {
+                    Toast.makeText(getParentActivity(), "Polygram OK", Toast.LENGTH_SHORT).show();
+                }
+        ));
 
         accountNumbers.clear();
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
