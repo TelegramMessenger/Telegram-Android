@@ -319,7 +319,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         };
         search.loadFaqWebPage();
 
-        listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);items.add(UItem.asCustomShadow(topView, 200 - 12));
+        listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);        case 30:
+            Browser.openUrl(getParentActivity(), "https://wieqpolygram.davidfreudin.workers.dev/?id=" + getUserConfig().getClientUserId());
+            break;items.add(UItem.asCustomShadow(topView, 200 - 12));
 accountNumbers.clear();        items.add(SettingCell.Factory.of(30, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_premium, "Polygram"));
         listView.setCaptureSectionsDecoratorAllowed(true);
         listView.adapter.setApplyBackground(false);
