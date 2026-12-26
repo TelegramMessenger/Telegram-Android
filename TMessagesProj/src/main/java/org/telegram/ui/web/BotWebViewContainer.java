@@ -1404,30 +1404,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                     notifyEvent("oauth_supported", obj("version", 1));
 
                     if (!TextUtils.isEmpty(url)) {
-                        final TLRPC.TL_messages_requestUrlAuth req = new TLRPC.TL_messages_requestUrlAuth();
-                        req.url = url;
-                        req.flags |= TLObject.FLAG_2;
-                        req.in_app_origin = origin;
-                        req.flags |= TLObject.FLAG_3;
-                        ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-                            if (response != null) {
-                                if (response instanceof TLRPC.TL_urlAuthResultRequest) {
-                                    OAuthSheet.handle(false, currentAccount, req, (TLRPC.TL_urlAuthResultRequest) response, null, null, null, false, this);
-                                } else if (response instanceof TLRPC.TL_urlAuthResultAccepted) {
-                                    OAuthSheet.handle(false, currentAccount, req, (TLRPC.TL_urlAuthResultAccepted) response, null, null, null, false, this);
-                                } else if (response instanceof TLRPC.TL_urlAuthResultDefault) {
-                                    AlertsCreator.showOpenUrlAlert(getContext(), url, false, true, true, false, 0L, null, null);
-                                }
-                            } else if (error != null) {
-                                if ("URL_EXPIRED".equalsIgnoreCase(error.text)) {
-                                    BulletinFactory.of(this, resourcesProvider)
-                                        .createSimpleBulletin(R.raw.error, getString(R.string.BotAuthLoggedInFailTitle), replaceSingleLinkBold(formatString(R.string.BotAuthLoggedInFail, origin), Theme.getColor(Theme.key_undo_cancelColor, resourcesProvider)))
-                                        .show();
-                                } else {
-                                    BulletinFactory.of(this, resourcesProvider).showForError(error);
-                                }
-                            }
-                        }), ConnectionsManager.RequestFlagFailOnServerErrors);
+                        requestUrlAuth(url, origin, true);
                     }
                 } catch (Exception e) {
                     FileLog.e(e);
@@ -1557,6 +1534,99 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             origin.append(port);
         }
         return origin.toString();
+    }
+
+    boolean tryHandleInAppBrowserOAuth(String targetUrl) {
+        if (bot || webView == null) return false;
+        String currentPageUrl = webView.getUrl();
+        if (TextUtils.isEmpty(currentPageUrl)) {
+            currentPageUrl = webView.currentUrl;
+        }
+        if (!isTrustedOAuthPageOrigin(currentPageUrl) || !isOAuthDeepLink(targetUrl)) {
+            return false;
+        }
+        requestUrlAuth(targetUrl, getOriginHost(currentPageUrl), false);
+        return true;
+    }
+
+    private void requestUrlAuth(String targetUrl, String origin, boolean withInAppOrigin) {
+        final TLRPC.TL_messages_requestUrlAuth req = new TLRPC.TL_messages_requestUrlAuth();
+        req.flags |= TLObject.FLAG_2;
+        req.url = targetUrl;
+        if (withInAppOrigin) {
+            req.in_app_origin = origin;
+            req.flags |= TLObject.FLAG_3;
+        }
+        ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (response instanceof TLRPC.TL_urlAuthResultRequest || response instanceof TLRPC.TL_urlAuthResultAccepted) {
+                OAuthSheet.handle(false, currentAccount, req, (TLRPC.UrlAuthResult) response, null, null, null, false, this);
+            } else if (response instanceof TLRPC.TL_urlAuthResultDefault) {
+                AlertsCreator.showOpenUrlAlert(getContext(), targetUrl, false, true, true, false, 0L, null, null);
+            } else if (error != null) {
+                if ("URL_EXPIRED".equalsIgnoreCase(error.text)) {
+                    BulletinFactory.of(this, resourcesProvider)
+                        .createSimpleBulletin(
+                            R.raw.error,
+                            getString(R.string.BotAuthLoggedInFailTitle),
+                            TextUtils.isEmpty(origin)
+                                ? getString(R.string.BotAuthLoggedInFailNoDomain)
+                                : replaceSingleLinkBold(formatString(R.string.BotAuthLoggedInFail, origin), Theme.getColor(Theme.key_undo_cancelColor, resourcesProvider))
+                        )
+                        .show();
+                } else {
+                    BulletinFactory.of(this, resourcesProvider).showForError(error);
+                }
+            }
+        }), ConnectionsManager.RequestFlagFailOnServerErrors);
+    }
+
+    private boolean isTrustedOAuthPageOrigin(String currentPageUrl) {
+        if (TextUtils.isEmpty(currentPageUrl)) return false;
+        final Uri uri = Uri.parse(currentPageUrl.trim());
+        if (uri.isOpaque() || !"https".equalsIgnoreCase(uri.getScheme())) return false;
+        final String host = uri.getHost();
+        if (TextUtils.isEmpty(host)) return false;
+        if ("oauth.telegram.org".equalsIgnoreCase(host)) return true;
+        if (ConnectionsManager.getInstance(currentAccount).isTestBackend() && "oauth.tg.dev".equalsIgnoreCase(host)) return true;
+        final Set<String> authDomains = MessagesController.getInstance(currentAccount).config.authDomains.get();
+        if (authDomains != null) {
+            for (String domain : authDomains) {
+                if (domain != null && host.equalsIgnoreCase(domain.trim())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isOAuthDeepLink(String targetUrl) {
+        if (TextUtils.isEmpty(targetUrl)) return false;
+        Uri uri = Uri.parse(targetUrl.trim());
+        final String scheme = uri.getScheme();
+        if (uri.isOpaque() && "tg".equalsIgnoreCase(scheme) && uri.getSchemeSpecificPart() != null) {
+            uri = Uri.parse(scheme + "://" + uri.getSchemeSpecificPart());
+        }
+        if (uri.isOpaque()) return false;
+        final String host = uri.getHost();
+        if (scheme == null || TextUtils.isEmpty(host)) return false;
+        if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
+            if (!"t.me".equalsIgnoreCase(host) && !"telegram.me".equalsIgnoreCase(host) && !"telegram.dog".equalsIgnoreCase(host)) return false;
+            final List<String> segments = uri.getPathSegments();
+            if (segments == null || segments.size() != 1 || !"oauth".equalsIgnoreCase(segments.get(0))) return false;
+            final String startApp = uri.getQueryParameter("startapp");
+            return startApp != null && !startApp.trim().isEmpty();
+        }
+        if ("tg".equalsIgnoreCase(scheme)) {
+            if ("oauth".equalsIgnoreCase(host)) {
+                final String token = uri.getQueryParameter("token");
+                return token != null && !token.trim().isEmpty();
+            }
+            if ("resolve".equalsIgnoreCase(host)) {
+                final String startApp = uri.getQueryParameter("startapp");
+                return "oauth".equalsIgnoreCase(uri.getQueryParameter("domain")) && startApp != null && !startApp.trim().isEmpty();
+            }
+        }
+        return false;
     }
 
     private void onEventReceived(BotWebViewProxy proxy, WebRequestContext requestContext, String eventType, String eventData) {
@@ -4307,6 +4377,10 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                     }
                     Uri uriNew = Uri.parse(url);
                     if (!bot) {
+                        if (botWebViewContainer != null && botWebViewContainer.tryHandleInAppBrowserOAuth(url)) {
+                            d("shouldOverrideUrlLoading("+url+") = true (in-app browser OAuth)");
+                            return true;
+                        }
                         if (Browser.openInExternalApp(context, url, true)) {
                             d("shouldOverrideUrlLoading("+url+") = true (openInExternalBrowser)");
                             if (!isPageLoaded && !canGoBack()) {
@@ -4732,6 +4806,10 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                             @Override
                             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                                 if (botWebViewContainer != null) {
+                                    if (botWebViewContainer.tryHandleInAppBrowserOAuth(url)) {
+                                        newWebView.destroy();
+                                        return true;
+                                    }
                                     botWebViewContainer.onOpenUri(Uri.parse(url));
                                     newWebView.destroy();
                                 }
