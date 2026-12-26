@@ -310,20 +310,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         otherItem = menu.addItem(1, R.drawable.ic_ab_other);
         otherItem.setContentDescription(getString(R.string.AccDescrMoreOptions));
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);
-accountNumbers.clear();
-            public void notifyDataSetChanged() {
-                listView.adapter.update(true);
-            }
-        };
-        search.loadFaqWebPage();
 
-        listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);               case 23:
-            presentSettingFragment(new ...);
-            break;        case 30:
-            presentSettingFragment(new PolygramSettingsActivity());
-            break;
-            
-accountNumbers.clear();        items.add(SettingCell.Factory.of(30, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_premium, "Polygram"));
+        accountNumbers.clear();
         listView.setCaptureSectionsDecoratorAllowed(true);
         listView.adapter.setApplyBackground(false);
         listView.setSections();
