@@ -393,12 +393,12 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         avatarContainer = new FrameLayout(context);
         avatarContainer.setPivotX(0);
         avatarContainer.setPivotY(0);
-        avatarGooey.addView(avatarContainer, LayoutHelper.createFrame(90, 90, Gravity.TOP | Gravity.LEFT));
+        avatarGooey.addView(avatarContainer, LayoutHelper.createFrame(96, 96, Gravity.TOP | Gravity.LEFT));
         contentView.addView(avatarGooey, contentView.indexOfChild(listView) + 1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         avatarDrawable = new AvatarDrawable();
         avatarView = new BackupImageView(context);
-        avatarView.setRoundRadius(dp(90));
+        avatarView.setRoundRadius(dp(96));
         avatarContainer.addView(avatarView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         avatarProgressView = new RadialProgressView(context) {
@@ -441,24 +441,24 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         contentView.addView(cameraButton, contentView.indexOfChild(avatarGooey) + 1, LayoutHelper.createFrame(34, 34, Gravity.LEFT | Gravity.TOP));
 
         titleView = new TextView(context);
-        titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 22);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24);
         titleView.setTypeface(AndroidUtilities.bold());
         titleView.setGravity(Gravity.CENTER);
         titleView.setSingleLine();
         titleView.setEllipsize(TextUtils.TruncateAt.END);
-        topView.addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 16, 138.333f - 12, 16, 0));
+        topView.addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 16, 144.333f - 12, 16, 0));
 
         subtitleView = new TextView(context);
-        subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+        subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
         subtitleView.setGravity(Gravity.CENTER);
         subtitleView.setSingleLine();
         subtitleView.setEllipsize(TextUtils.TruncateAt.END);
-        topView.addView(subtitleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 168 - 12, 0, 0));
+        topView.addView(subtitleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 174 - 12, 0, 0));
 
         versionView = new TextView(context);
         versionView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         ThemeBind.textColor(versionView, Theme.key_windowBackgroundWhiteGrayText4, getResourceProvider());
-        versionView.setPadding(dp(21), dp(10), dp(21), dp(10));
+        versionView.setPadding(dp(18), dp(9), dp(18), dp(9));
         versionView.setGravity(Gravity.CENTER);
         ThemeBind.selectorBackground(versionView, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_ALL), null, ThemeBind.of(Theme.key_listSelector), getResourceProvider());
         versionView.setOnClickListener(v -> {
@@ -654,7 +654,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         avatarShownY = shownY;
         avatarHiddenY = hiddenY;
 
-        final float size = dp(90);
+        final float size = dp(96);
         final float scale = AndroidUtilities.lerp(dp(avatarGooey.getHiddenAvatarSizeDp()), size, shown) / size * avatarTouchView.getScaleX();
         final float translationX = avatarGooey.getWidth() / 2f - size * scale / 2f;
         if (centerY == avatarHideCenterY && scale == avatarHideScale && shown == avatarHideShown && alpha == avatarGooey.getAlpha() && translationX == avatarContainer.getTranslationX()) {
@@ -794,15 +794,15 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             items.add(UItem.asShadow(null));
         }
 
-        items.add(SettingCell.Factory.of(1, IconBackgroundColors.BLUE.top, IconBackgroundColors.BLUE.bottom, R.drawable.settings_account, getString(R.string.SettingsAccount), getString(R.string.SettingsAccountInfo)));
-        items.add(SettingCell.Factory.of(2, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.settings_chat, getString(R.string.SettingsChat), getString(R.string.SettingsChatInfo)));
-        items.add(SettingCell.Factory.of(3, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_privacy, getString(R.string.SettingsPrivacySecurity), getString(R.string.SettingsPrivacySecurityInfo)));
+        items.add(SettingCell.Factory.of(1, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_account, getString(R.string.SettingsAccount), getString(R.string.SettingsAccountInfo)));
+        items.add(SettingCell.Factory.of(2, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_chat, getString(R.string.SettingsChat), getString(R.string.SettingsChatInfo)));
+        items.add(SettingCell.Factory.of(3, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_privacy, getString(R.string.SettingsPrivacySecurity), getString(R.string.SettingsPrivacySecurityInfo)));
         items.add(SettingCell.Factory.of(5, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_sounds, getString(R.string.SettingsNotifications), getString(R.string.SettingsNotificationsInfo)));
-        items.add(SettingCell.Factory.of(6, IconBackgroundColors.BLUE_DEEP.top, IconBackgroundColors.BLUE_DEEP.bottom, R.drawable.settings_data, getString(R.string.SettingsData), getString(R.string.SettingsDataInfo)));
-        items.add(SettingCell.Factory.of(7, IconBackgroundColors.BLUE_ALT.top, IconBackgroundColors.BLUE_ALT.bottom, R.drawable.settings_folders, getString(R.string.SettingsFolders), getString(R.string.SettingsFoldersInfo)));
-        items.add(SettingCell.Factory.of(8, IconBackgroundColors.CYAN.top, IconBackgroundColors.CYAN.bottom, R.drawable.settings_devices, getString(R.string.SettingsDevices), getString(R.string.SettingsDevicesInfo)));
-        items.add(SettingCell.Factory.of(9, IconBackgroundColors.ORANGE_DEEP.top, IconBackgroundColors.ORANGE_DEEP.bottom, R.drawable.settings_power, getString(R.string.SettingsPowerSaving), getString(R.string.SettingsPowerSavingInfo)));
-        items.add(SettingCell.Factory.of(10, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_language, getString(R.string.SettingsLanguage), LocaleController.getCurrentLanguageName()));
+        items.add(SettingCell.Factory.of(6, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_data, getString(R.string.SettingsData), getString(R.string.SettingsDataInfo)));
+        items.add(SettingCell.Factory.of(7, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_folders, getString(R.string.SettingsFolders), getString(R.string.SettingsFoldersInfo)));
+        items.add(SettingCell.Factory.of(8, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_devices, getString(R.string.SettingsDevices), getString(R.string.SettingsDevicesInfo)));
+        items.add(SettingCell.Factory.of(9, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_power, getString(R.string.SettingsPowerSaving), getString(R.string.SettingsPowerSavingInfo)));
+        items.add(SettingCell.Factory.of(10, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_language, getString(R.string.SettingsLanguage), LocaleController.getCurrentLanguageName()));
 
         items.add(UItem.asShadow(null));
         if (!walletAbove && getMessagesController().config.walletAvailable.get()) {
@@ -812,8 +812,18 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
 
         if (!getMessagesController().premiumFeaturesBlocked()) {
-            items.add(SettingCell.Factory.of(11, 0xFFB659FF, 0xFF617CFF, R.drawable.settings_premium, getString(R.string.TelegramPremium)));
+            items.add(SettingCell.Factory.of(11, 0xFFE53945, 0xFFC92E3A, R.drawable.settings_premium, "KyloGram Premium"));
         }
+        SharedPreferences starsPreviewPrefs = ApplicationLoader.applicationContext
+                .getSharedPreferences("stars_preview", Context.MODE_PRIVATE);
+        long localStarsBalance = starsPreviewPrefs.getLong("account_" + currentAccount, 0L);
+        items.add(SettingCell.Factory.of(
+                98, 0xFFFFC34D, 0xFFFF8A00, R.drawable.settings_stars,
+                "Stars Wallet (Preview)",
+                "Local test balance — not valid for Telegram purchases",
+                String.format(Locale.US, "%,d ⭐", localStarsBalance)
+        ));
+
         if (getMessagesController().starsPurchaseAvailable()) {
             StarsController c = StarsController.getInstance(currentAccount);
             long balance = c.getBalance().amount;
@@ -822,28 +832,28 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         final StarsController tonEarnings = StarsController.getTonInstance(currentAccount);
         final TL_stars.StarsAmount tonBalance = tonEarnings.getBalance();
         if (tonEarnings.balanceAvailable() && tonBalance.positive()) {
-            items.add(SettingCell.Factory.of(13, 0xFF1BA4ED, 0xFF1488E1, R.drawable.filled_gram_earnings, getString(R.string.GramEarnings), null, StarsIntroActivity.formatStarsAmount(tonBalance, 0.85f, ' ')));
+            items.add(SettingCell.Factory.of(13, 0xFFE53945, 0xFFC92E3A, R.drawable.filled_gram_earnings, getString(R.string.GramEarnings), null, StarsIntroActivity.formatStarsAmount(tonBalance, 0.85f, ' ')));
         }
 
         if (!getMessagesController().premiumFeaturesBlocked()) {
             items.add(SettingCell.Factory.of(15, 0xFFF45255, 0xFFDF3955, R.drawable.settings_business, getString(R.string.TelegramBusiness)));
         }
         if (!getMessagesController().premiumPurchaseBlocked()) {
-            items.add(SettingCell.Factory.of(16, 0xFFF38B31, 0xFFE26314, R.drawable.settings_gift, getString(R.string.SendAGift)));
+            items.add(SettingCell.Factory.of(16, 0xFFE53945, 0xFFC92E3A, R.drawable.settings_gift, getString(R.string.SendAGift)));
         }
         if (items.get(items.size() - 1).viewType != UniversalAdapter.VIEW_TYPE_SHADOW)
             items.add(UItem.asShadow(null));
 
         items.add(UItem.asHeader(getString(R.string.SettingsHelp)));
-        items.add(SettingCell.Factory.of(17, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.settings_ask, getString(R.string.AskAQuestion)));
-        items.add(SettingCell.Factory.of(18, IconBackgroundColors.BLUE_LIGHT.top, IconBackgroundColors.BLUE_LIGHT.bottom, R.drawable.settings_faq, getString(R.string.TelegramFAQ)));
-        items.add(SettingCell.Factory.of(23, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_features, getString(R.string.TelegramFeatures)));
-        items.add(SettingCell.Factory.of(19, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_policy, getString(R.string.PrivacyPolicy)));
+        items.add(SettingCell.Factory.of(17, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_ask, getString(R.string.AskAQuestion)));
+        items.add(SettingCell.Factory.of(18, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_faq, getString(R.string.TelegramFAQ)));
+        items.add(SettingCell.Factory.of(23, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_features, getString(R.string.TelegramFeatures)));
+        items.add(SettingCell.Factory.of(19, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_policy, getString(R.string.PrivacyPolicy)));
 
         if (BuildVars.LOGS_ENABLED || BuildVars.DEBUG_PRIVATE_VERSION) {
             items.add(UItem.asShadow(null));
             items.add(UItem.asHeader(getString(R.string.SettingsDebug)));
-            items.add(SettingCell.Factory.of(20, 0xFF55CA47, 0xFF27B434, 0, getString(R.string.DebugSendLogs)));
+            items.add(SettingCell.Factory.of(20, 0xFFE53945, 0xFFC92E3A, 0, getString(R.string.DebugSendLogs)));
             items.add(SettingCell.Factory.of(21, 0xFF55CA47, 0xFF27B434, 0, getString(R.string.DebugSendLastLogs)));
             items.add(SettingCell.Factory.of(22, 0xFFF45255, 0xFFDF3955, 0, getString(R.string.DebugClearLogs)));
         }
@@ -935,6 +945,53 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 presentSettingFragment(new LanguageSelectActivity());
                 break;
 
+            case 98: {
+                SharedPreferences starsPrefs = ApplicationLoader.applicationContext
+                        .getSharedPreferences("stars_preview", Context.MODE_PRIVATE);
+                String key = "account_" + currentAccount;
+                long balance = starsPrefs.getLong(key, 0L);
+                EditText amountInput = new EditText(getParentActivity());
+                amountInput.setSingleLine(true);
+                amountInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+                amountInput.setHint("Amount of test Stars");
+                amountInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+                amountInput.setPadding(dp(16), dp(12), dp(16), dp(12));
+                AlertDialog.Builder starsDialog = new AlertDialog.Builder(getParentActivity());
+                starsDialog.setTitle("Stars Wallet (Preview)");
+                starsDialog.setMessage("Local test balance: " + String.format(Locale.US, "%,d ⭐", balance)
+                        + "\nThese test Stars are stored only on this device/account and cannot pay for Telegram services.");
+                starsDialog.setView(amountInput);
+                starsDialog.setPositiveButton("Add", (dialog, which) -> {
+                    try {
+                        long amount = Long.parseLong(amountInput.getText().toString().trim());
+                        long current = starsPrefs.getLong(key, 0L);
+                        if (amount <= 0 || amount > Long.MAX_VALUE - current) {
+                            throw new NumberFormatException();
+                        }
+                        starsPrefs.edit().putLong(key, current + amount).apply();
+                        listView.adapter.update(true);
+                    } catch (NumberFormatException e) {
+                        Toast.makeText(getParentActivity(), "Enter a valid positive amount", Toast.LENGTH_SHORT).show();
+                    }
+                });
+                starsDialog.setNegativeButton("Spend", (dialog, which) -> {
+                    try {
+                        long amount = Long.parseLong(amountInput.getText().toString().trim());
+                        long current = starsPrefs.getLong(key, 0L);
+                        if (amount <= 0 || amount > current) {
+                            Toast.makeText(getParentActivity(), "Invalid amount or insufficient test Stars", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        starsPrefs.edit().putLong(key, current - amount).apply();
+                        listView.adapter.update(true);
+                    } catch (NumberFormatException e) {
+                        Toast.makeText(getParentActivity(), "Enter a valid positive amount", Toast.LENGTH_SHORT).show();
+                    }
+                });
+                starsDialog.setNeutralButton("Close", null);
+                showDialog(starsDialog.create());
+                break;
+            }
             case 11:
                 presentSettingFragment(new PremiumPreviewFragment("settings"));
                 break;
@@ -1293,7 +1350,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             textLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 0));
 
             subtitleView = new TextView(context);
-            subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+            subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             textLayout.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
 
             valueView = new TextView(context);
@@ -1314,14 +1371,14 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         public void updateColors() {
             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
             subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
-            valueView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
+            valueView.setTextColor(Theme.getColor(Theme.key_telegram_color_text, resourcesProvider));
             iconBackground.setDrawBorder(hasBackground && (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark()));
         }
         @Override
         public void addColorKeys(HashSet<Integer> colors) {
             colors.add(Theme.key_windowBackgroundWhiteBlackText);
             colors.add(Theme.key_windowBackgroundWhiteGrayText);
-            colors.add(Theme.key_windowBackgroundWhiteBlueText);
+            colors.add(Theme.key_telegram_color_text);
         }
 
         private boolean twoLines;

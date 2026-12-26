@@ -1,0 +1,92 @@
+name: Build Android APK and publish GitHub Release
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+      - kylogram-redesign
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+
+      - name: Resolve Android SDK path
+        id: android-sdk-path
+        run: echo "path=$ANDROID_HOME" >> "$GITHUB_OUTPUT"
+      - name: Cache Android SDK components
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ steps.android-sdk-path.outputs.path }}/platforms/android-36
+            ${{ steps.android-sdk-path.outputs.path }}/build-tools/36.0.0
+            ${{ steps.android-sdk-path.outputs.path }}/ndk/27.2.12479018
+            ${{ steps.android-sdk-path.outputs.path }}/cmake/3.22.1
+            ${{ steps.android-sdk-path.outputs.path }}/licenses
+          key: android-sdk-ubuntu24-api36-bt36-ndk27.2-cmake3.22-v1
+
+      - name: Install missing Android build dependencies
+        shell: bash
+        run: |
+          packages=()
+          [[ -d "$ANDROID_HOME/platforms/android-36" ]] || packages+=("platforms;android-36")
+          [[ -d "$ANDROID_HOME/build-tools/36.0.0" ]] || packages+=("build-tools;36.0.0")
+          [[ -d "$ANDROID_HOME/ndk/27.2.12479018" ]] || packages+=("ndk;27.2.12479018")
+          [[ -d "$ANDROID_HOME/cmake/3.22.1" ]] || packages+=("cmake;3.22.1")
+          if (( ${#packages[@]} )); then
+            sdkmanager "${packages[@]}"
+          fi
+          if [[ ! -f "$ANDROID_HOME/licenses/android-sdk-license" ]]; then
+            yes | sdkmanager --licenses
+          fi
+
+      - name: Configure Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build universal APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :TMessagesProj_App:assembleAfatRelease --build-cache --stacktrace
+
+      - name: Upload APK as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Telegram-Android-${{ github.ref_name }}
+          path: TMessagesProj_App/build/outputs/apk/afat/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish APK to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Telegram Android ${{ github.ref_name }}
+          generate_release_notes: true
+          files: TMessagesProj_App/build/outputs/apk/afat/release/*.apk

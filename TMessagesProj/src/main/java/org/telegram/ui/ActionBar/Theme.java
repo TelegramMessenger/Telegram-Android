@@ -3737,7 +3737,7 @@ public class Theme {
                 );
         sortAccents(themeInfo);
         themes.add(themeInfo);
-        themesDict.put("Dark Blue", currentNightTheme = themeInfo);
+        themesDict.put("Dark Blue", themeInfo);
 
         themeInfo = new ThemeInfo();
         themeInfo.name = "Arctic Blue";
@@ -3788,7 +3788,7 @@ public class Theme {
         themesDict.put("Day", themeInfo);
 
         themeInfo = new ThemeInfo();
-        themeInfo.name = "Night";
+        themeInfo.name = "Kylo Dark";
         themeInfo.assetName = "night.attheme";
         themeInfo.previewBackgroundColor = 0xff535659;
         themeInfo.previewInColor = 0xff747A84;
@@ -3809,7 +3809,8 @@ public class Theme {
                 );
         sortAccents(themeInfo);
         themes.add(themeInfo);
-        themesDict.put("Night", themeInfo);
+        themesDict.put("Night", currentNightTheme = themeInfo);
+        themesDict.put("Kylo Dark", themeInfo);
 
         String themesString = themeConfig.getString("themes2", null);
 
@@ -3882,8 +3883,10 @@ public class Theme {
                 applyingTheme = themesDict.get("Blue");
                 applyingTheme.currentAccentId = DEFALT_THEME_ACCENT_ID;
             } else if ("Dark".equals(theme)) {
-                currentNightTheme = themeDarkBlue;
-                themeDarkBlue.currentAccentId = 9;
+                currentNightTheme = themesDict.get("Kylo Dark");
+                if (currentNightTheme == null) {
+                    currentNightTheme = themeDarkBlue;
+                }
             } else if (theme != null) {
                 ThemeInfo t = themesDict.get(theme);
                 if (t != null) {

@@ -525,6 +525,7 @@ public class ChatActivity extends BaseFragment implements
     private BusinessLinksEmptyView businessLinksEmptyView;
     private ViewPositionWatcher viewPositionWatcher;
     public ChatActivityFragmentView contentView;
+    private KyloGramNavigationRail kyloGramNavigationRail;
     private ChatBigEmptyView bigEmptyView;
     private ArrayList<View> actionModeViews = new ArrayList<>();
     public ChatAvatarContainer avatarContainer;
@@ -2597,9 +2598,11 @@ public class ChatActivity extends BaseFragment implements
     public boolean isInsideContainer;
     public boolean reversed;
     private long wallpaperRandomSeed;
+    private boolean kylogramMode;
 
     public ChatActivity(Bundle args) {
         super(args);
+        kylogramMode = args != null && args.getBoolean("kylogramMode", false);
 
         navbarContentSourceWallpaper = new GlassSourceWrapped();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SharedConfig.chatBlurEnabled()) {
@@ -2959,6 +2962,7 @@ public class ChatActivity extends BaseFragment implements
             .add(NotificationCenter.loadingMessagesFailed)
             .add(NotificationCenter.didUpdateConnectionState)
             .add(NotificationCenter.updateInterfaces)
+            .add(NotificationCenter.dialogFiltersUpdated)
             .add(NotificationCenter.updateDefaultSendAsPeer)
             .add(NotificationCenter.userIsPremiumBlockedUpadted)
             .add(NotificationCenter.didLoadSendAsPeers)
@@ -7947,10 +7951,10 @@ public class ChatActivity extends BaseFragment implements
             };
             hashtagSearchTabs.setVisibility(View.GONE);
             hashtagSearchTabs.setTabs(searchViewPager.createTabsView(true, ViewPagerFixed.SELECTOR_TYPE_BUBBLE_STYLE));
-            hashtagSearchTabs.setPadding(0, dp(7.66f), 0, dp(7.66f));
+            hashtagSearchTabs.setPadding(0, dp(9), 0, dp(9));
             hashtagSearchTabs.setBackground(glassBackgroundDrawableFactory.create(hashtagSearchTabs)
                 .setColorProvider(BlurredBackgroundProviderImpl.topPanelChatActivity(resourceProvider))
-                .setRadius(dp(18)).setPadding(dp(7f)));
+                .setRadius(dp(20)).setPadding(dp(8f)));
 
             contentView.addView(hashtagSearchTabs, LayoutHelper.createFrameMarginPx(LayoutHelper.MATCH_PARENT, 50, Gravity.FILL_HORIZONTAL | Gravity.TOP, 0, -dp(5), 0, 0));
         }
@@ -9175,7 +9179,7 @@ public class ChatActivity extends BaseFragment implements
         }
 
         // without the tabs, the view still keeps the topic for the sidebar
-        final boolean useTabsView = (!isSubscriberSuggestions && ChatObject.isMonoForum(currentChat)
+        final boolean useTabsView = !kylogramMode && (!isSubscriberSuggestions && ChatObject.isMonoForum(currentChat)
             || ChatObject.isForum(currentChat) && (ChatObject.areTabsEnabled(currentChat) || ChatObject.isSidebarEnabled(currentChat))
             || UserObject.isBotForum(currentUser)) && chatMode != MODE_PINNED;
 
@@ -9200,6 +9204,92 @@ public class ChatActivity extends BaseFragment implements
                     chatActivityEnterView.restoreVoiceRecording(once, timerStart);
                 }
             });
+        }
+
+
+        if (!kylogramMode && parentChatActivity == null && !isInsideContainer && !AndroidUtilities.isTablet()
+                && !isInPreviewMode() && chatMode == 0) {
+            TLRPC.User kyloCurrentUser = getUserConfig().getCurrentUser();
+            ArrayList<MessagesController.DialogFilter> kyloFolders = getMessagesController().getDialogFilters();
+            if (kyloFolders == null) {
+                kyloFolders = new ArrayList<>();
+            }
+            kyloGramNavigationRail = new KyloGramNavigationRail(
+                    context,
+                    themeDelegate,
+                    kyloFolders,
+                    kyloCurrentUser != null ? UserObject.getUserName(kyloCurrentUser) : "Profile",
+                    kyloCurrentUser != null ? kyloCurrentUser.username : null,
+                    new KyloGramNavigationRail.Listener() {
+                        private MainTabsActivity getMainTabs() {
+                            return getParentLayout() == null ? null : getParentLayout().findFragment(MainTabsActivity.class);
+                        }
+
+                        @Override
+                        public void onMessages() {
+                            MainTabsActivity main = getMainTabs();
+                            if (main != null) {
+                                main.openKyloGramFolderFromChat(0);
+                            }
+                            finishFragment();
+                        }
+
+                        @Override
+                        public void onFolder(int folderId) {
+                            MainTabsActivity main = getMainTabs();
+                            if (main != null) {
+                                main.openKyloGramFolderFromChat(folderId);
+                            }
+                            finishFragment();
+                        }
+
+                        @Override
+                        public void onDialog(long dialogId) {
+                            Bundle args = new Bundle();
+                            if (DialogObject.isEncryptedDialog(dialogId)) {
+                                args.putInt("enc_id", DialogObject.getEncryptedChatId(dialogId));
+                            } else if (DialogObject.isUserDialog(dialogId)) {
+                                args.putLong("user_id", dialogId);
+                            } else {
+                                args.putLong("chat_id", -dialogId);
+                            }
+                            if (getMessagesController().checkCanOpenChat(args, ChatActivity.this)) {
+                                presentFragment(new ChatActivity(args), true);
+                            }
+                        }
+
+                        @Override
+                        public void onProfile() {
+                            MainTabsActivity main = getMainTabs();
+                            if (main != null) {
+                                main.openKyloGramProfileFromChat();
+                                finishFragment();
+                            } else {
+                                Bundle args = new Bundle();
+                                args.putLong("user_id", getUserConfig().getClientUserId());
+                                args.putBoolean("my_profile", true);
+                                presentFragment(new ProfileActivity(args, null));
+                            }
+                        }
+
+                        @Override
+                        public void onSettings() {
+                            MainTabsActivity main = getMainTabs();
+                            if (main != null) {
+                                main.openKyloGramSettingsFromChat();
+                                finishFragment();
+                            } else {
+                                presentFragment(new SettingsActivity());
+                            }
+                        }
+
+                        @Override
+                        public void onManageFolders() {
+                            presentFragment(new FilterCreateActivity());
+                        }
+                    });
+            contentView.addView(kyloGramNavigationRail, new FrameLayout.LayoutParams(
+                    AndroidUtilities.dp(72), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.LEFT | Gravity.TOP));
         }
 
         return fragmentView;
@@ -10163,7 +10253,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private boolean isSideMenued() {
-        return topicsTabs != null ? topicsTabs.areTabsEnabled() : ChatObject.isForum(currentChat) && areTopicsTabsEnabled();
+        return !kylogramMode && (topicsTabs != null ? topicsTabs.areTabsEnabled() : ChatObject.isForum(currentChat) && areTopicsTabsEnabled());
     }
     /**
      * Widget messages take the side menu's width as they arrive, not when a cell binds them: their widgets
@@ -10184,11 +10274,12 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private boolean isSideMenuEnabled() {
-        return topicsTabs != null && topicsTabs.isSideMenuEnabled();
+        return !kylogramMode && topicsTabs != null && topicsTabs.isSideMenuEnabled();
     }
 
     /** The topics in a panel from the right (TopicsSidePanel), apart from the tabs: a forum's choice, always in direct messages, bot forums and saved messages. */
     private boolean isTopicsSidebarEnabled() {
+        if (kylogramMode) return false;
         if (isSavedMessagesSidebar()) {
             return getMessagesController().getSavedMessagesController().hasDialogs();
         }
@@ -11231,7 +11322,7 @@ public class ChatActivity extends BaseFragment implements
         searchExpandList.setTextSize(dp(15));
         searchExpandList.setGravity(Gravity.RIGHT);
         searchExpandList.setTypeface(AndroidUtilities.bold());
-        ThemeBind.textColor(searchExpandList, Theme.key_windowBackgroundWhiteBlueText2, getResourceProvider());
+        ThemeBind.textColor(searchExpandList, Theme.key_telegram_color_text, getResourceProvider());
         searchExpandList.setText(LocaleController.getString(isMessagesSearchListVisible() ? R.string.SearchAsChat : R.string.SearchAsList));
         searchExpandList.adaptWidth = false;
         searchExpandList.setPadding(dp(15.33f), 0, dp(15.33f), 0);
@@ -19494,7 +19585,8 @@ public class ChatActivity extends BaseFragment implements
             final int allWidth = MeasureSpec.getSize(origWidthMeasureSpec);
             final int allHeight = MeasureSpec.getSize(heightMeasureSpec);
 
-            final int widthSize = allWidth - insetSystemLeft - insetSystemRight;
+            final int railWidth = kyloGramNavigationRail != null ? AndroidUtilities.dp(72) : 0;
+            final int widthSize = allWidth - insetSystemLeft - insetSystemRight - railWidth;
             final int widthMeasureSpec = MeasureSpec.makeMeasureSpec(widthSize, MeasureSpec.EXACTLY);
 
             int heightSize = allHeight;
@@ -19637,7 +19729,10 @@ public class ChatActivity extends BaseFragment implements
                 if (child == null || child.getVisibility() == GONE || child == chatActivityEnterView || child == actionBar) {
                     continue;
                 }
-                if (isFullSizeIgnoreInsetsChild(child)) {
+                if (child == kyloGramNavigationRail) {
+                    child.measure(View.MeasureSpec.makeMeasureSpec(railWidth, View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(allHeight, View.MeasureSpec.EXACTLY));
+                } else if (isFullSizeIgnoreInsetsChild(child)) {
                     int contentWidthSpec = View.MeasureSpec.makeMeasureSpec(allWidth, View.MeasureSpec.EXACTLY);
                     int contentHeightSpec = View.MeasureSpec.makeMeasureSpec(allHeight, View.MeasureSpec.EXACTLY);
                     child.measure(contentWidthSpec, contentHeightSpec);
@@ -19766,11 +19861,16 @@ public class ChatActivity extends BaseFragment implements
             int paddingBottom = 0;
 
             final int selfWidth = getMeasuredWidth();
-            final int selfWidthWithoutInsets = selfWidth - insetSystemLeft - insetSystemRight;
+            final int railWidth = kyloGramNavigationRail != null ? AndroidUtilities.dp(72) : 0;
+            final int selfWidthWithoutInsets = selfWidth - insetSystemLeft - insetSystemRight - railWidth;
 
             for (int i = 0; i < count; i++) {
                 final View child = getChildAt(i);
                 if (child == null || child.getVisibility() == GONE) {
+                    continue;
+                }
+                if (child == kyloGramNavigationRail) {
+                    child.layout(insetSystemLeft, 0, insetSystemLeft + railWidth, getMeasuredHeight());
                     continue;
                 }
                 final FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) child.getLayoutParams();
@@ -19791,14 +19891,14 @@ public class ChatActivity extends BaseFragment implements
 
                 switch (absoluteGravity & Gravity.HORIZONTAL_GRAVITY_MASK) {
                     case Gravity.CENTER_HORIZONTAL:
-                        childLeft = insetSystemLeft + (selfWidthWithoutInsets - width) / 2 + lp.leftMargin - lp.rightMargin;
+                        childLeft = insetSystemLeft + railWidth + (selfWidthWithoutInsets - width) / 2 + lp.leftMargin - lp.rightMargin;
                         break;
                     case Gravity.RIGHT:
                         childLeft = selfWidth - insetSystemRight - width - lp.rightMargin;
                         break;
                     case Gravity.LEFT:
                     default:
-                        childLeft = insetSystemLeft + lp.leftMargin;
+                        childLeft = insetSystemLeft + railWidth + lp.leftMargin;
                 }
 
                 switch (verticalGravity) {
@@ -21813,6 +21913,9 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void didReceivedNotification(int id, int account, final Object... args) {
+        if (id == NotificationCenter.dialogFiltersUpdated && kyloGramNavigationRail != null) {
+            kyloGramNavigationRail.updateFolders(getMessagesController().getDialogFilters());
+        }
         if (id == NotificationCenter.messagesDidLoad) {
             didReceivedNotification_messagesDidLoad(id, account, args);
         } else {
@@ -25524,6 +25627,9 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
         } else if (id == NotificationCenter.needSetDayNightTheme) {
+            if (kyloGramNavigationRail != null) {
+                kyloGramNavigationRail.updateColors();
+            }
             Theme.ThemeInfo theme = (Theme.ThemeInfo) args[0];
             if (theme != null) {
                 if (chatThemeBottomSheet != null) {

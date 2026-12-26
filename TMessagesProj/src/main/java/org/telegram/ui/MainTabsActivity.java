@@ -8,11 +8,13 @@ import static org.telegram.ui.Components.Premium.LimitReachedBottomSheet.TYPE_AC
 import org.telegram.messenger.FileLog;
 import android.animation.Animator;
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.drawable.ShapeDrawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.SpannableStringBuilder;
@@ -57,6 +59,7 @@ import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ActionBar.EdgeToEdgeSupportMode;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
@@ -151,6 +154,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private UpdateLayoutWrapper updateLayoutWrapper;
     private FrameLayout tabsViewWrapper;
     private MainTabsLayout tabsView;
+    private KyloGramNavigationRail kyloGramNavigationRail;
+    private KyloGramUserBar kyloGramUserBar;
+    private INavigationLayout chatNavigationLayout;
+    private View chatNavigationHostView;
+    private View kyloEmptyStateView;
+    private boolean directMessagesVisible;
     private BlurredBackgroundDrawable tabsViewBackground;
     private View fadeView;
 
@@ -327,6 +336,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     @Override
     public void onResume() {
         super.onResume();
+        if (chatNavigationLayout != null) {
+            chatNavigationLayout.onResume();
+        }
         blur3_updateColors();
         checkContactsTabBadge();
         checkUnreadCount(true);
@@ -356,7 +368,48 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     @Override
+    public void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (chatNavigationLayout != null) {
+            chatNavigationLayout.onUserLeaveHint();
+        }
+    }
+
+    @Override
+    public void onLowMemory() {
+        super.onLowMemory();
+        if (chatNavigationLayout != null) {
+            chatNavigationLayout.onLowMemory();
+        }
+    }
+
+    @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        if (chatNavigationLayout != null) {
+            BaseFragment fragment = chatNavigationLayout.getLastFragment();
+            if (fragment != null) {
+                fragment.onActivityResultFragment(requestCode, resultCode, data);
+            }
+        }
+        super.onActivityResultFragment(requestCode, resultCode, data);
+    }
+
+    @Override
+    public void onRequestPermissionsResultFragment(int requestCode, String[] permissions, int[] grantResults) {
+        if (chatNavigationLayout != null) {
+            BaseFragment fragment = chatNavigationLayout.getLastFragment();
+            if (fragment != null) {
+                fragment.onRequestPermissionsResultFragment(requestCode, permissions, grantResults);
+            }
+        }
+        super.onRequestPermissionsResultFragment(requestCode, permissions, grantResults);
+    }
+
+    @Override
     public void onPause() {
+        if (chatNavigationLayout != null) {
+            chatNavigationLayout.onPause();
+        }
         super.onPause();
         if (accountSwitchHint != null) {
             accountSwitchHint.hide();
@@ -366,12 +419,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     @Override
     public View createView(Context context) {
         super.createView(context);
+        contentView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
         tabletLayout = false;
 
         tabsView = new MainTabsLayout(context, resourceProvider);
         tabsView.setClipChildren(false);
-        tabsView.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4));
-        tabsView.setMaxWidth(dp(328 + DialogsActivity.MAIN_TABS_MARGIN * 2));
+        tabsView.setClipToPadding(false);
+        tabsView.setGravity(Gravity.CENTER_HORIZONTAL);
+        tabsView.setPadding(dp(4), dp(8), dp(4), dp(8));
+        tabsView.setMaxWidth(dp(68));
 
         tabs = new GlassTabView[INDEX_PROFILE + 1];
         tabs[INDEX_CHATS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CHATS, R.string.MainTabsChats);
@@ -414,7 +470,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 viewPager.scrollToPosition(position);
             });
 
-            tabsView.addView(tabs[index]);
+            LinearLayout.LayoutParams railTabParams = new LinearLayout.LayoutParams(dp(60), dp(64));
+            railTabParams.bottomMargin = dp(5);
+            tabsView.addView(tabs[index], railTabParams);
             tabsView.setViewVisible(view, true, false);
         }
         checkUi_optionalTabsVisible(false);
@@ -433,8 +491,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         iBlur3FactoryGlass.setLiquidGlassEffectAllowed(true);
 
         tabsViewBackground = iBlur3FactoryGlass.create(tabsView, BlurredBackgroundProviderImpl.mainTabs(resourceProvider));
-        tabsViewBackground.setRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
-        tabsViewBackground.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN - 0.334f));
+        tabsViewBackground.setRadius(dp(22));
+        tabsViewBackground.setPadding(dp(3));
         tabsView.setBackground(tabsViewBackground);
 
         BlurredBackgroundDrawableViewFactory iBlur3FactoryFade = new BlurredBackgroundDrawableViewFactory(iBlur3SourceColor);
@@ -449,9 +507,205 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         tabsViewWrapper = new FrameLayout(context);
         tabsViewWrapper.setOnClickListener(v -> {});
-        tabsViewWrapper.addView(tabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
         tabsViewWrapper.setClipToPadding(false);
-        contentView.addView(tabsViewWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
+        tabsViewWrapper.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+
+        LinearLayout railContent = new LinearLayout(context);
+        railContent.setOrientation(LinearLayout.VERTICAL);
+        railContent.setGravity(Gravity.CENTER_HORIZONTAL);
+        railContent.setPadding(0, dp(8), 0, dp(8));
+
+        // Keep the account identity anchored at the bottom, separate from destination navigation.
+        tabsView.removeView(tabs[INDEX_PROFILE]);
+
+        TextView brandMark = new TextView(context);
+        brandMark.setText("K");
+        brandMark.setTextColor(android.graphics.Color.WHITE);
+        brandMark.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 25);
+        brandMark.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD));
+        brandMark.setGravity(Gravity.CENTER);
+        GradientDrawable brandBackground = new GradientDrawable();
+        brandBackground.setColor(Theme.getColor(Theme.key_telegram_color));
+        brandBackground.setCornerRadius(dp(19));
+        brandMark.setBackground(brandBackground);
+        railContent.addView(brandMark, new LinearLayout.LayoutParams(dp(48), dp(48)));
+
+        LinearLayout.LayoutParams railTabsParams = new LinearLayout.LayoutParams(dp(68), 0, 1f);
+        railTabsParams.topMargin = dp(12);
+        railContent.addView(tabsView, railTabsParams);
+        LinearLayout.LayoutParams profileTabParams = new LinearLayout.LayoutParams(dp(60), dp(64));
+        profileTabParams.topMargin = dp(8);
+        railContent.addView(tabs[INDEX_PROFILE], profileTabParams);
+        tabsViewWrapper.addView(railContent, new FrameLayout.LayoutParams(dp(76), LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT));
+        contentView.addView(tabsViewWrapper, LayoutHelper.createFrame(dp(76), LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT));
+
+        // KyloGram replaces Telegram's floating bottom tabs with a persistent
+        // community rail. The original tab fragments remain the navigation targets.
+        tabsViewWrapper.setVisibility(View.GONE);
+        fadeView.setVisibility(View.GONE);
+        FrameLayout.LayoutParams pagerParams = new FrameLayout.LayoutParams(
+                LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL);
+        pagerParams.leftMargin = dp(72);
+        pagerParams.bottomMargin = dp(80);
+        viewPager.setLayoutParams(pagerParams);
+        // The KyloGram home canvas stays empty until the Direct Messages destination is selected.
+        directMessagesVisible = false;
+        viewPager.setVisibility(View.GONE);
+
+        FrameLayout emptyState = new FrameLayout(context);
+        emptyState.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        LinearLayout emptyContent = new LinearLayout(context);
+        emptyContent.setOrientation(LinearLayout.VERTICAL);
+        emptyContent.setGravity(Gravity.CENTER);
+        emptyContent.setPadding(dp(24), dp(24), dp(24), dp(24));
+
+        TextView emptyLogo = new TextView(context);
+        emptyLogo.setText("K");
+        emptyLogo.setTextColor(android.graphics.Color.WHITE);
+        emptyLogo.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 30);
+        emptyLogo.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD));
+        emptyLogo.setGravity(Gravity.CENTER);
+        GradientDrawable emptyLogoBackground = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[] { getThemedColor(Theme.key_featuredStickers_addButton), getThemedColor(Theme.key_actionBarDefault) });
+        emptyLogoBackground.setCornerRadius(dp(22));
+        emptyLogo.setBackground(emptyLogoBackground);
+        emptyContent.addView(emptyLogo, new LinearLayout.LayoutParams(dp(64), dp(64)));
+
+        TextView welcomeTitle = new TextView(context);
+        welcomeTitle.setText("Welcome to KyloGram");
+        welcomeTitle.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+        welcomeTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 22);
+        welcomeTitle.setTypeface(AndroidUtilities.bold());
+        welcomeTitle.setGravity(Gravity.CENTER);
+        welcomeTitle.setPadding(0, dp(22), 0, dp(8));
+        emptyContent.addView(welcomeTitle, new LinearLayout.LayoutParams(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+
+        TextView welcomeSubtitle = new TextView(context);
+        welcomeSubtitle.setText("Select a channel or conversation to get started.");
+        welcomeSubtitle.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
+        welcomeSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        welcomeSubtitle.setGravity(Gravity.CENTER);
+        welcomeSubtitle.setMaxWidth(dp(280));
+        emptyContent.addView(welcomeSubtitle, new LinearLayout.LayoutParams(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+
+        TextView welcomeTagline = new TextView(context);
+        welcomeTagline.setText("Your space, your conversations.");
+        welcomeTagline.setTextColor(getThemedColor(Theme.key_featuredStickers_addButton));
+        welcomeTagline.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+        welcomeTagline.setGravity(Gravity.CENTER);
+        welcomeTagline.setPadding(0, dp(12), 0, 0);
+        emptyContent.addView(welcomeTagline, new LinearLayout.LayoutParams(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+
+        emptyState.addView(emptyContent, new FrameLayout.LayoutParams(
+                LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
+        FrameLayout.LayoutParams emptyStateParams = new FrameLayout.LayoutParams(
+                LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL);
+        emptyStateParams.leftMargin = dp(76);
+        emptyStateParams.bottomMargin = dp(80);
+        contentView.addView(emptyState, emptyStateParams);
+        kyloEmptyStateView = emptyState;
+
+        chatNavigationLayout = INavigationLayout.newLayout(getParentActivity(), false);
+        chatNavigationLayout.setFragmentStack(new ArrayList<>());
+        chatNavigationLayout.setWindow(getParentActivity().getWindow());
+        chatNavigationHostView = chatNavigationLayout.getView();
+        chatNavigationHostView.setVisibility(View.GONE);
+        FrameLayout.LayoutParams chatHostParams = new FrameLayout.LayoutParams(
+                LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL);
+        chatHostParams.leftMargin = dp(76);
+        chatHostParams.bottomMargin = 0;
+        chatNavigationHostView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        chatNavigationHostView.setLayoutParams(chatHostParams);
+        contentView.addView(chatNavigationHostView);
+
+        chatNavigationLayout.setFragmentStackChangedListener(this::updateChatNavigationVisibility);
+
+        TLRPC.User kyloCurrentUser = UserConfig.getInstance(currentAccount).getCurrentUser();
+        kyloGramNavigationRail = new KyloGramNavigationRail(
+                context,
+                resourceProvider,
+                getMessagesController().getDialogFilters() == null
+                        ? new java.util.ArrayList<>()
+                        : getMessagesController().getDialogFilters(),
+                kyloCurrentUser != null ? UserObject.getUserName(kyloCurrentUser) : "Profile",
+                kyloCurrentUser != null ? kyloCurrentUser.username : null,
+                new KyloGramNavigationRail.Listener() {
+                    @Override
+                    public void onMessages() {
+                        closeChatNavigation();
+                        directMessagesVisible = true;
+                        selectTab(positionChats(), true);
+                        viewPager.setVisibility(View.VISIBLE);
+                    }
+
+                    @Override
+                    public void onFolder(int folderId) {
+                        closeChatNavigation();
+                        openFolder(folderId);
+                    }
+
+                    @Override
+                    public void onDialog(long dialogId) {
+                        DialogsActivity dialogs = getDialogsActivity();
+                        if (dialogs == null) {
+                            dialogs = prepareDialogsActivity(null);
+                        }
+                        BaseFragment accessFragment = getCurrentVisibleFragment();
+                        if (dialogs != null && accessFragment != null && chatNavigationLayout != null
+                                && dialogs.openDialogFromNavigation(dialogId, chatNavigationLayout, accessFragment)) {
+                            kyloGramNavigationRail.setSelectedDialog(dialogId);
+                        }
+                    }
+
+                    @Override
+                    public void onProfile() {
+                        closeChatNavigation();
+                        int position = indexToPosition(INDEX_PROFILE);
+                        selectTab(position, true);
+                        viewPager.scrollToPosition(position);
+                    }
+
+                    @Override
+                    public void onSettings() {
+                        closeChatNavigation();
+                        int position = indexToPosition(INDEX_SETTINGS);
+                        selectTab(position, true);
+                        viewPager.scrollToPosition(position);
+                    }
+
+                    @Override
+                    public void onManageFolders() {
+                        openFoldersSelector(kyloGramNavigationRail);
+                    }
+                }
+        );
+        contentView.addView(kyloGramNavigationRail,
+                LayoutHelper.createFrame(72, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.TOP));
+
+        kyloGramUserBar = new KyloGramUserBar(
+                context,
+                resourceProvider,
+                kyloCurrentUser,
+                () -> {
+                    closeChatNavigation();
+                    int position = indexToPosition(INDEX_PROFILE);
+                    selectTab(position, true);
+                    viewPager.scrollToPosition(position);
+                },
+                () -> {
+                    closeChatNavigation();
+                    int position = indexToPosition(INDEX_SETTINGS);
+                    selectTab(position, true);
+                    viewPager.scrollToPosition(position);
+                }
+        );
+        FrameLayout.LayoutParams userBarParams = new FrameLayout.LayoutParams(
+                LayoutHelper.MATCH_PARENT, dp(64), Gravity.BOTTOM | Gravity.LEFT);
+        userBarParams.leftMargin = dp(84);
+        userBarParams.rightMargin = dp(12);
+        userBarParams.bottomMargin = dp(8);
+        contentView.addView(kyloGramUserBar, userBarParams);
 
         updateLayoutWrapper = new UpdateLayoutWrapper(context);
         contentView.addView(updateLayoutWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
@@ -464,6 +718,31 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         updateLayout();
         checkUnreadCount(false);
         return contentView;
+    }
+
+    private void closeChatNavigation() {
+        if (chatNavigationLayout != null && !chatNavigationLayout.getFragmentStack().isEmpty()) {
+            chatNavigationLayout.removeAllFragments();
+        }
+        updateChatNavigationVisibility();
+    }
+
+    private void updateChatNavigationVisibility() {
+        if (chatNavigationLayout == null || chatNavigationHostView == null || viewPager == null) {
+            return;
+        }
+        boolean showingChat = !chatNavigationLayout.getFragmentStack().isEmpty();
+        chatNavigationHostView.setVisibility(showingChat ? View.VISIBLE : View.GONE);
+        viewPager.setVisibility(showingChat || !directMessagesVisible ? View.GONE : View.VISIBLE);
+        if (kyloEmptyStateView != null) {
+            kyloEmptyStateView.setVisibility(!showingChat && !directMessagesVisible ? View.VISIBLE : View.GONE);
+        }
+        if (kyloGramUserBar != null) {
+            kyloGramUserBar.setVisibility(showingChat ? View.GONE : View.VISIBLE);
+        }
+        if (kyloGramNavigationRail != null) {
+            kyloGramNavigationRail.setVisibility(View.VISIBLE);
+        }
     }
 
     private void checkUnreadCount(boolean animated) {
@@ -663,7 +942,27 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
     }
 
+
+    public void openKyloGramFolderFromChat(int folderId) {
+        openFolder(folderId);
+    }
+
+    public void openKyloGramProfileFromChat() {
+        int position = indexToPosition(INDEX_PROFILE);
+        selectTab(position, true);
+        viewPager.scrollToPosition(position);
+    }
+
+    public void openKyloGramSettingsFromChat() {
+        int position = indexToPosition(INDEX_SETTINGS);
+        selectTab(position, true);
+        viewPager.scrollToPosition(position);
+    }
+
     private void openFolder(int folderId) {
+        if (kyloGramNavigationRail != null) {
+            kyloGramNavigationRail.setSelectedFolder(folderId);
+        }
         if (viewPager.getCurrentPosition() == positionChats() && dialogsActivity != null) {
             dialogsActivity.scrollToFolder(folderId);
         } else {
@@ -857,6 +1156,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     @Override
     public boolean onBackPressed(boolean invoked) {
+        if (chatNavigationLayout != null && !chatNavigationLayout.getFragmentStack().isEmpty()) {
+            if (invoked) {
+                chatNavigationLayout.onBackPressed();
+            }
+            return false;
+        }
         final boolean result = super.onBackPressed(invoked);
         if (result) {
             final int startPosition = getStartPosition();
@@ -876,6 +1181,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
 
         bundle.putBoolean("hasMainTabs", true);
+        bundle.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_USERS_ONLY);
         dialogsActivity = new DialogsActivity(bundle);
         dialogsActivity.setMainTabsActivityController(new MainTabsActivityControllerImpl());
         putFragmentAtPosition(positionChats(), dialogsActivity);
@@ -906,6 +1212,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         } else if (position == positionChats()) {
             Bundle args = new Bundle();
             args.putBoolean("hasMainTabs", true);
+            args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_USERS_ONLY);
             dialogsActivity = new DialogsActivity(args);
             dialogsActivity.setMainTabsActivityController(new MainTabsActivityControllerImpl());
             return dialogsActivity;
@@ -1025,20 +1332,40 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             }
         }
         {
-            int bottomMargin = isUpdateLayoutVisible ? (navigationBarHeight + updateLayoutHeight) : 0;
-            if (tabletLayout) {
-                bottomMargin = Math.max(bottomMargin, navigationBarHeight + dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS));
+            if (chatNavigationHostView != null && chatNavigationHostView.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams chatParams = (FrameLayout.LayoutParams) chatNavigationHostView.getLayoutParams();
+                chatParams.leftMargin = systemInsets.left + dp(76);
+                chatParams.rightMargin = systemInsets.right;
+                chatParams.bottomMargin = navigationBarHeight + updateLayoutHeight;
+                chatNavigationHostView.setLayoutParams(chatParams);
             }
+            int bottomMargin = navigationBarHeight + updateLayoutHeight + dp(80);
             lp = (ViewGroup.MarginLayoutParams) viewPager.getLayoutParams();
-            if (lp.bottomMargin != bottomMargin || lp.leftMargin != systemInsets.left || lp.rightMargin != systemInsets.right) {
-                lp.leftMargin = systemInsets.left;
+            int leftMargin = systemInsets.left + dp(76);
+            if (lp.bottomMargin != bottomMargin || lp.leftMargin != leftMargin || lp.rightMargin != systemInsets.right) {
+                lp.leftMargin = leftMargin;
                 lp.rightMargin = systemInsets.right;
                 lp.bottomMargin = bottomMargin;
                 viewPager.setLayoutParams(lp);
             }
+            if (kyloGramUserBar != null) {
+                FrameLayout.LayoutParams userBarParams = (FrameLayout.LayoutParams) kyloGramUserBar.getLayoutParams();
+                userBarParams.leftMargin = systemInsets.left + dp(84);
+                userBarParams.rightMargin = systemInsets.right + dp(12);
+                userBarParams.bottomMargin = navigationBarHeight + updateLayoutHeight + dp(8);
+                kyloGramUserBar.setLayoutParams(userBarParams);
+            }
         }
 
-        tabsViewWrapper.setPadding(systemInsets.left, 0, systemInsets.right, navigationBarHeight);
+        tabsViewWrapper.setPadding(systemInsets.left, systemInsets.top, 0, navigationBarHeight);
+        if (kyloGramNavigationRail != null) {
+            kyloGramNavigationRail.setPadding(
+                    dp(8) + systemInsets.left,
+                    dp(10) + systemInsets.top,
+                    dp(8),
+                    navigationBarHeight + dp(10)
+            );
+        }
 
         final WindowInsetsCompat consumed = isUpdateLayoutVisible ?
             insets.inset(0, 0, 0, navigationBarHeight) : insets;
@@ -1083,10 +1410,34 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 updateLayout.updateAppUpdateViews(currentAccount, LaunchActivity.instance.getMainFragmentsStackSize() == 1);
             }
         } else if (id == NotificationCenter.needSetDayNightTheme) {
+            contentView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            if (kyloEmptyStateView != null) {
+                kyloEmptyStateView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            }
+            if (chatNavigationHostView != null) {
+                chatNavigationHostView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            }
+            if (kyloGramNavigationRail != null) {
+                kyloGramNavigationRail.updateColors();
+            }
+            if (kyloGramUserBar != null) {
+                kyloGramUserBar.updateColors(resourceProvider);
+            }
             clearAllHiddenFragments();
         } else if (id == NotificationCenter.mainUserInfoChanged) {
             if (tabs != null && tabs[INDEX_PROFILE] != null) {
                 tabs[INDEX_PROFILE].updateUserAvatar(currentAccount);
+            }
+            TLRPC.User updatedUser = UserConfig.getInstance(currentAccount).getCurrentUser();
+            if (kyloGramUserBar != null) {
+                kyloGramUserBar.updateUser(updatedUser);
+            }
+            if (kyloGramNavigationRail != null) {
+                kyloGramNavigationRail.updateProfile(updatedUser);
+            }
+        } else if (id == NotificationCenter.dialogFiltersUpdated || id == NotificationCenter.dialogsNeedReload) {
+            if (kyloGramNavigationRail != null) {
+                kyloGramNavigationRail.updateFolders(getMessagesController().getDialogFilters());
             }
         } else if (id == NotificationCenter.contactsPermissionBadgeCheck) {
             checkContactsTabBadge();
@@ -1190,6 +1541,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             .add(NotificationCenter.notificationsCountUpdated)
             .add(NotificationCenter.updateInterfaces)
             .add(NotificationCenter.mainUserInfoChanged)
+            .add(NotificationCenter.dialogFiltersUpdated)
+            .add(NotificationCenter.dialogsNeedReload)
             .add(NotificationCenter.contactsPermissionBadgeCheck)
             .add(NotificationCenter.appConfigUpdated)
             .add(NotificationCenter.currentUserPremiumStatusChanged)
@@ -1210,6 +1563,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     @Override
     public void onFragmentDestroy() {
         destroyed = true;
+        if (chatNavigationLayout != null) {
+            chatNavigationLayout.setFragmentStackChangedListener(null);
+            chatNavigationLayout.removeAllFragments();
+            chatNavigationLayout = null;
+            chatNavigationHostView = null;
+        }
         Bulletin.removeDelegate(this);
         Bulletin.removeDelegate(contentView);
 
@@ -1242,21 +1601,17 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             alpha = 0.0f;
         }
 
-        fadeView.setAlpha(alpha);
-        fadeView.setTranslationY(isProfile * dp(48));
-        fadeView.setVisibility(alpha > 0 ? View.VISIBLE : View.GONE);
+        fadeView.setAlpha(0f);
+        fadeView.setVisibility(View.GONE);
     }
 
     private void checkUi_tabsPosition() {
         final boolean isUpdateLayoutVisible = updateLayoutWrapper.isUpdateLayoutVisible();
         final int updateLayoutHeight = isUpdateLayoutVisible ? dp(UpdateLayoutWrapper.HEIGHT) : 0;
-        final int normalY = -(updateLayoutHeight);
-        final int hiddenY = normalY + dp(40);
-
         final float factor = animatorTabsVisible.getFloatValue();
-        final float scale = lerp(0.85f, 1f, factor);
 
-        tabsViewWrapper.setTranslationY(lerp(hiddenY, normalY, factor));
+        // The KyloGram rail remains anchored to the left edge while navigating.
+        tabsViewWrapper.setTranslationX(lerp(-dp(18), 0, factor));
         tabsView.setClickable(factor > 1);
         tabsView.setEnabled(factor > 1);
         tabsView.setAlpha(factor);

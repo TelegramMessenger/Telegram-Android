@@ -3173,6 +3173,60 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         searchItem.setVisibility(View.GONE);
 
         if (!onlySelect && searchString == null && folderId == 0 && communityId == 0) {
+            LinearLayout kyloHeaderActions = new LinearLayout(context);
+            kyloHeaderActions.setOrientation(LinearLayout.HORIZONTAL);
+            kyloHeaderActions.setGravity(Gravity.CENTER_VERTICAL);
+            kyloHeaderActions.setPadding(dp(4), 0, dp(4), 0);
+
+            TextView kyloSearch = new TextView(context);
+            kyloSearch.setGravity(Gravity.CENTER);
+            kyloSearch.setPadding(0, 0, 0, 0);
+            kyloSearch.setIncludeFontPadding(false);
+            kyloSearch.setTextColor(getThemedColor(Theme.key_actionBarDefaultIcon));
+            kyloSearch.setBackground(Theme.createRoundRectDrawable(dp(13), getThemedColor(Theme.key_windowBackgroundGray)));
+            kyloSearch.setContentDescription("Search messages");
+            android.graphics.drawable.Drawable searchIcon = context.getDrawable(android.R.drawable.ic_menu_search).mutate();
+            searchIcon.setTint(getThemedColor(Theme.key_actionBarDefaultIcon));
+            searchIcon.setBounds(0, 0, dp(21), dp(21));
+            kyloSearch.setCompoundDrawables(null, searchIcon, null, null);
+            kyloSearch.setOnClickListener(v -> {
+                showSearch(true, false, true);
+                fragmentSearchFieldWatcher.toggleSearch(true);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (fragmentSearchField != null && fragmentSearchField.editText != null) {
+                        fragmentSearchField.editText.requestFocus();
+                        AndroidUtilities.showKeyboard(fragmentSearchField.editText);
+                    }
+                }, 100);
+            });
+            kyloHeaderActions.addView(kyloSearch, new LinearLayout.LayoutParams(dp(42), dp(42)));
+
+            TextView kyloAddFriends = new TextView(context);
+            kyloAddFriends.setText("Add friends");
+            kyloAddFriends.setTextSize(13);
+            kyloAddFriends.setTypeface(AndroidUtilities.bold());
+            kyloAddFriends.setTextColor(getThemedColor(Theme.key_actionBarDefaultTitle));
+            kyloAddFriends.setGravity(Gravity.CENTER);
+            kyloAddFriends.setIncludeFontPadding(false);
+            kyloAddFriends.setPadding(dp(12), 0, dp(14), 0);
+            kyloAddFriends.setBackground(Theme.createRoundRectDrawable(dp(13), getThemedColor(Theme.key_windowBackgroundGray)));
+            android.graphics.drawable.Drawable addFriendsIcon = context.getDrawable(android.R.drawable.ic_input_add).mutate();
+            addFriendsIcon.setTint(Theme.getColor(Theme.key_featuredStickers_addButton, resourceProvider));
+            addFriendsIcon.setBounds(0, 0, dp(18), dp(18));
+            kyloAddFriends.setCompoundDrawables(addFriendsIcon, null, null, null);
+            kyloAddFriends.setCompoundDrawablePadding(dp(7));
+            kyloAddFriends.setContentDescription("Add friends");
+            kyloAddFriends.setOnClickListener(v -> openWriteContacts());
+            LinearLayout.LayoutParams addFriendsParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42));
+            addFriendsParams.leftMargin = dp(8);
+            kyloHeaderActions.addView(kyloAddFriends, addFriendsParams);
+
+            actionBar.addView(kyloHeaderActions,
+                    LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT,
+                            Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 12, 0));
+        }
+
+        if (!onlySelect && searchString == null && folderId == 0 && communityId == 0) {
             doneItem = new ActionBarMenuItem(context, null, getThemedColor(Theme.key_actionBarDefaultSelector), getThemedColor(Theme.key_actionBarDefaultIcon), true);
             doneItem.setText(LocaleController.getString(R.string.Done).toUpperCase());
             if (doneItem.getTextView() != null) {
@@ -3438,14 +3492,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             } else {
                 statusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(null, dp(26));
                 statusDrawable.center = true;
-                logoDrawable = context.getResources().getDrawable(R.drawable.telegram_logo_2).mutate();
-                logoDrawable.setBounds(0, dp(2), logoDrawable.getIntrinsicWidth(), dp(2) + logoDrawable.getIntrinsicHeight());
-                // a new drawable (also when the view is recreated after a theme switch made elsewhere): remember its tint, the
-                // theme hook only recolors when the color differs from the last one applied
-                logoDrawable.setColorFilter(lastLogoDrawableColor = getThemedColor(Theme.key_telegram_color_dialogsLogo), PorterDuff.Mode.MULTIPLY);
-                SpannableStringBuilder ssb = new SpannableStringBuilder(getString(R.string.AppName));
-                ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                actionBar.setTitle(ssb, statusDrawable);
+                actionBar.setTitle("KyloGram", statusDrawable);
+                SimpleTextView kyloBrandTitle = actionBar.getTitleTextView();
+                if (kyloBrandTitle != null) {
+                    kyloBrandTitle.setTextSize(AndroidUtilities.dp(18));
+                    kyloBrandTitle.setTypeface(AndroidUtilities.bold());
+                }
+                ThemeBind.textColor(kyloBrandTitle, Theme.key_actionBarDefaultTitle, getResourceProvider());
                 updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
             }
             if (folderId == 0) {
@@ -3469,7 +3522,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         });
 
         if (
-            (initialDialogsType == DIALOGS_TYPE_DEFAULT && !onlySelect || initialDialogsType == DIALOGS_TYPE_FORWARD) &&
+            !hasMainTabs && (initialDialogsType == DIALOGS_TYPE_DEFAULT && !onlySelect || initialDialogsType == DIALOGS_TYPE_FORWARD) &&
             folderId == 0 && communityId == 0 && TextUtils.isEmpty(searchString)
         ) {
             filterTabsView = new FilterTabsView(context, resourceProvider) {
@@ -4649,11 +4702,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         BlurredBackgroundDrawable searchTabsViewBackground = iBlur3FactoryLiquidGlass.create(searchTabsAndFiltersLayout, BlurredBackgroundProviderImpl.topPanel(resourceProvider));
         searchTabsViewBackground.setRadius(dp(18));
         searchTabsViewBackground.setPadding(dp(6.666f));
-        searchTabsAndFiltersLayout.setPadding(0, dp(7), 0, dp(7));
+        searchTabsAndFiltersLayout.setPadding(0, dp(8), 0, dp(8));
         searchTabsAndFiltersLayout.setBlurredBackground(searchTabsViewBackground);
 
         filtersView = new FiltersView(getParentActivity(), null);
-        filtersView.setPadding(0, dp(3), 0, dp(3));
+        filtersView.setPadding(0, dp(4), 0, dp(4));
         filtersView.drawDivider = false;
         filtersView.setOnItemClickListener((view, position) -> {
             filtersView.cancelClickRunnables(true);
@@ -5080,7 +5133,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryLiquidGlass.create(filterTabsView, BlurredBackgroundProviderImpl.topPanelTabs(resourceProvider));
             filterTabsViewBackground.setRadius(dp(18));
             filterTabsViewBackground.setPadding(dp(6.666f));
-            filterTabsView.setPadding(0, dp(7), 0, dp(7));
+            filterTabsView.setPadding(0, dp(8), 0, dp(8));
             filterTabsView.setBlurredBackground(filterTabsViewBackground);
             filterTabsView.setOnUnreadOnlyBannerListeners(() -> {
                 getMessagesController().setFilterUnreadOnly(getUnreadOnlyBannerFilter(), false);
@@ -6719,6 +6772,45 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             searchIsShowed = false;
             updateFilterTabs(true, true);
         }
+    }
+
+    /**
+     * Opens a dialog selected from KyloGram's navigation rail through the same
+     * click path used by the dialogs list, preserving forum/community checks.
+     */
+    public boolean openDialogFromNavigation(long dialogId, INavigationLayout destination) {
+        return openDialogFromNavigation(dialogId, destination, this);
+    }
+
+    public boolean openDialogFromNavigation(long dialogId, INavigationLayout destination, BaseFragment accessFragment) {
+        if (dialogId == 0 || destination == null || accessFragment == null) {
+            return false;
+        }
+        Bundle args = new Bundle();
+        args.putBoolean("kylogramMode", true);
+        if (DialogObject.isEncryptedDialog(dialogId)) {
+            args.putInt("enc_id", DialogObject.getEncryptedChatId(dialogId));
+        } else if (DialogObject.isUserDialog(dialogId)) {
+            args.putLong("user_id", dialogId);
+        } else {
+            args.putLong("chat_id", -dialogId);
+        }
+        if (!getMessagesController().checkCanOpenChat(args, accessFragment)) {
+            return false;
+        }
+        TLRPC.Chat chat = DialogObject.isChatDialog(dialogId) ? getMessagesController().getChat(-dialogId) : null;
+        TLRPC.Dialog dialog = getMessagesController().getDialog(dialogId);
+        if (chat != null && ChatObject.isCommunity(chat)) {
+            Bundle communityArgs = new Bundle();
+            communityArgs.putLong("community_id", chat.id);
+            return destination.presentFragment(new DialogsActivity(communityArgs), true);
+        }
+        if (chat != null && chat.monoforum) {
+            args.putInt("chatMode", ChatActivity.MODE_SUGGESTIONS);
+            args.putBoolean("isSubscriberSuggestions", !ChatObject.canManageMonoForum(currentAccount, chat));
+            return destination.presentFragment(new ChatActivity(args), true);
+        }
+        return destination.presentFragment(new ChatActivity(args), true);
     }
 
     public void scrollToFolder(int fid) {

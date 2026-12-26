@@ -93,6 +93,7 @@
     </queries>
 
     <application
+        android:label="@string/AppName"
         android:name="org.telegram.messenger.ApplicationLoader"
         android:allowBackup="true"
         android:restoreAnyVersion="true"
