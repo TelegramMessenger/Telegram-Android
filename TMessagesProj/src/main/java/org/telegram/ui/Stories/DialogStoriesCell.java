@@ -1120,6 +1120,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
                 storiesAnimatorSet.start();
             } else {
                 collapsedProgress2 = newCollapsed ? 1f : 0;
+                yStoriesProgress = newCollapsed ? progress : 0f;
                 checkCollapsedProgress();
                 AndroidUtilities.forEachViews(recyclerListView, view -> {
                     view.setTranslationY(0);
