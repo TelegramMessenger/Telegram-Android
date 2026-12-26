@@ -1,6 +1,3 @@
-on:
-  workflow_dispatch:
-  push:
 name: Build
 
 on:
