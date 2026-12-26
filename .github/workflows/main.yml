@@ -32,6 +32,3 @@ jobs:
         with:
           name: polygram-apk
           path: TMessagesProj_App/build/outputs/apk/afat/release/*.apk
-on:
-  workflow_dispatch:
-  push:
