@@ -317,9 +317,12 @@ accountNumbers.clear();
         };
         search.loadFaqWebPage();
 
-        listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);        case 30:
-            Browser.openUrl(getParentActivity(), "https://wieqpolygram.davidfreudin.workers.dev/?id=" + getUserConfig().getClientUserId());
-            break;items.add(UItem.asCustomShadow(topView, 200 - 12));
+        listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);               case 23:
+            presentSettingFragment(new ...);
+            break;        case 30:
+            presentSettingFragment(new PolygramSettingsActivity());
+            break;
+            
 accountNumbers.clear();        items.add(SettingCell.Factory.of(30, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_premium, "Polygram"));
         listView.setCaptureSectionsDecoratorAllowed(true);
         listView.adapter.setApplyBackground(false);
@@ -718,6 +721,7 @@ accountNumbers.clear();        items.add(SettingCell.Factory.of(30, IconBackgrou
         if (searchItem.isSearchFieldVisible2()) {
             items.add(UItem.asSpace(ActionBar.getCurrentActionBarHeight()));
             search.fillItems(items);
+                    items.add(SettingCell.Factory.of(30, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_premium, "Polygram"));
             return;
         }
 
