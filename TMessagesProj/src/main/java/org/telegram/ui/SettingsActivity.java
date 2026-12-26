@@ -860,6 +860,25 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
     }
 
+      private void showPolygramDialog() {
+        final android.content.SharedPreferences prefs = getParentActivity().getSharedPreferences("polygram", android.content.Context.MODE_PRIVATE);
+        final String[] names = {"Антиудаление", "Антиисчезающие", "Копировать текст", "Призрак", "Шрифты"};
+        final String[] keys = {"deleted", "disappearing", "copyText", "ghost", "fonts"};
+        final boolean[] checked = new boolean[keys.length];
+        for (int i = 0; i < keys.length; i++) {
+            checked[i] = prefs.getBoolean(keys[i], i < 3);
+        }
+        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(getParentActivity());
+        builder.setTitle("Polygram");
+        builder.setMultiChoiceItems(names, checked, new android.content.DialogInterface.OnMultiChoiceClickListener() {
+            @Override
+            public void onClick(android.content.DialogInterface dialog, int which, boolean isChecked) {
+                prefs.edit().putBoolean(keys[which], isChecked).apply();
+            }
+        });
+        builder.setPositiveButton("Закрыть", null);
+        builder.show();
+      }
     private void onClick(UItem item, View view, int position, float x, float y) {
         if (item.object instanceof TLRPC.TL_attachMenuBot) {
             TLRPC.TL_attachMenuBot attachMenuBot = (TLRPC.TL_attachMenuBot) item.object;
@@ -879,7 +898,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 LaunchActivity.showAttachMenuBot(LaunchActivity.instance, currentAccount, attachMenuBot, null, true);
             }
             return;
-        }
+        }                                                  
+                if (item.id == 30) {
+            showPolygramDialog();
+            return;
+                }
         if (item.instanceOf(AccountCell.Factory.class)) {
             final int account = item.intValue;
             if (LaunchActivity.instance != null) {
