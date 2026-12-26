@@ -19,6 +19,7 @@ import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.webkit.URLUtil;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -77,10 +78,10 @@ public class OAuthSheet {
     }
 
     public static void handle(boolean external, int currentAccount, TLRPC.TL_messages_requestUrlAuth request, TLRPC.UrlAuthResult result, String originUrl, TLRPC.UrlAuthResult prevResult, String matchCode, boolean sentPhoneNumber, BotWebViewContainer webView) {
+        final boolean isJsBridge = webView != null && request != null && !TextUtils.isEmpty(request.in_app_origin);
         if (result instanceof TLRPC.TL_urlAuthResultAccepted) {
             final TLRPC.TL_urlAuthResultAccepted r = (TLRPC.TL_urlAuthResultAccepted) result;
-            if (webView != null) {
-                if (TextUtils.isEmpty(request.in_app_origin)) return;
+            if (isJsBridge) {
                 if (!TextUtils.equals(webView.getOriginHost(), request.in_app_origin)) return;
             }
             if (TextUtils.isEmpty(r.url)) {
@@ -98,9 +99,9 @@ public class OAuthSheet {
                         .createSimpleBulletin(R.raw.contact_check, getString(R.string.BotAuthLoggedInSuccessTitle), replaceSingleLinkBold(formatString(withoutPhoneNumber ? R.string.BotAuthLoggedInSuccessWithoutPhoneNumber : R.string.BotAuthLoggedInSuccess, domain), Theme.getColor(Theme.key_undo_cancelColor)))
                         .show();
                 }
-                if (webView != null) {
+                if (isJsBridge) {
                     webView.notifyEvent("oauth_result_confirmed", obj("result_url", null));
-                } else if (external) {
+                } else if (webView == null && external) {
                     final BaseFragment fragment = LaunchActivity.getSafeLastFragment();
                     if (fragment == null) return;
                     final Context context = fragment.getContext();
@@ -113,8 +114,16 @@ public class OAuthSheet {
                         }
                     }, 800);
                 }
-            } else if (webView != null) {
+            } else if (isJsBridge) {
                 webView.notifyEvent("oauth_result_confirmed", obj("result_url", r.url));
+            } else if (webView != null) {
+                if (URLUtil.isNetworkUrl(r.url) && webView.getWebView() != null) {
+                    webView.getWebView().loadUrl(r.url);
+                } else {
+                    final BaseFragment fragment = LaunchActivity.getSafeLastFragment();
+                    if (fragment == null) return;
+                    Browser.openUrlInSystemBrowser(fragment.getContext(), r.url, true);
+                }
             } else {
                 final BaseFragment fragment = LaunchActivity.getSafeLastFragment();
                 if (fragment == null) return;
@@ -395,7 +404,7 @@ public class OAuthSheet {
             if (cancel.isLoading()) return;
             cancel.setLoading(true);
 
-            if (webView != null) {
+            if (isJsBridge) {
                 webView.notifyEvent("oauth_result_failed", obj());
             }
 
@@ -576,7 +585,7 @@ public class OAuthSheet {
                 if (!processed[0]) {
                     processed[0] = true;
 
-                    if (webView != null) {
+                    if (isJsBridge) {
                         webView.notifyEvent("oauth_result_failed", obj());
                     }
 
