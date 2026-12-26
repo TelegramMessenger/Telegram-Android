@@ -109,6 +109,8 @@ public final class KyloGramUserBar extends LinearLayout {
         settingsButton.setFocusable(true);
         settingsButton.setClickable(true);
         settingsButton.setGravity(Gravity.CENTER);
+        settingsButton.setPadding(0, 0, 0, 0);
+        settingsButton.setIncludeFontPadding(false);
         settingsButton.setContentDescription("Open app settings");
         settingsButton.setBackground(makeCircle(accentSurfaceColor()));
         settingsButton.setOnClickListener(v -> onSettings.run());

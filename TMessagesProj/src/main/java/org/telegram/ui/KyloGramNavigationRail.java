@@ -293,6 +293,9 @@ public final class KyloGramNavigationRail extends LinearLayout {
         DrawableCompat.setTint(icon, textColor());
         icon.setBounds(0, 0, AndroidUtilities.dp(23), AndroidUtilities.dp(23));
         view.setCompoundDrawables(null, icon, null, null);
+        view.setCompoundDrawablePadding(0);
+        view.setPadding(0, 0, 0, 0);
+        view.setIncludeFontPadding(false);
         view.setGravity(Gravity.CENTER);
     }
 

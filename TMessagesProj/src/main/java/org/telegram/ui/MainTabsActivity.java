@@ -158,6 +158,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private KyloGramUserBar kyloGramUserBar;
     private INavigationLayout chatNavigationLayout;
     private View chatNavigationHostView;
+    private View kyloEmptyStateView;
     private boolean directMessagesVisible;
     private BlurredBackgroundDrawable tabsViewBackground;
     private View fadeView;
@@ -418,6 +419,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     @Override
     public View createView(Context context) {
         super.createView(context);
+        contentView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
         tabletLayout = false;
 
         tabsView = new MainTabsLayout(context, resourceProvider);
@@ -550,6 +552,60 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         directMessagesVisible = false;
         viewPager.setVisibility(View.GONE);
 
+        FrameLayout emptyState = new FrameLayout(context);
+        emptyState.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        LinearLayout emptyContent = new LinearLayout(context);
+        emptyContent.setOrientation(LinearLayout.VERTICAL);
+        emptyContent.setGravity(Gravity.CENTER);
+        emptyContent.setPadding(dp(24), dp(24), dp(24), dp(24));
+
+        TextView emptyLogo = new TextView(context);
+        emptyLogo.setText("K");
+        emptyLogo.setTextColor(android.graphics.Color.WHITE);
+        emptyLogo.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 30);
+        emptyLogo.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD));
+        emptyLogo.setGravity(Gravity.CENTER);
+        GradientDrawable emptyLogoBackground = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[] { getThemedColor(Theme.key_featuredStickers_addButton), getThemedColor(Theme.key_actionBarDefault) });
+        emptyLogoBackground.setCornerRadius(dp(22));
+        emptyLogo.setBackground(emptyLogoBackground);
+        emptyContent.addView(emptyLogo, new LinearLayout.LayoutParams(dp(64), dp(64)));
+
+        TextView welcomeTitle = new TextView(context);
+        welcomeTitle.setText("Welcome to KyloGram");
+        welcomeTitle.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+        welcomeTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 22);
+        welcomeTitle.setTypeface(AndroidUtilities.bold());
+        welcomeTitle.setGravity(Gravity.CENTER);
+        welcomeTitle.setPadding(0, dp(22), 0, dp(8));
+        emptyContent.addView(welcomeTitle, new LinearLayout.LayoutParams(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+
+        TextView welcomeSubtitle = new TextView(context);
+        welcomeSubtitle.setText("Select a channel or conversation to get started.");
+        welcomeSubtitle.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
+        welcomeSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        welcomeSubtitle.setGravity(Gravity.CENTER);
+        welcomeSubtitle.setMaxWidth(dp(280));
+        emptyContent.addView(welcomeSubtitle, new LinearLayout.LayoutParams(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+
+        TextView welcomeTagline = new TextView(context);
+        welcomeTagline.setText("Your space, your conversations.");
+        welcomeTagline.setTextColor(getThemedColor(Theme.key_featuredStickers_addButton));
+        welcomeTagline.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+        welcomeTagline.setGravity(Gravity.CENTER);
+        welcomeTagline.setPadding(0, dp(12), 0, 0);
+        emptyContent.addView(welcomeTagline, new LinearLayout.LayoutParams(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+
+        emptyState.addView(emptyContent, new FrameLayout.LayoutParams(
+                LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
+        FrameLayout.LayoutParams emptyStateParams = new FrameLayout.LayoutParams(
+                LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL);
+        emptyStateParams.leftMargin = dp(76);
+        emptyStateParams.bottomMargin = dp(80);
+        contentView.addView(emptyState, emptyStateParams);
+        kyloEmptyStateView = emptyState;
+
         chatNavigationLayout = INavigationLayout.newLayout(getParentActivity(), false);
         chatNavigationLayout.setFragmentStack(new ArrayList<>());
         chatNavigationLayout.setWindow(getParentActivity().getWindow());
@@ -558,7 +614,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         FrameLayout.LayoutParams chatHostParams = new FrameLayout.LayoutParams(
                 LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL);
         chatHostParams.leftMargin = dp(76);
-        chatHostParams.bottomMargin = dp(80);
+        chatHostParams.bottomMargin = 0;
+        chatNavigationHostView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
         chatNavigationHostView.setLayoutParams(chatHostParams);
         contentView.addView(chatNavigationHostView);
 
@@ -677,6 +734,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         boolean showingChat = !chatNavigationLayout.getFragmentStack().isEmpty();
         chatNavigationHostView.setVisibility(showingChat ? View.VISIBLE : View.GONE);
         viewPager.setVisibility(showingChat || !directMessagesVisible ? View.GONE : View.VISIBLE);
+        if (kyloEmptyStateView != null) {
+            kyloEmptyStateView.setVisibility(!showingChat && !directMessagesVisible ? View.VISIBLE : View.GONE);
+        }
         if (kyloGramUserBar != null) {
             kyloGramUserBar.setVisibility(showingChat ? View.GONE : View.VISIBLE);
         }
@@ -1276,7 +1336,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 FrameLayout.LayoutParams chatParams = (FrameLayout.LayoutParams) chatNavigationHostView.getLayoutParams();
                 chatParams.leftMargin = systemInsets.left + dp(76);
                 chatParams.rightMargin = systemInsets.right;
-                chatParams.bottomMargin = navigationBarHeight + updateLayoutHeight + dp(80);
+                chatParams.bottomMargin = navigationBarHeight + updateLayoutHeight;
                 chatNavigationHostView.setLayoutParams(chatParams);
             }
             int bottomMargin = navigationBarHeight + updateLayoutHeight + dp(80);
@@ -1350,6 +1410,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 updateLayout.updateAppUpdateViews(currentAccount, LaunchActivity.instance.getMainFragmentsStackSize() == 1);
             }
         } else if (id == NotificationCenter.needSetDayNightTheme) {
+            contentView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            if (kyloEmptyStateView != null) {
+                kyloEmptyStateView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            }
+            if (chatNavigationHostView != null) {
+                chatNavigationHostView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            }
             if (kyloGramNavigationRail != null) {
                 kyloGramNavigationRail.updateColors();
             }

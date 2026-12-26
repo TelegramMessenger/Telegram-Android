@@ -3180,6 +3180,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
             TextView kyloSearch = new TextView(context);
             kyloSearch.setGravity(Gravity.CENTER);
+            kyloSearch.setPadding(0, 0, 0, 0);
+            kyloSearch.setIncludeFontPadding(false);
             kyloSearch.setTextColor(getThemedColor(Theme.key_actionBarDefaultIcon));
             kyloSearch.setBackground(Theme.createRoundRectDrawable(dp(13), getThemedColor(Theme.key_windowBackgroundGray)));
             kyloSearch.setContentDescription("Search messages");
@@ -3205,6 +3207,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             kyloAddFriends.setTypeface(AndroidUtilities.bold());
             kyloAddFriends.setTextColor(getThemedColor(Theme.key_actionBarDefaultTitle));
             kyloAddFriends.setGravity(Gravity.CENTER);
+            kyloAddFriends.setIncludeFontPadding(false);
             kyloAddFriends.setPadding(dp(12), 0, dp(14), 0);
             kyloAddFriends.setBackground(Theme.createRoundRectDrawable(dp(13), getThemedColor(Theme.key_windowBackgroundGray)));
             android.graphics.drawable.Drawable addFriendsIcon = context.getDrawable(android.R.drawable.ic_input_add).mutate();

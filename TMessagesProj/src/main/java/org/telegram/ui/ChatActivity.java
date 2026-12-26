@@ -9207,7 +9207,7 @@ public class ChatActivity extends BaseFragment implements
         }
 
 
-        if (parentChatActivity == null && !isInsideContainer && !AndroidUtilities.isTablet()
+        if (!kylogramMode && parentChatActivity == null && !isInsideContainer && !AndroidUtilities.isTablet()
                 && !isInPreviewMode() && chatMode == 0) {
             TLRPC.User kyloCurrentUser = getUserConfig().getCurrentUser();
             ArrayList<MessagesController.DialogFilter> kyloFolders = getMessagesController().getDialogFilters();
