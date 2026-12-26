@@ -38,6 +38,7 @@ import android.widget.RemoteViews;
 import androidx.core.app.NotificationCompat;
 
 import androidx.media3.common.C;
+import androidx.media3.common.Player;
 
 import org.telegram.messenger.audioinfo.AudioInfo;
 import org.telegram.tgnet.TLObject;
@@ -45,11 +46,12 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AudioPlayerAlert;
 import org.telegram.ui.Components.AvatarDrawable;
+import org.telegram.ui.Components.VideoPlayer;
 import org.telegram.ui.LaunchActivity;
 
 import java.io.File;
 
-public class MusicPlayerService extends Service implements NotificationCenter.NotificationCenterDelegate {
+public class MusicPlayerService extends Service implements NotificationCenter.NotificationCenterDelegate, Player.Listener {
 
     public static final String NOTIFY_PREVIOUS = "org.telegram.android.musicplayer.previous";
     public static final String NOTIFY_CLOSE = "org.telegram.android.musicplayer.close";
@@ -61,6 +63,116 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
     public static final String NOTIFY_SHUFFLE = "org.telegram.android.musicplayer.shuffle";
 
     private static final int ID_NOTIFICATION = 5;
+    private static final String EXTRA_VIDEO_PLAYER = "videoPlayerId";
+
+    private static VideoPlayer videoPlayer;
+    private static MessageObject videoMessage;
+    private static MusicPlayerService videoService;
+    private MediaSessionCompat.Callback audioCallback;
+
+    public static boolean ownsVideo(VideoPlayer player) {
+        return player != null && videoPlayer == player;
+    }
+
+    public static void attachVideo(MessageObject message, VideoPlayer player) {
+        if (ownsVideo(player) || player.player == null) return;
+        try {
+            Context context = ApplicationLoader.applicationContext;
+            if (context.startService(new Intent(context, MusicPlayerService.class)) == null) return;
+        } catch (Exception e) {
+            FileLog.e(e);
+            return;
+        }
+        if (videoPlayer != null) {
+            videoPlayer.pause();
+            clearVideo();
+        }
+        videoPlayer = player;
+        videoMessage = message;
+    }
+
+    private static MusicPlayerService clearVideo() {
+        MusicPlayerService service = videoService;
+        VideoPlayer player = videoPlayer;
+        videoService = null;
+        videoPlayer = null;
+        videoMessage = null;
+        if (service != null) {
+            if (player.player != null) player.player.removeListener(service);
+            player.handleAudioFocus(false);
+            mediaSession.setCallback(service.audioCallback);
+        }
+        return service;
+    }
+
+    public static void detachVideo(VideoPlayer player) {
+        if (!ownsVideo(player)) return;
+        MusicPlayerService service = clearVideo();
+        if (service != null) {
+            MediaController controller = MediaController.getInstance();
+            if (controller.canStartMusicPlayerService()) {
+                service.createNotification(controller.getPlayingMessageObject(), false);
+            } else {
+                service.stopSelf();
+            }
+        }
+    }
+
+    static void stopVideo() {
+        VideoPlayer player = videoPlayer;
+        if (player != null) {
+            player.pause();
+            detachVideo(player);
+        }
+    }
+
+    static boolean isCurrentCommand(Intent intent) {
+        return intent.getIntExtra(EXTRA_VIDEO_PLAYER, -1) == (videoPlayer == null ? -1 : videoPlayer.playerId);
+    }
+
+    static VideoPlayer getVideoPlayer() {
+        return videoPlayer;
+    }
+
+    private void bindVideo(VideoPlayer player) {
+        videoService = this;
+        player.player.addListener(this);
+        player.handleAudioFocus(true);
+        mediaSession.setCallback(new MediaSessionCompat.Callback() {
+            @Override
+            public void onPlay() {
+                if (ownsVideo(player)) player.play();
+            }
+
+            @Override
+            public void onPause() {
+                if (ownsVideo(player)) player.pause();
+            }
+
+            @Override
+            public void onSeekTo(long pos) {
+                if (ownsVideo(player) && player.isSeekable()) player.seekTo(pos);
+            }
+
+            @Override
+            public void onStop() {
+                if (ownsVideo(player)) stopVideo();
+            }
+        });
+    }
+
+    @Override
+    public void onEvents(Player player, Player.Events events) {
+        if (videoService != this || videoPlayer.player != player) {
+            return;
+        }
+        if (events.containsAny(Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_TIMELINE_CHANGED, Player.EVENT_TRACKS_CHANGED)) {
+            createNotification(videoMessage, false);
+        } else if (events.containsAny(Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,
+                Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAYBACK_SUPPRESSION_REASON_CHANGED)) {
+            mediaSession.setPlaybackState(videoPlaybackState(player).build());
+        }
+    }
 
     private RemoteControlClient remoteControlClient;
     private AudioManager audioManager;
@@ -83,6 +195,11 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
         @Override
         public void onReceive(Context context, Intent intent) {
             if (AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction())) {
+                if (videoPlayer != null) {
+                    MediaController.getInstance().cancelPendingAudioResume();
+                    videoPlayer.pause();
+                    return;
+                }
                 MediaController.getInstance().pauseMessage(MediaController.getInstance().getPlayingMessageObject());
             }
         }
@@ -104,7 +221,7 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
         }
         imageReceiver = new ImageReceiver(null);
         imageReceiver.setDelegate((imageReceiver, set, thumb, memCache) -> {
-            if (set && !TextUtils.isEmpty(loadingFilePath)) {
+            if (videoPlayer == null && set && !TextUtils.isEmpty(loadingFilePath)) {
                 MessageObject messageObject = MediaController.getInstance().getPlayingMessageObject();
                 if (messageObject != null) {
                     createNotification(messageObject, true);
@@ -122,7 +239,7 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
             Drawable placeholder = getResources().getDrawable(R.drawable.nocover_big);
             placeholder.setBounds(0, 0, albumArtPlaceholder.getWidth(), albumArtPlaceholder.getHeight());
             placeholder.draw(new Canvas(albumArtPlaceholder));
-            mediaSession.setCallback(new MediaSessionCompat.Callback() {
+            audioCallback = new MediaSessionCompat.Callback() {
                 @Override
                 public void onPlay() {
                     MediaController.getInstance().playMessage(MediaController.getInstance().getPlayingMessageObject());
@@ -228,7 +345,8 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
                 public void onStop() {
                     //stopSelf();
                 }
-            });
+            };
+            mediaSession.setCallback(audioCallback);
             mediaSession.setActive(true);
             updateRepeatMode();
             updateShuffleMode();
@@ -243,16 +361,23 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         try {
-            if (intent != null && (getPackageName() + ".STOP_PLAYER").equals(intent.getAction())) {
-                MediaController.getInstance().cleanupPlayer(true, true);
-                return START_NOT_STICKY;
-            }
-            MessageObject messageObject = MediaController.getInstance().getPlayingMessageObject();
-            if (messageObject == null) {
-                AndroidUtilities.runOnUIThread(this::stopSelf);
+            MediaController controller = MediaController.getInstance();
+            if (videoPlayer == null && !controller.canStartMusicPlayerService()) {
+                stopSelf(startId);
                 return START_STICKY;
             }
-            if (supportLockScreenControls) {
+            if (intent != null && (getPackageName() + ".STOP_PLAYER").equals(intent.getAction())) {
+                if (isCurrentCommand(intent)) {
+                    if (videoPlayer != null) stopVideo();
+                    else controller.cleanupPlayer(true, true);
+                }
+                return START_NOT_STICKY;
+            }
+            if (videoPlayer != null && videoService != this) {
+                bindVideo(videoPlayer);
+            }
+            MessageObject messageObject = videoPlayer != null ? videoMessage : controller.getPlayingMessageObject();
+            if (supportLockScreenControls && videoPlayer == null) {
                 ComponentName remoteComponentName = new ComponentName(getApplicationContext(), MusicPlayerReceiver.class.getName());
                 try {
                     if (remoteControlClient == null) {
@@ -272,6 +397,9 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
             createNotification(messageObject, false);
         } catch (Exception e) {
             e.printStackTrace();
+            if (videoService == this) {
+                stopSelf(startId);
+            }
         }
         return START_STICKY;
     }
@@ -355,11 +483,18 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
 
     @SuppressLint("NewApi")
     private void createNotification(MessageObject messageObject, boolean forBitmap) {
-        String contentTitle = messageObject.getMusicTitle();
-        String contentText = messageObject.getMusicAuthor();
-        AudioInfo audioInfo = MediaController.getInstance().getAudioInfo();
+        Player player = videoPlayer != null ? videoPlayer.player : null;
+        if (player == null && !MediaController.getInstance().canStartMusicPlayerService()) {
+            return;
+        }
+        String contentTitle = player != null ? LocaleController.getString(R.string.AttachVideo) : messageObject.getMusicTitle();
+        String contentText = player != null ? null : messageObject.getMusicAuthor();
+        AudioInfo audioInfo = player != null ? null : MediaController.getInstance().getAudioInfo();
         Intent intent = new Intent(ApplicationLoader.applicationContext, LaunchActivity.class);
-        if (messageObject.isMusic()) {
+        if (player != null) {
+            intent.setAction(Intent.ACTION_MAIN);
+            loadingFilePath = null;
+        } else if (messageObject.isMusic()) {
             intent.setAction("com.tmessages.openplayer");
             intent.addCategory(Intent.CATEGORY_LAUNCHER);
         } else if (messageObject.isVoice() || messageObject.isRoundVideo()) {
@@ -386,7 +521,10 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
         Notification notification;
         Bitmap albumArt = null;
         Bitmap fullAlbumArt = null;
-        long duration = (long) (messageObject.getDuration() * 1000);
+        long duration = player != null ? player.getDuration() : (long) (messageObject.getDuration() * 1000);
+        if (duration == C.TIME_UNSET) {
+            duration = -1;
+        }
         if (messageObject.isMusic()) {
             String artworkUrl = messageObject.getArtworkUrl(true);
             String artworkUrlBig = messageObject.getArtworkUrl(false);
@@ -435,12 +573,13 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
             }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            boolean isPlaying = !MediaController.getInstance().isMessagePaused();
+            boolean isPlaying = player != null ? player.getPlayWhenReady() : !MediaController.getInstance().isMessagePaused();
+            int playerId = videoPlayer != null ? videoPlayer.playerId : -1;
 
             PendingIntent pendingPrev = PendingIntent.getBroadcast(getApplicationContext(), 0, new Intent(NOTIFY_PREVIOUS).setComponent(new ComponentName(this, MusicPlayerReceiver.class)), fixIntentFlags(PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_CANCEL_CURRENT));
             //PendingIntent pendingStop = PendingIntent.getBroadcast(getApplicationContext(), 0, new Intent(NOTIFY_CLOSE).setComponent(new ComponentName(this, MusicPlayerReceiver.class)), PendingIntent.FLAG_CANCEL_CURRENT);
-            PendingIntent pendingStop = PendingIntent.getService(getApplicationContext(), 0, new Intent(this, getClass()).setAction(getPackageName() + ".STOP_PLAYER"), fixIntentFlags(PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_CANCEL_CURRENT));
-            PendingIntent pendingPlaypause = PendingIntent.getBroadcast(getApplicationContext(), 0, new Intent(isPlaying ? NOTIFY_PAUSE : NOTIFY_PLAY).setComponent(new ComponentName(this, MusicPlayerReceiver.class)), fixIntentFlags(PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_CANCEL_CURRENT));
+            PendingIntent pendingStop = PendingIntent.getService(getApplicationContext(), 0, new Intent(this, getClass()).setAction(getPackageName() + ".STOP_PLAYER").putExtra(EXTRA_VIDEO_PLAYER, playerId), fixIntentFlags(PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_CANCEL_CURRENT));
+            PendingIntent pendingPlaypause = PendingIntent.getBroadcast(getApplicationContext(), 0, new Intent(isPlaying ? NOTIFY_PAUSE : NOTIFY_PLAY).setComponent(new ComponentName(this, MusicPlayerReceiver.class)).putExtra(EXTRA_VIDEO_PLAYER, playerId), fixIntentFlags(PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_CANCEL_CURRENT));
             PendingIntent pendingNext = PendingIntent.getBroadcast(getApplicationContext(), 0, new Intent(NOTIFY_NEXT).setComponent(new ComponentName(this, MusicPlayerReceiver.class)), fixIntentFlags(PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_CANCEL_CURRENT));
             PendingIntent pendingSeek = PendingIntent.getBroadcast(getApplicationContext(), 0, new Intent(NOTIFY_SEEK).setComponent(new ComponentName(this, MusicPlayerReceiver.class)), fixIntentFlags(PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_CANCEL_CURRENT));
             PendingIntent pendingRepeat = PendingIntent.getBroadcast(getApplicationContext(), 0, new Intent(NOTIFY_REPEAT).setComponent(new ComponentName(this, MusicPlayerReceiver.class)), fixIntentFlags(PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_CANCEL_CURRENT));
@@ -449,7 +588,7 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
             Notification.MediaStyle mediaStyle = new Notification.MediaStyle().setMediaSession((android.media.session.MediaSession.Token) mediaSession.getSessionToken().getToken());
             if (messageObject.isMusic()) {
                 mediaStyle.setShowActionsInCompactView(0, 1, 2, 3, 4);
-            } else if (messageObject.isVoice() || messageObject.isRoundVideo()) {
+            } else if (player != null || messageObject.isVoice() || messageObject.isRoundVideo()) {
                 mediaStyle.setShowActionsInCompactView(0);
             }
             Notification.Builder bldr = new Notification.Builder(this);
@@ -478,7 +617,7 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
             final String previousDescription = LocaleController.getString(R.string.AccDescrPrevious);
 
             playbackState = new PlaybackStateCompat.Builder();
-            if (MediaController.getInstance().isDownloadingCurrentMessage()) {
+            if (player == null && MediaController.getInstance().isDownloadingCurrentMessage()) {
                 playbackState.setState(PlaybackStateCompat.STATE_BUFFERING, 0, 1).setActions(0);
                 if (messageObject.isMusic()) {
                     bldr.addAction(new Notification.Action.Builder(R.drawable.ic_action_previous, previousDescription, pendingPrev).build());
@@ -497,10 +636,14 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
                     playbackState.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(
                             NOTIFY_SHUFFLE, LocaleController.getString(R.string.ShuffleList), shuffleIcon).build());
                 }
-                playbackState.setState(isPlaying ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED,
-                                MediaController.getInstance().getPlayingMessageObject().audioProgressSec * 1000L,
-                                getPlaybackSpeed(isPlaying, messageObject))
-                        .setActions(actions);
+                if (player != null) {
+                    playbackState = videoPlaybackState(player);
+                } else {
+                    playbackState.setState(isPlaying ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED,
+                                    MediaController.getInstance().getPlayingMessageObject().audioProgressSec * 1000L,
+                                    getPlaybackSpeed(isPlaying, messageObject))
+                            .setActions(actions);
+                }
                 if (messageObject.isMusic()) {
                     int repeatIcon;
                     switch (SharedConfig.repeatMode) {
@@ -662,7 +805,11 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
             startForeground(ID_NOTIFICATION, notification);
         }
 
-        if (remoteControlClient != null) {
+        if (remoteControlClient != null && player != null) {
+            remoteControlClient.setPlaybackState(RemoteControlClient.PLAYSTATE_STOPPED);
+            remoteControlClient.editMetadata(true).apply();
+            notificationMessageID = 0;
+        } else if (remoteControlClient != null) {
             int currentID = MediaController.getInstance().getPlayingMessageObject().getId();
             if (notificationMessageID != currentID) {
                 notificationMessageID = currentID;
@@ -684,7 +831,7 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
                 AndroidUtilities.runOnUIThread(new Runnable() {
                     @Override
                     public void run() {
-                        if (remoteControlClient == null || MediaController.getInstance().getPlayingMessageObject() == null) {
+                        if (videoPlayer != null || remoteControlClient == null || MediaController.getInstance().getPlayingMessageObject() == null) {
                             return;
                         }
                         if (MediaController.getInstance().getPlayingMessageObject().audioPlayerDuration == C.TIME_UNSET) {
@@ -719,6 +866,22 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
                 }
             }
         }
+    }
+
+    private static PlaybackStateCompat.Builder videoPlaybackState(Player player) {
+        long actions = PlaybackStateCompat.ACTION_PLAY_PAUSE | PlaybackStateCompat.ACTION_PLAY
+                | PlaybackStateCompat.ACTION_PAUSE | PlaybackStateCompat.ACTION_STOP;
+        if (player.isCurrentMediaItemSeekable() && player.getDuration() > 0) {
+            actions |= PlaybackStateCompat.ACTION_SEEK_TO;
+        }
+        int state = PlaybackStateCompat.STATE_PAUSED;
+        if (player.isPlaying()) {
+            state = PlaybackStateCompat.STATE_PLAYING;
+        } else if (player.getPlayWhenReady() && player.getPlaybackState() == Player.STATE_BUFFERING) {
+            state = PlaybackStateCompat.STATE_BUFFERING;
+        }
+        return new PlaybackStateCompat.Builder().setActions(actions).setState(state, player.getCurrentPosition(),
+                player.isPlaying() ? player.getPlaybackParameters().speed : 0f);
     }
 
     private void updatePlaybackState(long seekTo) {
@@ -770,13 +933,13 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
                     sessionRepeatMode = PlaybackStateCompat.REPEAT_MODE_NONE;
                     break;
             }
-            mediaSession.setRepeatMode(sessionRepeatMode);
+            mediaSession.setRepeatMode(videoPlayer == null ? sessionRepeatMode : PlaybackStateCompat.REPEAT_MODE_NONE);
         }
     }
 
     private void updateShuffleMode() {
         if (mediaSession != null) {
-            mediaSession.setShuffleMode(SharedConfig.shuffleMusic ? PlaybackStateCompat.SHUFFLE_MODE_ALL : PlaybackStateCompat.SHUFFLE_MODE_NONE);
+            mediaSession.setShuffleMode(videoPlayer == null && SharedConfig.shuffleMusic ? PlaybackStateCompat.SHUFFLE_MODE_ALL : PlaybackStateCompat.SHUFFLE_MODE_NONE);
         }
     }
 
@@ -814,6 +977,10 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
     @SuppressLint("NewApi")
     @Override
     public void onDestroy() {
+        if (videoService == this) {
+            if (ApplicationLoader.mainInterfaceStopped) videoPlayer.pause();
+            clearVideo();
+        }
         unregisterReceiver(headsetPlugReceiver);
         super.onDestroy();
         stopForeground(true);
@@ -840,6 +1007,9 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
+        if (videoPlayer != null) {
+            return;
+        }
         if (id == NotificationCenter.messagePlayingPlayStateChanged) {
             MessageObject messageObject = MediaController.getInstance().getPlayingMessageObject();
             if (messageObject != null) {

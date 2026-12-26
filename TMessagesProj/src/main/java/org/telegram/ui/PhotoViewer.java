@@ -182,6 +182,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessageSuggestionParams;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
+import org.telegram.messenger.MusicPlayerService;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SecureDocument;
@@ -5911,6 +5912,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 }
                 if (videoPlayer != null) {
                     videoPlayer.setMute(CastSync.isActive() || muteVideo);
+                    updateVideoService(false);
                 }
                 if (videoItemIcon != null) {
                     videoItemIcon.setCasting(CastSync.isActive(), true);
@@ -10241,6 +10243,22 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         updatePlayerState(playWhenReady, playbackState);
     }
 
+    private void updateVideoService(boolean ended) {
+        if (videoPlayer == null || videoPlayer.player == null) return;
+        boolean ready = videoPlayer.getPlaybackState() == ExoPlayer.STATE_READY;
+        if (ended || currentMessageObject == null || !currentMessageObject.isVideo()
+                || currentMessageObject.isSecretMedia() || currentMessageObject.isLivePhoto() || currentMessageObject.isSponsored()
+                || isEmbedVideo || inPreview || !imagesArrLocals.isEmpty() || currentEditMode != EDIT_MODE_NONE
+                || muteVideo || videoPlayer.isMuted() || CastSync.isActive()) {
+            MusicPlayerService.detachVideo(videoPlayer);
+        } else if (ready && !videoPlayer.player.getCurrentTracks().isTypeSelected(C.TRACK_TYPE_AUDIO)) {
+            videoPlayer.setMute(true);
+            MusicPlayerService.detachVideo(videoPlayer);
+        } else if (ready && videoPlayer.getPlayWhenReady() && !ApplicationLoader.mainInterfaceStopped) {
+            MusicPlayerService.attachVideo(currentMessageObject, videoPlayer);
+        }
+    }
+
     private void updatePlayerState(boolean playWhenReady, int playbackState) {
         if (videoPlayer == null && (photoViewerWebView == null || !photoViewerWebView.isControllable())) {
             return;
@@ -10406,6 +10424,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 }
             }
         }
+        updateVideoService(playbackState == ExoPlayer.STATE_ENDED);
         invalidatePipSession();
         videoPlayerSeekbar.updateTimestamps(currentMessageObject, getVideoDuration());
         updateVideoPlayerTime();
@@ -10624,6 +10643,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     if (videoPlayer != player) {
                         return;
                     }
+                    MusicPlayerService.detachVideo(player);
                     FileLog.e(e);
                     if (!menuItem.isSubItemVisible(gallery_menu_openin)) {
                         return;
@@ -11009,6 +11029,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         usedSurfaceView = false;
         releasePipSession();
         if (videoPlayer != null) {
+            MusicPlayerService.detachVideo(videoPlayer);
             cancelVideoPlayRunnable();
             AndroidUtilities.cancelRunOnUIThread(setLoadingRunnable);
             AndroidUtilities.cancelRunOnUIThread(hideActionBarRunnable);
@@ -18196,6 +18217,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
     public void injectVideoPlayerToMediaController() {
         if (videoPlayer.isPlaying()) {
+            MusicPlayerService.detachVideo(videoPlayer);
             if (playerLooping) {
                 videoPlayer.setLooping(false);
             }
@@ -18916,7 +18938,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     public void onResume() {
         redraw(0); //workaround for camera bug
         if (videoPlayer != null) {
-            videoPlayer.seekTo(videoPlayer.getCurrentPosition() + 1);
+            if (!MusicPlayerService.ownsVideo(videoPlayer) || !videoPlayer.isPlaying()) {
+                videoPlayer.seekTo(videoPlayer.getCurrentPosition() + 1);
+            }
+            updateVideoService(false);
             if (playerLooping) {
                 videoPlayer.setLooping(true);
             }
@@ -18946,8 +18971,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     public void onStop() {
-        // the app went to the background without picture-in-picture: the video must not keep playing there
-        if (AndroidUtilities.isInPictureInPictureMode(parentActivity)) {
+        if (MusicPlayerService.ownsVideo(videoPlayer) || AndroidUtilities.isInPictureInPictureMode(parentActivity)) {
             return;
         }
         // floating windows and split screen: some systems (e.g. MagicOS) stop the window once another one gets focus, though it stays on screen
@@ -23543,6 +23567,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
         if (videoPlayer != null) {
             videoPlayer.setMute(CastSync.isActive() || muteVideo);
+            updateVideoService(false);
         }
         if (videoPlayer != null && CastSync.isActive() && !CastSync.isUpdatePending()) {
             final long castedPosition = CastSync.getPosition();
@@ -23905,8 +23930,13 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
 
         @Override
+        public boolean pausesWhenAppHidden() {
+            return !MusicPlayerService.ownsVideo(videoPlayer);
+        }
+
+        @Override
         public androidx.media3.common.Player getMediaSessionPlayer() {
-            if (isEmbed()) {
+            if (isEmbed() || MusicPlayerService.ownsVideo(videoPlayer)) {
                 return null;
             }
             return videoPlayer != null ? videoPlayer.player : null;
