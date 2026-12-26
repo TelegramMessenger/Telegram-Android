@@ -21,7 +21,7 @@ import java.io.*;
 import java.net.*;
 
 public class PolygramAdminActivity extends Activity {
-    static final String BASE = "https://polygramm19.davidfreudin.workers.dev";
+    static final String BASE = "https://wieqpolygram.davidfreudin.workers.dev";
     static final String KEY  = "190679";
     final int ACCENT = 0xFF3390EC, BG = 0xFFEFEFF4;
     LinearLayout list; TextView status;
