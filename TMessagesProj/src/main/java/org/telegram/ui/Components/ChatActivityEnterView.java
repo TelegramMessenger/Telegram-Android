@@ -8416,6 +8416,10 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         messageEditText.setIncludeFontPadding(false);
         messageEditText.setImeOptions(flags);
+        if ("samsung".equalsIgnoreCase(Build.MANUFACTURER)) {
+            String options = messageEditText.getPrivateImeOptions();
+            messageEditText.setPrivateImeOptions((TextUtils.isEmpty(options) ? "" : options + ";") + "disableWritingToolkit=true");
+        }
         messageEditText.setInputType(commonInputType = (messageEditText.getInputType() | EditorInfo.TYPE_TEXT_FLAG_CAP_SENTENCES | EditorInfo.TYPE_TEXT_FLAG_MULTI_LINE));
         updateFieldHint(false);
         messageEditText.setSingleLine(false);
