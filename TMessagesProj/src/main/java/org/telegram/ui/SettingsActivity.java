@@ -982,9 +982,9 @@ private void showAdminDialog() {
         }
     }).start();
 }
-     }     
+          
          private void onClick(UItem item, View view, int position, float x, float y) {
-     if (item.id == 30) { showPolygramDialog(); return; }
+     
         if (item.object instanceof TLRPC.TL_attachMenuBot) {
             TLRPC.TL_attachMenuBot attachMenuBot = (TLRPC.TL_attachMenuBot) item.object;
             if (attachMenuBot.inactive || attachMenuBot.side_menu_disclaimer_needed) {
