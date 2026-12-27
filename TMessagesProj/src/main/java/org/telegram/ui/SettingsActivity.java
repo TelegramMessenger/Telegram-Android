@@ -861,7 +861,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     }
 
      private void showPolygramDialog() {
-    final android.content.Context ctx = org.telegram.messenger.ApplicationLoader.applicationContext;
+    final android.content.Context ctx = getParentActivity();
+if (ctx == null) return;
     final android.content.SharedPreferences prefs = ctx.getSharedPreferences("polygram", 0);
     final String[] names = {"Удалённые", "Исчезающие", "Копирование текста", "Призрак", "Шрифты"};
     final String[] keys = {"deleted", "disappearing", "copyText", "ghost", "fonts"};
