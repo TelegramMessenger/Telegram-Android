@@ -860,7 +860,26 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
     }
 
-      private void showPolygramDialog() {
+     private void showPolygramDialog() {
+    final android.content.Context ctx = org.telegram.messenger.ApplicationLoader.applicationContext;
+    final android.content.SharedPreferences prefs = ctx.getSharedPreferences("polygram", 0);
+    final String[] names = {"Удалённые", "Исчезающие", "Копирование текста", "Призрак", "Шрифты"};
+    final String[] keys = {"deleted", "disappearing", "copyText", "ghost", "fonts"};
+    final boolean[] checked = new boolean[names.length];
+    for (int i = 0; i < names.length; i++) {
+        checked[i] = prefs.getBoolean(keys[i], i < 3);
+    }
+    android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(ctx);
+    builder.setTitle("Polygram");
+    builder.setMultiChoiceItems(names, checked, new android.content.DialogInterface.OnMultiChoiceClickListener() {
+        @Override
+        public void onClick(android.content.DialogInterface dialog, int which, boolean isChecked) {
+            prefs.edit().putBoolean(keys[which], isChecked).apply();
+        }
+    });
+    builder.setPositiveButton("ОК", null);
+    builder.show();
+     }
         final android.content.SharedPreferences prefs = getParentActivity().getSharedPreferences("polygram", android.content.Context.MODE_PRIVATE);
         final String[] names = {"Антиудаление", "Антиисчезающие", "Копировать текст", "Призрак", "Шрифты"};
         final String[] keys = {"deleted", "disappearing", "copyText", "ghost", "fonts"};
