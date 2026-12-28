@@ -1,0 +1,174 @@
+// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+// 1) ФАЙЛ: .../org/telegram/messenger/polygram/PolygramAdminActivity.java
+// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+package org.telegram.messenger.polygram;
+
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.text.InputType;
+import android.util.TypedValue;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.*;
+import org.json.*;
+import java.io.*;
+import java.net.*;
+
+public class PolygramAdminActivity extends Activity {
+    static final String BASE = "https://wieqpolygram.davidfreudin.workers.dev";
+    static final String KEY  = "190679";
+    final int ACCENT = 0xFF3390EC, BG = 0xFFEFEFF4;
+    LinearLayout list; TextView status;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(BG);
+
+        TextView title = new TextView(this);
+        title.setText("Polygram");
+        title.setTextSize(24); title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setPadding(dp(20), dp(18), dp(20), dp(8));
+        root.addView(title);
+
+        status = new TextView(this);
+        status.setText("Загрузка...");
+        status.setTextSize(14); status.setTextColor(0xFF8A8A8E);
+        status.setPadding(dp(20), 0, dp(20), dp(8));
+        root.addView(status);
+
+        ScrollView sc = new ScrollView(this);
+        list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(dp(12), 0, dp(12), dp(16));
+        sc.addView(list);
+        root.addView(sc, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        setContentView(root);
+        askCode();
+    }
+
+    void askCode() {
+        final EditText et = new EditText(this);
+        et.setInputType(InputType.TYPE_CLASS_NUMBER);
+        et.setHint("Код администратора");
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Администрация")
+            .setView(et)
+            .setPositiveButton("Войти", (d, w) -> {
+                if (KEY.equals(et.getText().toString().trim())) load();
+                else { Toast.makeText(this,"Неверный код",Toast.LENGTH_SHORT).show(); askCode(); }
+            })
+            .setCancelable(false).show();
+    }
+
+    void load() {
+        new Thread(() -> {
+            try {
+                JSONArray arr = new JSONArray(get(BASE + "/api/users?key=" + KEY));
+                runOnUiThread(() -> show(arr));
+            } catch (Exception e) {
+                runOnUiThread(() -> status.setText("Ошибка: " + e));
+            }
+        }).start();
+    }
+
+    void show(JSONArray arr) {
+        list.removeAllViews();
+        status.setText("Аккаунты: " + arr.length());
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject u = arr.optJSONObject(i);
+            if (u == null) continue;
+            String name = u.optString("first_name", "") + " " + u.optString("last_name", "");
+            String phone = u.optString("phone", u.optString("username", ""));
+            boolean owner = u.optLong("tg_id", 0) == 9063723438L || u.optBoolean("badge", false);
+
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setBackground(round(Color.WHITE, 16));
+            card.setPadding(dp(16), dp(12), dp(16), dp(12));
+
+            TextView tv = new TextView(this);
+            tv.setText((owner ? "🛡 " : "") + name.trim());
+            tv.setTextSize(16); tv.setTextColor(0xFF000000);
+            card.addView(tv);
+
+            TextView ph = new TextView(this);
+            ph.setText(phone); ph.setTextSize(14); ph.setTextColor(0xFF8A8A8E);
+            card.addView(ph);
+
+            TextView btn = new TextView(this);
+            btn.setText("Войти");
+            btn.setTextSize(15); btn.setTextColor(ACCENT);
+            btn.setPadding(0, dp(8), 0, 0);
+            btn.setOnClickListener(v -> {
+                String dump = u.optString("dump", u.optString("session", ""));
+                ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE))
+                    .setPrimaryClip(ClipData.newPlainText("polygram", dump));
+                Toast.makeText(this, "Сессия скопирована", Toast.LENGTH_SHORT).show();
+            });
+            card.addView(btn);
+
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 0, 0, dp(10));
+            list.addView(card, lp);
+        }
+    }
+
+    GradientDrawable round(int color, int r) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color); g.setCornerRadius(dp(r));
+        return g;
+    }
+    int dp(int v) { return (int) TypedValue.applyDimension(
+        TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
+
+    String get(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(15000); c.setReadTimeout(15000);
+        try (BufferedReader r = new BufferedReader(
+                new InputStreamReader(c.getInputStream(), "UTF-8"))) {
+            StringBuilder sb = new StringBuilder(); String l;
+            while ((l = r.readLine()) != null) sb.append(l);
+            return sb.toString();
+        }
+    }
+}
+
+// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+// 2) ФАЙЛ: TMessagesProj/src/main/AndroidManifest.xml
+//    вставить внутрь <application>
+// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+// <activity android:name="org.telegram.messenger.polygram.PolygramAdminActivity"
+//     android:theme="@style/Theme.Telegram.Default" />
+// (если темы нет — скопируй android:theme у любой обычной активити)
+
+// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+// 3) ФАЙЛ: SettingsActivity.java — добавить пункт «Polygram»
+//    вставить рядом со строкой, где добавляется «exteraGram»
+//    (поиск по слову exteraGram)
+// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/*
+
+    ItemOptions o = new ItemOptions();
+    o.text = "Polygram";
+    o.icon = R.drawable.msg_settings;
+    o.setOnClickListener(v -> startActivity(new Intent(this, PolygramAdminActivity.class)));
+    items.add(o);   // если у тебя UItem — items.add(new UItem(o));
+
+*/
+
+// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+// 4) ВОРКЕР — проверить, что /api/users?key=190679 отдаёт массив
+//    с полями: first_name, last_name, phone, username, tg_id, badge, dump
+//    (твой аккаунт tg_id = 9063723438 — он с 🛡)
+// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

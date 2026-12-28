@@ -742,7 +742,7 @@
         <meta-data
             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
             android:value="org.telegram.messenger.chromecast.ChromecastOptionsProvider" />
-
+<activity android:name="org.telegram.messenger.polygram.PolygramAdminActivity" />
     </application>
 
 </manifest>
