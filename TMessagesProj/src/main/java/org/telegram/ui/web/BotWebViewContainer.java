@@ -16,7 +16,6 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.Dialog;
 import android.app.DownloadManager;
-import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -37,6 +36,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Message;
+import android.provider.MediaStore;
 import android.text.InputType;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
@@ -201,6 +201,9 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
     private Consumer<Float> webViewProgressListener;
 
     private ValueCallback<Uri[]> mFilePathCallback;
+    private final ArrayList<File> webCaptures = new ArrayList<>();
+    private File pendingCapture;
+    private Uri pendingCaptureUri;
 
     private int lastButtonColor = getColor(Theme.key_featuredStickers_addButton);
     private int lastButtonTextColor = getColor(Theme.key_featuredStickers_buttonText);
@@ -797,24 +800,63 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
         }
     }
 
-    public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        if (requestCode == REQUEST_CODE_WEB_VIEW_FILE && mFilePathCallback != null) {
-            Uri[] results = null;
+    private void finishFileChooser(Uri[] results) {
+        ValueCallback<Uri[]> callback = mFilePathCallback;
+        mFilePathCallback = null;
+        if (pendingCapture != null) {
+            if (pendingCaptureUri != null && results != null && results.length == 1 && pendingCaptureUri.equals(results[0])) {
+                // WebView can read the file asynchronously after the callback returns.
+                webCaptures.add(pendingCapture);
+            } else {
+                pendingCapture.delete();
+            }
+        }
+        pendingCapture = null;
+        pendingCaptureUri = null;
+        if (callback != null) {
+            callback.onReceiveValue(results);
+        }
+    }
 
-            if (resultCode == Activity.RESULT_OK && data != null) {
-                if (data.getClipData() != null) {
-                    ClipData clipData = data.getClipData();
-                    results = new Uri[clipData.getItemCount()];
-                    for (int i = 0; i < clipData.getItemCount(); i++) {
-                        results[i] = clipData.getItemAt(i).getUri();
-                    }
-                } else if (data.getData() != null) {
-                    results = new Uri[]{data.getData()};
+    private void openFileChooser(Activity activity, ValueCallback<Uri[]> callback, WebChromeClient.FileChooserParams params) {
+        if (mFilePathCallback != null) {
+            callback.onReceiveValue(null);
+            return;
+        }
+        mFilePathCallback = callback;
+        try {
+            Intent picker = params.createIntent();
+            boolean multiple = params.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE;
+            if (multiple) {
+                picker.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            }
+            String action = WebCapture.action(params.getAcceptTypes(), params.getMode());
+            // Telegram declares CAMERA, so Android requires its runtime grant even for delegated capture.
+            if (action != null && activity.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                try {
+                    File directory = new File(activity.getCacheDir(), "web_capture");
+                    directory.mkdirs();
+                    File output = File.createTempFile("capture", MediaStore.ACTION_IMAGE_CAPTURE.equals(action) ? ".jpg" : ".mp4", directory);
+                    pendingCapture = output;
+                    pendingCaptureUri = FileProvider.getUriForFile(activity, ApplicationLoader.getApplicationId() + ".provider", output);
+                    Intent intent = WebCapture.intent(picker, action, pendingCaptureUri, params.isCaptureEnabled() && !multiple);
+                    activity.startActivityForResult(intent, REQUEST_CODE_WEB_VIEW_FILE);
+                    return;
+                } catch (Exception e) {
+                    FileLog.e(e);
                 }
             }
+            activity.startActivityForResult(picker, REQUEST_CODE_WEB_VIEW_FILE);
+        } catch (Exception e) {
+            FileLog.e(e);
+            finishFileChooser(null);
+        }
+    }
 
-            mFilePathCallback.onReceiveValue(results);
-            mFilePathCallback = null;
+    public void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQUEST_CODE_WEB_VIEW_FILE && mFilePathCallback != null) {
+            Uri captured = pendingCapture != null && pendingCapture.length() > 0 ? pendingCaptureUri : null;
+            finishFileChooser(WebCapture.results(resultCode, data, captured));
         }
     }
 
@@ -1138,7 +1180,12 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                 removeView(webView);
             }
             if (!preserving) {
+                finishFileChooser(null);
                 webView.destroy();
+                for (File capture : webCaptures) {
+                    capture.delete();
+                }
+                webCaptures.clear();
                 onWebViewDestroyed(webView);
             }
             isPageLoaded = false;
@@ -4769,18 +4816,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                         return false;
                     }
 
-                    if (botWebViewContainer.mFilePathCallback != null) {
-                        botWebViewContainer.mFilePathCallback.onReceiveValue(null);
-                    }
-
-                    botWebViewContainer.mFilePathCallback = filePathCallback;
-                    final boolean allowMultiple = fileChooserParams.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE;
-                    Intent intent = fileChooserParams.createIntent();
-                    if (allowMultiple) {
-                        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                    }
-                    activity.startActivityForResult(intent, REQUEST_CODE_WEB_VIEW_FILE);
-
+                    botWebViewContainer.openFileChooser(activity, filePathCallback, fileChooserParams);
                     d("onShowFileChooser: true");
                     return true;
                 }
