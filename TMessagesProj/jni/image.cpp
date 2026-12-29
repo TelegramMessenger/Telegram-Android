@@ -14,6 +14,9 @@
 #include <tgnet/FileLog.h>
 #include <vector>
 #include <algorithm>
+#include <array>
+#include <memory>
+#include <new>
 #include "c_utils.h"
 
 extern "C" {
@@ -611,262 +614,104 @@ JNIEXPORT void Java_org_telegram_messenger_Utilities_calcCDT(JNIEnv *env, jclass
     }
 }
 
-#define SQUARE(i) ((i)*(i))
-
-inline static void zeroClearInt(int *p, size_t count) {
-    memset(p, 0, sizeof(int) * count);
-}
-
 JNIEXPORT void Java_org_telegram_messenger_Utilities_stackBlurBitmap(JNIEnv *env, jclass clazz, jobject bitmap, jint radius) {
-    if (radius < 1) {
+    // 2900 is the largest radius for which 255 * (radius + 1)^2 fits in an int.
+    if (radius < 1 || radius > 2900) {
         return;
     }
 
     AndroidBitmapInfo info;
-    if (AndroidBitmap_getInfo(env, bitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS) {
+    if (AndroidBitmap_getInfo(env, bitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS ||
+        info.format != ANDROID_BITMAP_FORMAT_RGBA_8888 || !info.width || !info.height ||
+        info.width > info.stride / 4 || info.height > PTRDIFF_MAX / info.stride) {
         return;
     }
-    if (info.format != ANDROID_BITMAP_FORMAT_RGBA_8888) {
+
+    using Pixel = std::array<uint8_t, 4>;
+    const size_t span = radius + 1;
+    const int divisor = (radius + 1) * (radius + 1);
+    const size_t length = std::max(info.width, info.height);
+    if (length > PTRDIFF_MAX / sizeof(Pixel) - 2 * span) {
+        return;
+    }
+    std::unique_ptr<Pixel[]> line(new (std::nothrow) Pixel[length + 2 * span]);
+    if (!line) {
         return;
     }
 
-    int w = info.width;
-    int h = info.height;
-    int stride = info.stride;
+    // Bound the lookup table to 256 KiB. Large radii use exact division instead.
+    std::unique_ptr<uint8_t[]> table;
+    if (divisor <= 1024) {
+        table.reset(new (std::nothrow) uint8_t[256 * divisor]);
+        if (table) {
+            for (int value = 0; value < 256; ++value) {
+                memset(table.get() + value * divisor, value, divisor);
+            }
+        }
+    }
 
-    unsigned char *pixels = nullptr;
-    AndroidBitmap_lockPixels(env, bitmap, (void **) &pixels);
-    if (!pixels) {
+    void *buffer = nullptr;
+    if (AndroidBitmap_lockPixels(env, bitmap, &buffer) != ANDROID_BITMAP_RESULT_SUCCESS) {
         return;
     }
-    // Constants
-    //const int radius = (int)inradius; // Transform unsigned into signed for further operations
-    const int wm = w - 1;
-    const int hm = h - 1;
-    const int wh = w * h;
-    const int div = radius + radius + 1;
-    const int r1 = radius + 1;
-    const int divsum = SQUARE((div + 1) >> 1);
-
-    // Small buffers
-    int stack[div * 4];
-    zeroClearInt(stack, div * 4);
-
-    int vmin[MAX(w, h)];
-    zeroClearInt(vmin, MAX(w, h));
-
-    // Large buffers
-    int *r = new int[wh];
-    int *g = new int[wh];
-    int *b = new int[wh];
-    int *a = new int[wh];
-    zeroClearInt(r, wh);
-    zeroClearInt(g, wh);
-    zeroClearInt(b, wh);
-    zeroClearInt(a, wh);
-
-    const size_t dvcount = 256 * divsum;
-    int *dv = new int[dvcount];
-    int i;
-    for (i = 0; (size_t) i < dvcount; i++) {
-        dv[i] = (i / divsum);
+    if (!buffer) {
+        AndroidBitmap_unlockPixels(env, bitmap);
+        return;
     }
-
-    // Variables
-    int x, y;
-    int *sir;
-    int routsum, goutsum, boutsum, aoutsum;
-    int rinsum, ginsum, binsum, ainsum;
-    int rsum, gsum, bsum, asum, p, yp;
-    int stackpointer;
-    int stackstart;
-    int rbs;
-
-    int yw = 0, yi = 0;
-    for (y = 0; y < h; y++) {
-        ainsum = aoutsum = asum = rinsum = ginsum = binsum = routsum = goutsum = boutsum = rsum = gsum = bsum = 0;
-
-        for (i = -radius; i <= radius; i++) {
-            sir = &stack[(i + radius) * 4];
-            int offset = (y * stride + (MIN(wm, MAX(i, 0))) * 4);
-            sir[0] = pixels[offset];
-            sir[1] = pixels[offset + 1];
-            sir[2] = pixels[offset + 2];
-            sir[3] = pixels[offset + 3];
-
-            rbs = r1 - abs(i);
-            rsum += sir[0] * rbs;
-            gsum += sir[1] * rbs;
-            bsum += sir[2] * rbs;
-            asum += sir[3] * rbs;
-            if (i > 0) {
-                rinsum += sir[0];
-                ginsum += sir[1];
-                binsum += sir[2];
-                ainsum += sir[3];
+    auto *pixels = static_cast<uint8_t *>(buffer);
+    auto pass = [&](size_t count, size_t n, size_t next, size_t step,
+                    const Pixel *topEdge, auto normalize) {
+        Pixel *row = line.get() + span;
+        for (size_t j = 0; j < count; ++j) {
+            uint8_t *start = pixels + j * next;
+            // Keep one line of source pixels before overwriting it, extending both edges.
+            if (step == 4) {
+                memcpy(row, start, n * 4);
             } else {
-                routsum += sir[0];
-                goutsum += sir[1];
-                boutsum += sir[2];
-                aoutsum += sir[3];
+                for (size_t i = 0; i < n; ++i) {
+                    memcpy(row[i].data(), start + i * step, 4);
+                }
             }
-        }
-        stackpointer = radius;
+            const Pixel &edge = topEdge ? *topEdge : row[0];
+            std::fill_n(line.get(), span, edge);
+            std::fill_n(row + n, span, row[n - 1]);
 
-        for (x = 0; x < w; x++) {
-            r[yi] = dv[rsum];
-            g[yi] = dv[gsum];
-            b[yi] = dv[bsum];
-            a[yi] = dv[asum];
-
-            rsum -= routsum;
-            gsum -= goutsum;
-            bsum -= boutsum;
-            asum -= aoutsum;
-
-            stackstart = stackpointer - radius + div;
-            sir = &stack[(stackstart % div) * 4];
-
-            routsum -= sir[0];
-            goutsum -= sir[1];
-            boutsum -= sir[2];
-            aoutsum -= sir[3];
-
-            if (y == 0) {
-                vmin[x] = MIN(x + radius + 1, wm);
+            // Initialize the first weighted sum and the change to the next pixel.
+            int sum[4] = {}, delta[4] = {};
+            for (size_t i = 0; i < span; ++i) {
+                const int weight = span - i;
+                for (int c = 0; c < 4; ++c) {
+                    sum[c] += row[i][c] * weight + edge[c] * (weight - 1);
+                    delta[c] += row[i + 1][c] - line[i + 1][c];
+                }
             }
 
-            int offset = (y * stride + vmin[x] * 4);
-            sir[0] = pixels[offset];
-            sir[1] = pixels[offset + 1];
-            sir[2] = pixels[offset + 2];
-            sir[3] = pixels[offset + 3];
-            rinsum += sir[0];
-            ginsum += sir[1];
-            binsum += sir[2];
-            ainsum += sir[3];
-
-            rsum += rinsum;
-            gsum += ginsum;
-            bsum += binsum;
-            asum += ainsum;
-
-            stackpointer = (stackpointer + 1) % div;
-            sir = &stack[(stackpointer % div) * 4];
-
-            routsum += sir[0];
-            goutsum += sir[1];
-            boutsum += sir[2];
-            aoutsum += sir[3];
-
-            rinsum -= sir[0];
-            ginsum -= sir[1];
-            binsum -= sir[2];
-            ainsum -= sir[3];
-
-            yi++;
+            // The second difference of the triangular kernel has just three taps.
+            // Normalize after each pass to preserve the original integer rounding.
+            for (size_t i = 0; i < n; ++i) {
+                for (int c = 0; c < 4; ++c) {
+                    start[i * step + c] = normalize(sum[c]);
+                    if (i + 1 < n) {
+                        sum[c] += delta[c];
+                        delta[c] += line[i + 1][c] + row[i + span + 1][c] - 2 * row[i + 1][c];
+                    }
+                }
+            }
         }
-        yw += w;
+    };
+    auto blur = [&](auto normalize) {
+        pass(info.height, info.width, info.stride, 4, nullptr, normalize);
+        // Preserve the original MAX(0, yp) + x expansion: rows above the image
+        // sampled index zero for every column, before any vertical writes.
+        Pixel topLeft;
+        memcpy(topLeft.data(), pixels, 4);
+        pass(info.width, info.height, 4, info.stride, &topLeft, normalize);
+    };
+    if (table) {
+        blur([lookup = table.get()](int sum) { return lookup[sum]; });
+    } else {
+        blur([divisor](int sum) { return static_cast<uint8_t>(sum / divisor); });
     }
-
-    for (x = 0; x < w; x++) {
-        ainsum = aoutsum = asum = rinsum = ginsum = binsum = routsum = goutsum = boutsum = rsum = gsum = bsum = 0;
-        yp = -radius * w;
-        for (i = -radius; i <= radius; i++) {
-            yi = MAX(0, yp) + x;
-
-            sir = &stack[(i + radius) * 4];
-
-            sir[0] = r[yi];
-            sir[1] = g[yi];
-            sir[2] = b[yi];
-            sir[3] = a[yi];
-
-            rbs = r1 - abs(i);
-
-            rsum += r[yi] * rbs;
-            gsum += g[yi] * rbs;
-            bsum += b[yi] * rbs;
-            asum += a[yi] * rbs;
-
-            if (i > 0) {
-                rinsum += sir[0];
-                ginsum += sir[1];
-                binsum += sir[2];
-                ainsum += sir[3];
-            } else {
-                routsum += sir[0];
-                goutsum += sir[1];
-                boutsum += sir[2];
-                aoutsum += sir[3];
-            }
-
-            if (i < hm) {
-                yp += w;
-            }
-        }
-        stackpointer = radius;
-        for (y = 0; y < h; y++) {
-            int offset = stride * y + x * 4;
-            pixels[offset] = dv[rsum];
-            pixels[offset + 1] = dv[gsum];
-            pixels[offset + 2] = dv[bsum];
-            pixels[offset + 3] = dv[asum];
-            rsum -= routsum;
-            gsum -= goutsum;
-            bsum -= boutsum;
-            asum -= aoutsum;
-
-            stackstart = stackpointer - radius + div;
-            sir = &stack[(stackstart % div) * 4];
-
-            routsum -= sir[0];
-            goutsum -= sir[1];
-            boutsum -= sir[2];
-            aoutsum -= sir[3];
-
-            if (x == 0) {
-                vmin[y] = (MIN(y + r1, hm)) * w;
-            }
-            p = x + vmin[y];
-
-            sir[0] = r[p];
-            sir[1] = g[p];
-            sir[2] = b[p];
-            sir[3] = a[p];
-
-            rinsum += sir[0];
-            ginsum += sir[1];
-            binsum += sir[2];
-            ainsum += sir[3];
-
-            rsum += rinsum;
-            gsum += ginsum;
-            bsum += binsum;
-            asum += ainsum;
-
-            stackpointer = (stackpointer + 1) % div;
-            sir = &stack[stackpointer * 4];
-
-            routsum += sir[0];
-            goutsum += sir[1];
-            boutsum += sir[2];
-            aoutsum += sir[3];
-
-            rinsum -= sir[0];
-            ginsum -= sir[1];
-            binsum -= sir[2];
-            ainsum -= sir[3];
-
-            yi += w;
-        }
-    }
-
-    delete[] r;
-    delete[] g;
-    delete[] b;
-    delete[] a;
-    delete[] dv;
     AndroidBitmap_unlockPixels(env, bitmap);
 }
 
