@@ -523,6 +523,12 @@
             android:foregroundServiceType="dataSync"
         />
         <service
+            android:name="org.telegram.messenger.lan.LanServerService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+        />
+        <service
             android:name=".NotificationRepeat"
             android:exported="false"
             android:foregroundServiceType="dataSync"
