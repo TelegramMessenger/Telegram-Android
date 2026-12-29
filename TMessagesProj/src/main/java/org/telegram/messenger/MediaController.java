@@ -3680,7 +3680,22 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         } catch (Exception ignore) {}
     }
 
-    private void setBluetoothScoOn(boolean scoOn) {
+    public @Nullable Runnable requestRoundVideoBluetoothSco() {
+        if (!SharedConfig.recordViaSco || callInProgress || VoIPService.getSharedInstance() != null
+                || !setBluetoothScoOn(true)) {
+            return null;
+        }
+        // Balance our request even if recording ends before SCO finishes connecting.
+        return () -> {
+            try {
+                ApplicationLoader.applicationContext.getSystemService(AudioManager.class).stopBluetoothSco();
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        };
+    }
+
+    private boolean setBluetoothScoOn(boolean scoOn) {
         AudioManager am = (AudioManager) ApplicationLoader.applicationContext.getSystemService(Context.AUDIO_SERVICE);
         if (SharedConfig.recordViaSco && !PermissionRequest.hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) {
             SharedConfig.recordViaSco = false;
@@ -3692,8 +3707,10 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 if (btAdapter != null && btAdapter.getProfileConnectionState(BluetoothProfile.HEADSET) == BluetoothAdapter.STATE_CONNECTED || !scoOn) {
                     if (scoOn && !am.isBluetoothScoOn()) {
                         am.startBluetoothSco();
+                        return true;
                     } else if (!scoOn && am.isBluetoothScoOn()) {
                         am.stopBluetoothSco();
+                        return true;
                     }
                 }
             } catch (SecurityException ignored) {
@@ -3701,6 +3718,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 FileLog.e(e);
             }
         }
+        return false;
     }
 
     public boolean playMessage(final MessageObject messageObject) {
