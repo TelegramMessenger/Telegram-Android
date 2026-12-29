@@ -1381,10 +1381,11 @@ public class EditTextBoldCursor extends EditTextEffects {
         super.onInitializeAccessibilityNodeInfo(info);
         info.setClassName("android.widget.EditText");
         if (hintLayout != null) {
+            final AccessibilityNodeInfoCompat infoCompat = AccessibilityNodeInfoCompat.wrap(info);
+            infoCompat.setHintText(hintLayout.getText());
             if (getText().length() <= 0) {
                 info.setText(hintLayout.getText());
-            } else {
-                AccessibilityNodeInfoCompat.wrap(info).setHintText(hintLayout.getText());
+                infoCompat.setShowingHintText(true);
             }
         }
     }
