@@ -91,6 +91,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
 
     private RoundVideoSession session;
     private Runnable releaseBluetoothSco;
+    private boolean restartBluetoothSco;
     private RoundVideoSession.OutputResolution activeOutputResolution;
     private RoundVideoSession.StateInfo stateInfo;
     private RoundVideoSession.CameraCapabilities capabilities;
@@ -385,6 +386,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         pendingSend = null;
         finishRequested = false;
         startedNotificationSent = false;
+        restartBluetoothSco = false;
         stopNotificationSent = false;
         lastVisibleDurationMs = 0L;
         progressView.setProgress(0f);
@@ -715,8 +717,10 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
 
     private void updateBluetoothSco(RoundVideoSession.State state) {
         if (state == RoundVideoSession.State.STARTING) {
-            releaseBluetoothSco = MediaController.getInstance().requestRoundVideoBluetoothSco();
+            releaseBluetoothSco = MediaController.getInstance().requestRoundVideoBluetoothSco(restartBluetoothSco);
+            restartBluetoothSco = false;
         } else if (state != RoundVideoSession.State.RECORDING && releaseBluetoothSco != null) {
+            restartBluetoothSco = state == RoundVideoSession.State.PAUSING;
             releaseBluetoothSco.run();
             releaseBluetoothSco = null;
         }

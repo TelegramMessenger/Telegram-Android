@@ -1509,6 +1509,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     @Override
                     public void onCallStateChanged(final int state, String incomingNumber) {
                         AndroidUtilities.runOnUIThread(() -> {
+                            if (state == TelephonyManager.CALL_STATE_RINGING || state == TelephonyManager.CALL_STATE_OFFHOOK) {
+                                releaseRoundVideoBluetoothSco();
+                            }
                             if (state == TelephonyManager.CALL_STATE_RINGING) {
                                 if (isPlayingMessage(playingMessageObject) && !isMessagePaused()) {
                                     pauseMessage(playingMessageObject);
@@ -3680,22 +3683,41 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         } catch (Exception ignore) {}
     }
 
-    public @Nullable Runnable requestRoundVideoBluetoothSco() {
-        if (!SharedConfig.recordViaSco || callInProgress || VoIPService.getSharedInstance() != null
-                || !setBluetoothScoOn(true)) {
+    private static Runnable roundVideoScoRelease;
+
+    public @Nullable Runnable requestRoundVideoBluetoothSco(boolean restarting) {
+        if (roundVideoScoRelease != null || !SharedConfig.recordViaSco || callInProgress
+                || VoIPService.getSharedInstance() != null || !setBluetoothScoOn(true, restarting)) {
             return null;
         }
-        // Balance our request even if recording ends before SCO finishes connecting.
-        return () -> {
-            try {
-                ApplicationLoader.applicationContext.getSystemService(AudioManager.class).stopBluetoothSco();
-            } catch (Exception e) {
-                FileLog.e(e);
+        roundVideoScoRelease = new Runnable() {
+            @Override
+            public void run() {
+                // A call may have taken over the route before the camera shuts down.
+                if (roundVideoScoRelease == this) {
+                    releaseRoundVideoBluetoothSco();
+                }
             }
         };
+        return roundVideoScoRelease;
     }
 
-    private boolean setBluetoothScoOn(boolean scoOn) {
+    public static void releaseRoundVideoBluetoothSco() {
+        if (roundVideoScoRelease == null) return;
+        roundVideoScoRelease = null;
+        // Balance our request even if recording ends before SCO finishes connecting.
+        try {
+            ApplicationLoader.applicationContext.getSystemService(AudioManager.class).stopBluetoothSco();
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    private void setBluetoothScoOn(boolean scoOn) {
+        setBluetoothScoOn(scoOn, false);
+    }
+
+    private boolean setBluetoothScoOn(boolean scoOn, boolean restarting) {
         AudioManager am = (AudioManager) ApplicationLoader.applicationContext.getSystemService(Context.AUDIO_SERVICE);
         if (SharedConfig.recordViaSco && !PermissionRequest.hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) {
             SharedConfig.recordViaSco = false;
@@ -3705,7 +3727,8 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             BluetoothAdapter btAdapter = BluetoothAdapter.getDefaultAdapter();
             try {
                 if (btAdapter != null && btAdapter.getProfileConnectionState(BluetoothProfile.HEADSET) == BluetoothAdapter.STATE_CONNECTED || !scoOn) {
-                    if (scoOn && !am.isBluetoothScoOn()) {
+                    // SCO may still appear active while the previous segment's stop is pending.
+                    if (scoOn && (restarting || !am.isBluetoothScoOn())) {
                         am.startBluetoothSco();
                         return true;
                     } else if (!scoOn && am.isBluetoothScoOn()) {
