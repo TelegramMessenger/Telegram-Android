@@ -1,0 +1,12 @@
+{
+  "app": "NEXGRAM",
+  "channel": "stable",
+  "versionCode": 1,
+  "versionName": "0.1.0",
+  "minimumVersionCode": 1,
+  "mandatory": false,
+  "releaseNotes": "Initial NEXGRAM update manifest.",
+  "apkUrl": "https://YOUR-UPDATE-HOST.example/downloads/nexgram-latest.apk",
+  "sha256": "REPLACE_WITH_REAL_SHA256",
+  "publishedAt": "2026-12-27T00:00:00Z"
+}

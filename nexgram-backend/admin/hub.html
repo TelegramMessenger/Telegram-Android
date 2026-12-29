@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101522"><title>NEXGRAM Hub</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,sans-serif;background:#0d1220;color:#f4f7ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 10% 0%,#183b4a 0,transparent 42%),#0d1220;min-height:100vh}
+main{width:min(720px,100%);margin:auto;padding:calc(22px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom))}
+.brand{font-size:12px;letter-spacing:.18em;color:#54d9c8;font-weight:800}.hero{font-size:30px;font-weight:800;margin:10px 0 6px}.muted{color:#9ba9bd;line-height:1.5}.panel{background:#171f30;border:1px solid #29364b;border-radius:20px;padding:18px;margin-top:14px;box-shadow:0 12px 35px #0002}
+.kicker{font-size:11px;letter-spacing:.14em;color:#55d5c7;font-weight:800}.balance{font-size:38px;font-weight:850;margin:8px 0}.unit{font-size:15px;color:#9eafc3}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.pill{font-size:11px;padding:6px 10px;border-radius:99px;background:#1e3b40;color:#78e5d7}
+button{border:0;border-radius:13px;background:#25b9a9;color:#061a1a;font-weight:800;padding:12px 16px;font-size:14px}button.secondary{background:#26354b;color:#eaf1ff}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px}.item{background:#202b3e;border:1px solid #34445c;border-radius:15px;padding:13px}.item b{display:block;margin:7px 0 3px}.rarity{font-size:10px;color:#8fded4;text-transform:uppercase;letter-spacing:.1em}.status{padding:14px;border-radius:14px;background:#1a2936;color:#b8c9d8;line-height:1.5;margin-top:14px}.error{background:#3a2028;color:#ffc1ca}.hidden{display:none!important}
+</style></head>
+<body><main>
+<div class="brand">NEXGRAM ECOSYSTEM</div><div class="hero">Твой NEX Hub</div>
+<div class="muted" id="welcome">Кошелёк и коллекция, связанные с Telegram-аккаунтом.</div>
+<section class="panel"><div class="row"><div class="kicker">NEX WALLET</div><span class="pill" id="walletState">ПОДКЛЮЧЕНИЕ</span></div><div class="balance" id="balance">— <span class="unit">NEX</span></div><div class="muted" id="profile">Проверяем Telegram-подпись…</div></section>
+<section class="panel"><div class="row"><div class="kicker">COLLECTIBLES · NFT</div><span class="pill" id="nftCount">0 предметов</span></div><div id="collectibles" class="grid"></div><div class="muted" id="empty" style="margin-top:12px">Загрузка коллекции…</div></section>
+<div class="status" id="status">Ожидание безопасной авторизации Telegram Mini App.</div>
+<div class="row" style="margin-top:14px"><button class="secondary" id="refresh">Обновить</button><button id="close">Закрыть</button></div>
+</main>
+<script>
+(() => {
+ const tg=window.Telegram?.WebApp, $=id=>document.getElementById(id);
+ let token=sessionStorage.getItem("nexgram_session")||"";
+ const say=(message,error=false)=>{$("status").textContent=message;$("status").classList.toggle("error",error)};
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function api(path,options={}){const r=await fetch(path,{...options,headers:{"content-type":"application/json",...(options.headers||{}),...(token?{authorization:"Bearer "+token}:{})}});const d=await r.json();if(!r.ok)throw new Error(d.error||"API error");return d}
+ async function signIn(){if(!tg||!tg.initData){say("Открой эту страницу через Telegram Mini App — так Telegram передаст проверяемую подпись аккаунта.",true);$("walletState").textContent="НЕ АВТОРИЗОВАН";return false}
+  tg.ready();tg.expand();
+  const result=await api("/api/auth/telegram-webapp",{method:"POST",body:JSON.stringify({initData:tg.initData})});
+  token=result.token;sessionStorage.setItem("nexgram_session",token);return true}
+ function render(data){const name=data.user.display_name||data.user.username||"Telegram пользователь";$("welcome").textContent="Аккаунт: "+name;$("profile").textContent="Telegram ID: "+data.user.telegram_user_id;$("balance").innerHTML=esc(data.wallet.balance_nex)+" <span class=\"unit\">NEX</span>";$("walletState").textContent="ПОДКЛЮЧЁН";$("nftCount").textContent=data.collectibles.length+" предметов";
+  const list=$("collectibles");list.innerHTML="";for(const item of data.collectibles){const el=document.createElement("article");el.className="item";el.innerHTML=(item.image_url?'<img src="'+esc(item.image_url)+'" alt="" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px">':"")+ '<div class="rarity">'+esc(item.rarity)+'</div><b>'+esc(item.title)+'</b><div class="muted">'+esc(item.collection_title)+'</div>';list.appendChild(el)}
+  $("empty").textContent=data.collectibles.length?"Твои цифровые предметы NEXGRAM.":"Пока нет предметов — они появятся после выдачи администратором.";$("empty").classList.toggle("hidden",!!data.collectibles.length);say("Данные получены с сервера NEXGRAM. Баланс и владение предметами не берутся из клиента.");}
+ async function load(){try{if(!token&&!await signIn())return;const data=await api("/api/me");render(data)}catch(e){token="";sessionStorage.removeItem("nexgram_session");$("walletState").textContent="ОШИБКА";say(e.message,true)}}
+ $("refresh").addEventListener("click",load);$("close").addEventListener("click",()=>tg?.close());load();
+})();
+</script></body></html>

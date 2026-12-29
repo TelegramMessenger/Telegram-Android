@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "dev.nexgram.sample.profilebadge",
+  "name": "Sample Profile Badge",
+  "version": "1.0.0",
+  "author": "NEXGRAM",
+  "minNexgramVersion": "2.0.0",
+  "entrypoint": "manifest-only",
+  "permissions": [
+    "profile.read",
+    "profile.cosmetics"
+  ],
+  "compatibility": {
+    "nexgram": ["2.x"],
+    "exteragram": {
+      "supported": false,
+      "adapter": null
+    }
+  }
+}

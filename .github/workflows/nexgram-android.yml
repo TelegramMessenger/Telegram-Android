@@ -1,0 +1,198 @@
+name: NEXGRAM Android APK
+
+on:
+  push:
+    branches:
+      - nexgram-dev
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexgram-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build NEXGRAM debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout source and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      # GitHub's ubuntu-latest image already includes the Android SDK.
+      - name: Use preinstalled Android SDK
+        run: |
+          echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> "$GITHUB_ENV"
+          echo "/usr/local/lib/android/sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "/usr/local/lib/android/sdk/platform-tools" >> "$GITHUB_PATH"
+          test -x /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
+
+      - name: Install only missing Android build packages
+        run: |
+          set -euo pipefail
+          installed="$(sdkmanager --list_installed)"
+          packages=(
+            "platforms;android-36"
+            "build-tools;36.0.0"
+            "ndk;27.2.12479018"
+            "cmake;3.22.1"
+          )
+          missing=()
+          for package in "${packages[@]}"; do
+            if ! grep -Fq "$package" <<< "$installed"; then
+              missing+=("$package")
+            fi
+          done
+          # sdkmanager exits after consuming enough input; the `yes` process may
+          # then receive SIGPIPE. With pipefail enabled that harmless upstream
+          # exit was incorrectly failing the entire CI job. Preserve sdkmanager's
+          # exit code instead of the `yes` exit code.
+          sdkmanager_with_licenses() {
+            local sdk_status
+            set +o pipefail
+            yes | sdkmanager "$@"
+            sdk_status=${PIPESTATUS[1]}
+            set -o pipefail
+            return "$sdk_status"
+          }
+
+          if (( ${#missing[@]} )); then
+            printf 'Installing missing SDK packages: %s\n' "${missing[*]}"
+            sdkmanager_with_licenses --install "${missing[@]}"
+            sdkmanager_with_licenses --licenses
+          else
+            echo "All required Android SDK packages are already installed."
+          fi
+
+      - name: Configure CI memory and local SDK
+        run: |
+          sed -i 's/-Xmx8g/-Xmx4g/' gradle.properties
+          printf '\nsdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+
+      # The standalone module reads its OWN google-services.json.
+      # Update both Firebase files in the CI workspace and assert the exact
+      # application ID required by the debug variant before Gradle starts.
+      - name: Prepare and validate NEXGRAM Firebase variant
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          expected = "org.nexgram.messenger.web"
+          source_package = "org.telegram.messenger.web"
+          paths = [
+              Path("TMessagesProj/google-services.json"),
+              Path("TMessagesProj_AppStandalone/google-services.json"),
+          ]
+
+          for path in paths:
+              if not path.is_file():
+                  raise SystemExit(f"Missing Firebase config: {path}")
+              data = json.loads(path.read_text(encoding="utf-8"))
+              found = False
+              for client in data.get("client", []):
+                  info = client.get("client_info", {}).get("android_client_info", {})
+                  package = info.get("package_name")
+                  if package == source_package:
+                      info["package_name"] = expected
+                      found = True
+              if not found and not any(
+                  c.get("client_info", {}).get("android_client_info", {}).get("package_name") == expected
+                  for c in data.get("client", [])
+              ):
+                  raise SystemExit(f"No .web Firebase client entry in {path}")
+              packages = [
+                  c.get("client_info", {}).get("android_client_info", {}).get("package_name")
+                  for c in data.get("client", [])
+              ]
+              if expected not in packages:
+                  raise SystemExit(f"Firebase package validation failed in {path}")
+              path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+              print(f"Validated {path}: {expected}")
+          PY
+
+      # The requested deliverable is an Android-phone APK. Building only
+      # arm64 avoids compiling three unused native ABIs on every CI run.
+      - name: Limit CI APK to Android phone ABI
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("TMessagesProj_AppStandalone/build.gradle")
+          text = path.read_text(encoding="utf-8")
+          old = 'abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"'
+          new = 'abiFilters "arm64-v8a"'
+          if old not in text:
+              raise SystemExit("Expected ABI filter block not found; refusing to alter build unexpectedly.")
+          path.write_text(text.replace(old, new, 1), encoding="utf-8")
+          print("CI ABI filter: arm64-v8a")
+          PY
+
+      - name: Validate NEXGRAM Telegram API credentials
+        env:
+          NEXGRAM_API_ID: ${{ secrets.NEXGRAM_API_ID }}
+          NEXGRAM_API_HASH: ${{ secrets.NEXGRAM_API_HASH }}
+        run: |
+          if [[ ! "$NEXGRAM_API_ID" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Add the NEXGRAM_API_ID repository Actions secret from your own my.telegram.org app."
+            exit 1
+          fi
+          if [[ ! "$NEXGRAM_API_HASH" =~ ^[a-fA-F0-9]{32}$ ]]; then
+            echo "::error::Add the NEXGRAM_API_HASH repository Actions secret from your own my.telegram.org app."
+            exit 1
+          fi
+          echo "NEXGRAM Telegram API credentials are configured."
+
+      - name: Build APK
+        env:
+          NEXGRAM_API_ID: ${{ secrets.NEXGRAM_API_ID }}
+          NEXGRAM_API_HASH: ${{ secrets.NEXGRAM_API_HASH }}
+        run: ./gradlew --no-daemon --build-cache --max-workers=3 :TMessagesProj_AppStandalone:assembleAfatDebug
+
+      - name: Verify APK output
+        run: |
+          find TMessagesProj_AppStandalone/build/outputs/apk -type f -name '*.apk' -print -quit | grep -q .
+          find TMessagesProj_AppStandalone/build/outputs/apk -type f -name '*.apk' -printf '%p %k KB\n'
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXGRAM-debug-APK
+          path: TMessagesProj_AppStandalone/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+
+      - name: Assemble NEXGRAM update bundle
+        run: |
+          mkdir -p dist/plugins/sample-profile-badge
+          find TMessagesProj_AppStandalone/build/outputs/apk -type f -name '*.apk' -exec cp {} dist/NEXGRAM.apk \; -quit
+          test -s dist/NEXGRAM.apk
+          cp NEXGRAM_UPDATE_NOTES.md NEXGRAM_PLUGIN_API.md NEXGRAM_PLATFORM.md dist/
+          cp plugins/sample-profile-badge/nexgram-plugin.json plugins/sample-profile-badge/README.md dist/plugins/sample-profile-badge/
+          printf '%s\\n' "NEXGRAM Update 2.0 preview" "Install NEXGRAM.apk on a compatible Android ARM64 device." "Plugin docs: NEXGRAM_PLUGIN_API.md" "This is a debug build; local store data does not sync." > dist/README.txt
+          (cd dist && sha256sum NEXGRAM.apk > SHA256SUMS.txt)
+          cd dist && zip -qr ../NEXGRAM-Update-2.0.zip .
+
+      - name: Upload complete NEXGRAM update ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXGRAM-Update-2.0-Bundle
+          path: NEXGRAM-Update-2.0.zip
+          if-no-files-found: error
+          retention-days: 14

@@ -794,6 +794,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             items.add(UItem.asShadow(null));
         }
 
+        items.add(SettingCell.Factory.of(26, 0xFF22C7B8, 0xFF3678E8, R.drawable.settings_account, "NEXGRAM Hub", "NEX Wallet · NFT · профиль"));
+        items.add(UItem.asShadow(null));
+
         items.add(SettingCell.Factory.of(1, IconBackgroundColors.BLUE.top, IconBackgroundColors.BLUE.bottom, R.drawable.settings_account, getString(R.string.SettingsAccount), getString(R.string.SettingsAccountInfo)));
         items.add(SettingCell.Factory.of(2, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.settings_chat, getString(R.string.SettingsChat), getString(R.string.SettingsChatInfo)));
         items.add(SettingCell.Factory.of(3, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_privacy, getString(R.string.SettingsPrivacySecurity), getString(R.string.SettingsPrivacySecurityInfo)));
@@ -818,6 +821,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             StarsController c = StarsController.getInstance(currentAccount);
             long balance = c.getBalance().amount;
             items.add(SettingCell.Factory.of(12, 0xFFEFA612, 0xFFE77512, R.drawable.settings_stars, getString(R.string.TelegramStars), null, c.balanceAvailable() && balance > 0 ? StarsIntroActivity.formatStarsAmount(c.getBalance(), 0.85f, ' ') : ""));
+            items.add(SettingCell.Factory.of(27, 0xFF8A65E8, 0xFF4F8BEA, R.drawable.settings_gift, "NEX Gifts", "Коллекционные подарки за NEX"));
         }
         final StarsController tonEarnings = StarsController.getTonInstance(currentAccount);
         final TL_stars.StarsAmount tonBalance = tonEarnings.getBalance();
@@ -941,11 +945,17 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             case 12:
                 presentSettingFragment(new StarsIntroActivity());
                 break;
+            case 27:
+                presentSettingFragment(new NexGiftStoreActivity());
+                break;
             case 13:
                 presentSettingFragment(new TONIntroActivity());
                 break;
             case 25:
                 presentSettingFragment(new WalletActivity());
+                break;
+            case 26:
+                presentSettingFragment(new NexgramHubActivity());
                 break;
             case 15:
                 presentSettingFragment(new PremiumPreviewFragment(PremiumPreviewFragment.FEATURES_BUSINESS, "settings"));

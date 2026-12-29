@@ -158,6 +158,13 @@ android {
     defaultConfig {
         minSdk 23
 
+        // NEXGRAM must use its own Telegram API application credentials.
+        // Values are injected from GitHub Actions secrets at build time.
+        def nexgramApiId = (System.getenv("NEXGRAM_API_ID") ?: "0").trim()
+        def nexgramApiHash = (System.getenv("NEXGRAM_API_HASH") ?: "").trim()
+        buildConfigField "int", "NEXGRAM_APP_ID", nexgramApiId
+        buildConfigField 'String', 'NEXGRAM_APP_HASH', '"' + nexgramApiHash + '"'
+
         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
 
         multiDexEnabled true
