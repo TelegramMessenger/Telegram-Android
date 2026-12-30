@@ -614,6 +614,8 @@ public class TopicsController extends BaseController {
                         callback.run();
                     }
                 });
+            } else if (chatId < 0 && callback != null) {
+                callback.run();
             }
         }));
     }
@@ -1430,6 +1432,9 @@ public class TopicsController extends BaseController {
                     ArrayList<TLRPC.TL_forumTopic> topicToReload = new ArrayList<>();
                     TLRPC.TL_forumTopic topic = new TLRPC.TL_forumTopic();
                     topic.id = (int) topicId;
+                    if (chatId < 0) {
+                        topicToReload.add(topic);
+                    }
                     reloadTopics(chatId, topicToReload, runnable);
                 }
             });

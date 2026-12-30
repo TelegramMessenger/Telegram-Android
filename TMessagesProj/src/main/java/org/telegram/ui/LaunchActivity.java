@@ -3123,6 +3123,16 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                         } else if (userId != 0) {
                             NotificationCenter.getInstance(intentAccount[0]).postNotificationName(NotificationCenter.closeChats);
                             push_user_id = userId;
+                            if (topicId > 1) {
+                                MessagesController controller = MessagesController.getInstance(intentAccount[0]);
+                                if (controller.getUser(userId) == null) {
+                                    controller.putUser(MessagesStorage.getInstance(intentAccount[0]).getUserSync(userId), true);
+                                }
+                                if (controller.isForum(userId)) {
+                                    push_chat_id = -userId;
+                                    push_topic_id = topicId;
+                                }
+                            }
                         } else if (encId != 0) {
                             NotificationCenter.getInstance(intentAccount[0]).postNotificationName(NotificationCenter.closeChats);
                             push_enc_id = encId;
@@ -3173,7 +3183,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             } else if (push_story_dids != null) {
                 NotificationCenter.getInstance(intentAccount[0]).postNotificationName(NotificationCenter.closeChats);
                 openStories(push_story_dids, true);
-            } else if (push_user_id != 0) {
+            } else if (push_user_id != 0 && push_topic_id == 0) {
                 if (audioCallUser || videoCallUser) {
                     if (needCallAlert) {
                         final BaseFragment lastFragment = actionBarLayout.getLastFragment();
@@ -3199,7 +3209,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 }
             } else if (push_chat_id != 0) {
                 Bundle args = new Bundle();
-                args.putLong("chat_id", push_chat_id);
+                if (push_user_id != 0) {
+                    args.putLong("user_id", push_user_id);
+                } else {
+                    args.putLong("chat_id", push_chat_id);
+                }
                 if (push_msg_id != 0) {
                     args.putInt("message_id", push_msg_id);
                 }
