@@ -19015,7 +19015,6 @@ public class MessagesController extends BaseController implements NotificationCe
                     }  else if (baseUpdate instanceof TLGen_Update_updateReadMonoForumInbox) {
                         TLGen_Update_updateReadMonoForumInbox update = (TLGen_Update_updateReadMonoForumInbox) baseUpdate;
                         getNotificationCenter().postNotificationName(NotificationCenter.monoForumMessagesRead, -update.channel_id, DialogObject.getPeerDialogId(update.saved_peer_id), update.read_max_id, 0);
-                        getMessagesStorage().updateRepliesMaxReadId(update.channel_id, DialogObject.getPeerDialogId(update.saved_peer_id), update.read_max_id, 0,true);
                         // getNotificationCenter().postNotificationName(NotificationCenter.commentsRead, update.channel_id, DialogObject.getPeerDialogId(update.saved_peer_id), update.read_max_id);
                     } else if (baseUpdate instanceof TLGen_Update_updateReadMonoForumOutbox) {
                         TLGen_Update_updateReadMonoForumOutbox update = (TLGen_Update_updateReadMonoForumOutbox) baseUpdate;
@@ -19591,7 +19590,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
         if (savedReadInbox != null) {
             for (MessagesStorage.TopicKey topicKey : savedReadInbox.keySet()) {
-                getMessagesStorage().updateRepliesMaxReadId(-topicKey.dialogId, (int) topicKey.topicId, savedReadInbox.get(topicKey), -1, true);
+                getMessagesStorage().updateRepliesMaxReadId(-topicKey.dialogId, topicKey.topicId, savedReadInbox.get(topicKey), -1, true);
             }
         }
         if (savedReadOutbox != null) {
