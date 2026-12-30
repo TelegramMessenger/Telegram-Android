@@ -28,9 +28,6 @@ public class CacheByChatsController {
 
     private final int currentAccount;
 
-    private boolean gotKeepMediaByTypes = false;
-    private final int[] keepMediaByTypes = { -1, -1, -1, -1 };
-
     public CacheByChatsController(int currentAccount) {
         this.currentAccount = currentAccount;
     }
@@ -120,26 +117,14 @@ public class CacheByChatsController {
     }
 
     public int getKeepMedia(int type) {
-        if (!gotKeepMediaByTypes) {
-            gotKeepMediaByTypes = true;
-            for (int i = 0; i < 4; i++) {
-                keepMediaByTypes[i] = SharedConfig.getPreferences().getInt("keep_media_type_" + i, getDefault(i));
-            }
-        }
-        if (keepMediaByTypes[type] == -1) {
+        int keepMedia = SharedConfig.getPreferences().getInt("keep_media_type_" + type, getDefault(type));
+        if (keepMedia == -1) {
             return SharedConfig.keepMedia;
         }
-        return keepMediaByTypes[type];
+        return keepMedia;
     }
 
     public void setKeepMedia(int type, int keepMedia) {
-        if (!gotKeepMediaByTypes) {
-            gotKeepMediaByTypes = true;
-            for (int i = 0; i < 4; i++) {
-                keepMediaByTypes[i] = SharedConfig.getPreferences().getInt("keep_media_type_" + i, getDefault(i));
-            }
-        }
-        keepMediaByTypes[type] = keepMedia;
         SharedConfig.getPreferences().edit().putInt("keep_media_type_" + type, keepMedia).apply();
     }
 
