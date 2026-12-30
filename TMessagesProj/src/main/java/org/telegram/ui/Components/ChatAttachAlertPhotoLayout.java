@@ -29,6 +29,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -2321,6 +2322,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         if (parentAlert.getAvatarFor() != null && entry != null) {
             parentAlert.getAvatarFor().isVideo = entry.isVideo;
         }
+        final boolean fitCapture = !external && cameraView != null && cameraView.fit;
         PhotoViewer.getInstance().openPhotoForSelect(arrayList, index, type, false, new BasePhotoProvider() {
 
             @Override
@@ -2444,7 +2446,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
             @Override
             public boolean scaleToFill() {
-                if (parentAlert.destroyed) {
+                if (parentAlert.destroyed || fitCapture) {
                     return false;
                 }
                 int locked = Settings.System.getInt(getContext().getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, 0);
@@ -3312,6 +3314,18 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     float animationClipRight;
     float animationClipLeft;
 
+    private void updateCameraFit() {
+        if (cameraView == null) {
+            return;
+        }
+        boolean fit = cameraExpanded && cameraView.usePhotoFraming();
+        if (cameraView.fit != fit) {
+            cameraView.fit = fit;
+            cameraView.setBackgroundColor(fit ? Color.BLACK : Color.TRANSPARENT);
+            cameraView.requestLayout();
+        }
+    }
+
     @Keep
     public void setCameraOpenProgress(float value) {
         if (cameraView == null) {
@@ -3334,8 +3348,9 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         int cameraViewW, cameraViewH;
         FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) cameraView.getLayoutParams();
 
+        updateCameraFit();
         float textureStartHeight = cameraView.getTextureHeight(startWidth, startHeight);
-        float textureEndHeight = cameraView.getTextureHeight(endWidth, endHeight);
+        float textureEndHeight = cameraView.getTextureHeight(endWidth, endHeight, cameraView.fit);
 
         float fromScale = textureStartHeight / textureEndHeight;
         float fromScaleY = startHeight / endHeight;
@@ -6083,6 +6098,13 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
         public CameraViewInternal(Context context, boolean frontface, boolean lazy) {
             super(context, frontface, lazy);
+        }
+
+        @Override
+        protected boolean usePhotoFraming() {
+            return mediaEnabled && parentAlert.baseFragment instanceof ChatActivity
+                    && parentAlert.avatarPicker == 0 && !parentAlert.isPhotoPicker
+                    && !parentAlert.isStickerMode && !parentAlert.storyMediaPicker && !parentAlert.isPollAttach;
         }
 
         public boolean drawInDecoration;
