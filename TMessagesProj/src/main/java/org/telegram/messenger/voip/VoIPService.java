@@ -821,6 +821,7 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 			return START_NOT_STICKY;
 		}
 
+		MediaController.releaseRoundVideoBluetoothSco();
 		currentAccount = intent.getIntExtra("account", -1);
 		if (currentAccount == -1) {
 			throw new IllegalStateException("No account specified when starting VoIP service");

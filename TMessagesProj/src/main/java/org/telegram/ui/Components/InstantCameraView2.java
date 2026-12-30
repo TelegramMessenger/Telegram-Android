@@ -123,6 +123,8 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
     private final VideoMessageGlyph flipGlyph, flashGlyph;
 
     private RoundVideoSession session;
+    private Runnable releaseBluetoothSco;
+    private boolean restartBluetoothSco;
     private RoundVideoSession.OutputResolution activeOutputResolution;
     private RoundVideoSession.StateInfo stateInfo;
     private RoundVideoSession.CameraCapabilities capabilities;
@@ -624,6 +626,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         pendingSend = null;
         finishRequested = false;
         startedNotificationSent = false;
+        restartBluetoothSco = false;
         stopNotificationSent = false;
         lastVisibleDurationMs = 0L;
         progressView.setProgress(0f);
@@ -2171,11 +2174,25 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         dispatchRecordingUiFrame(duration);
     }
 
+    private void updateBluetoothSco(RoundVideoSession.State state) {
+        if (state == RoundVideoSession.State.STARTING) {
+            releaseBluetoothSco = MediaController.getInstance().requestRoundVideoBluetoothSco(restartBluetoothSco);
+            restartBluetoothSco = false;
+        } else if (state != RoundVideoSession.State.RECORDING && releaseBluetoothSco != null) {
+            restartBluetoothSco = state == RoundVideoSession.State.PAUSING;
+            releaseBluetoothSco.run();
+            releaseBluetoothSco = null;
+        }
+    }
+
     private final RoundVideoSession.Listener sessionListener = new RoundVideoSession.Listener() {
         @Override
         public void onStateChanged(@NonNull RoundVideoSession.StateInfo info) {
             RoundVideoSession.State previous = stateInfo == null ? null : stateInfo.getState();
             stateInfo = info;
+            if (previous != info.getState()) {
+                updateBluetoothSco(info.getState());
+            }
             if (previous == RoundVideoSession.State.RECORDING
                     && info.getState() != RoundVideoSession.State.RECORDING) {
                 saveLastCameraBitmap();
