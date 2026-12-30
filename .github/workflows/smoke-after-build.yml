@@ -1,0 +1,79 @@
+name: Smoke test after build
+
+on:
+  workflow_run:
+    workflows: ["Build APK"]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  smoke:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: DeGram-apk
+          path: out
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: bash .github/scripts/smoke.sh
+
+      - name: Build report
+        if: always()
+        run: |
+          {
+            echo "## Smoke test: branch ${BRANCH} (${SHA::7})"
+            echo
+            echo '```'
+            cat status.txt 2>/dev/null || echo "no status"
+            echo '```'
+            echo "### Native crash frames"
+            echo '```'
+            grep -E "Fatal signal|Scudo|F DEBUG" full.txt 2>/dev/null | cut -c1-230 | head -60
+            echo '```'
+            echo "### Java crash"
+            echo '```'
+            grep -A 30 "FATAL EXCEPTION" full.txt 2>/dev/null | cut -c1-230 | head -60
+            echo '```'
+          } | head -c 60000 > report.md
+
+      - name: Comment on PR 1
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh issue comment 1 --repo "$GITHUB_REPOSITORY" --body-file report.md
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-log-${{ github.event.workflow_run.head_branch }}
+          path: |
+            full.txt
+            status.txt
+            screen.png

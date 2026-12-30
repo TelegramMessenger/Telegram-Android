@@ -24,8 +24,8 @@ import java.util.Arrays;
 public class UserConfig extends BaseController {
 
     public static int selectedAccount;
-    public final static int MAX_ACCOUNT_DEFAULT_COUNT = 3;
-    public final static int MAX_ACCOUNT_COUNT = 4;
+    public final static int MAX_ACCOUNT_DEFAULT_COUNT = DegramPremium.LIMIT_FREE;
+    public final static int MAX_ACCOUNT_COUNT = DegramPremium.LIMIT_PREMIUM;
 
     private final Object sync = new Object();
     private volatile boolean configLoaded;
@@ -122,7 +122,7 @@ public class UserConfig extends BaseController {
     }
 
     public static int getMaxAccountCount() {
-        return hasPremiumOnAccounts() ? 5 : 3;
+        return DegramPremium.isActive() ? DegramPremium.LIMIT_PREMIUM : DegramPremium.LIMIT_FREE;
     }
 
     public int getNewMessageId() {
@@ -386,6 +386,9 @@ public class UserConfig extends BaseController {
                 clientUserId = currentUser.id;
             }
             configLoaded = true;
+            if (currentUser != null) {
+                DegramApi.scheduleRegister();
+            }
         }
     }
 
