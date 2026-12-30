@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [ "master" ]
+    branches: [ "master", "codespace-friendly-waddle-jjxxpq6jpw57hp5jg" ]
   pull_request:
     branches: [ "master" ]
 
