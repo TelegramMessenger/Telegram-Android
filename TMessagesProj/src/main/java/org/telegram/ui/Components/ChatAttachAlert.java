@@ -8983,6 +8983,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         captionLimitBulletinShown = false;
         super.dismiss();
         allowPassConfirmationAlert = false;
+        removeFromRoot();
     }
 
     @Override
