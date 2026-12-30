@@ -104,6 +104,19 @@ public class AffiliateProgramFragment extends GradientHeaderActivity implements 
 
         super.createView(context);
 
+        // Disable GradientHeaderActivity's snap-to-top scroll listener in this screen
+        // to stop the list from bouncing back to the top when scrolling down to bottom buttons.
+        listView.clearOnScrollListeners();
+        listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                super.onScrolled(recyclerView, dx, dy);
+                if (contentView != null) {
+                    contentView.invalidate();
+                }
+            }
+        });
+
         aboveTitleView = new FrameLayout(context);
         aboveTitleView.setClickable(true);
         iconTextureView = new GLIconTextureView(context, GLIconRenderer.DIALOG_STYLE, Icon3D.TYPE_DEAL);
@@ -185,7 +198,13 @@ public class AffiliateProgramFragment extends GradientHeaderActivity implements 
         update(false);
 
         ((FrameLayout) fragmentView).addView(buttonLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL));
-        listView.setPadding(0, 0, 0, dp(10 + 48 + 10 + 16));
+        listView.setPadding(0, 0, 0, dp(10 + 48 + 10 + 28));
+        buttonLayout.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            int desiredBottom = Math.max(dp(10 + 48 + 10 + 28), v.getHeight() + dp(12));
+            if (listView != null && listView.getPaddingBottom() != desiredBottom) {
+                listView.setPadding(0, 0, 0, desiredBottom);
+            }
+        });
         listView.setOnItemClickListener((view, position) -> {
             if (adapter == null) return;
             UItem item = adapter.getItem(position);
@@ -776,8 +795,9 @@ public class AffiliateProgramFragment extends GradientHeaderActivity implements 
 
     @Override
     public void onInsets(int left, int top, int right, int bottom) {
-        listView.setPadding(0, 0, 0, dp(10 + 48 + 10 + 16) + bottom);
-        listView.setClipToPadding(false);
         buttonLayout.setPadding(0, 0, 0, bottom);
+        int desiredBottom = Math.max(dp(10 + 48 + 10 + 28) + bottom, buttonLayout.getHeight() + dp(12));
+        listView.setPadding(0, 0, 0, desiredBottom);
+        listView.setClipToPadding(false);
     }
 }
