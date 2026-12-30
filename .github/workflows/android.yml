@@ -26,3 +26,13 @@ jobs:
       run: chmod +x gradlew
     - name: Build with Gradle
       run: ./gradlew --parallel :TMessagesProj_App:bundleBundleAfatRelease :TMessagesProj_AppStandalone:assembleAfatStandalone :TMessagesProj_AppHuawei:assembleAfatRelease
+    - name: Upload Android artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: LocalGram-Android-build
+        path: |
+          TMessagesProj_App/build/outputs/bundle/bundleAfatRelease/*.aab
+          TMessagesProj_AppStandalone/build/outputs/apk/afat/standalone/*.apk
+          TMessagesProj_AppHuawei/build/outputs/apk/afat/release/*.apk
+        if-no-files-found: error
+        retention-days: 14
