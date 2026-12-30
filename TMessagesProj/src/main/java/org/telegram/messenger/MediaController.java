@@ -1730,7 +1730,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 if (file.equals(fileName)) {
                     if (downloadingCurrentMessage) {
                         playMusicAgain = true;
-                        playMessage(playingMessageObject);
+                        playMessage(playingMessageObject, false, MusicPlayerService.getVideoPlayer() != null);
                     } else if (audioInfo == null) {
                         try {
                             File cacheFile = FileLoader.getInstance(UserConfig.selectedAccount).getPathToMessage(playingMessageObject.messageOwner);
@@ -1855,12 +1855,12 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             }
         } else if (id == NotificationCenter.playerDidStartPlaying) {
             VideoPlayer p = (VideoPlayer) args[0];
-            if (!isCurrentPlayer(p)) {
+            if (!isCurrentPlayer(p) && !isMessagePaused()) {
                 MessageObject message = getPlayingMessageObject();
-                if(message != null && isPlayingMessage(message) && !isMessagePaused() && (message.isMusic() || message.isVoice())){
+                boolean paused = pauseMessage(message);
+                if (paused && isPlayingMessage(message) && (message.isMusic() || message.isVoice())) {
                     wasPlayingAudioBeforePause = true;
                 }
-                pauseMessage(message);
             }
         } else if (id == NotificationCenter.musicListLoaded) {
             if (currentSavedMusicList != null && args[0] == currentSavedMusicList) {
@@ -2372,6 +2372,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     }
 
     public void cleanupPlayer(boolean notify, boolean stopService, boolean byVoiceEnd, boolean transferPlayerToPhotoViewer) {
+        wasPlayingAudioBeforePause = false;
         if (stopService && restoreMusicPlaylistState()) {
             return;
         }
@@ -2497,7 +2498,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     closeRoundPip();
                 }
             }
-            if (stopService) {
+            if (stopService && MusicPlayerService.getVideoPlayer() == null) {
                 Intent intent = new Intent(ApplicationLoader.applicationContext, MusicPlayerService.class);
                 ApplicationLoader.applicationContext.stopService(intent);
             }
@@ -3603,8 +3604,16 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     }
 
     public boolean playMessage(final MessageObject messageObject, boolean silent) {
+        return playMessage(messageObject, silent, false);
+    }
+
+    private boolean playMessage(final MessageObject messageObject, boolean silent, boolean startPaused) {
         if (messageObject == null) {
             return false;
+        }
+        wasPlayingAudioBeforePause = false;
+        if (!silent && !startPaused) {
+            MusicPlayerService.stopVideo();
         }
         isSilent = silent;
         checkVolumeBarUI();
@@ -3667,7 +3676,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 } catch (Throwable e) {
                     FileLog.e(e);
                 }
-            } else {
+            } else if (MusicPlayerService.getVideoPlayer() == null) {
                 Intent intent = new Intent(ApplicationLoader.applicationContext, MusicPlayerService.class);
                 ApplicationLoader.applicationContext.stopService(intent);
             }
@@ -3949,7 +3958,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     audioPlayer.player.addListener(reporter.getPlayerListener(audioPlayer.player));
                 }
                 audioPlayer.setStreamType(useFrontSpeaker ? AudioManager.STREAM_VOICE_CALL : AudioManager.STREAM_MUSIC);
-                audioPlayer.play();
+                if (!startPaused) audioPlayer.play();
                 if (!messageObject.isVoice()) {
                     if (audioVolumeAnimator != null) {
                         audioVolumeAnimator.removeAllListeners();
@@ -3981,7 +3990,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 return false;
             }
         }
-        checkAudioFocus(messageObject);
+        if (!startPaused) checkAudioFocus(messageObject);
         setPlayerVolume();
 
         isPaused = false;
@@ -4016,7 +4025,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 NotificationCenter.getInstance(messageObject.currentAccount).postNotificationName(NotificationCenter.messagePlayingProgressDidChanged, playingMessageObject.getId(), 0);
                 FileLog.e(e2);
             }
-            videoPlayer.play();
+            if (!startPaused) videoPlayer.play();
         } else if (audioPlayer != null) {
             try {
                 if (playingMessageObject.audioProgress != 0) {
@@ -4036,6 +4045,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 FileLog.e(e2);
             }
         }
+        if (startPaused) {
+            return pauseMessage(messageObject, false);
+        }
         if (canStartMusicPlayerService()) {
             Intent intent = new Intent(ApplicationLoader.applicationContext, MusicPlayerService.class);
             try {
@@ -4047,7 +4059,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             } catch (Throwable e) {
                 FileLog.e(e);
             }
-        } else {
+        } else if (MusicPlayerService.getVideoPlayer() == null) {
             Intent intent = new Intent(ApplicationLoader.applicationContext, MusicPlayerService.class);
             ApplicationLoader.applicationContext.stopService(intent);
         }
@@ -4188,7 +4200,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         return null;
     }
 
-    private boolean canStartMusicPlayerService() {
+    boolean canStartMusicPlayerService() {
         return playingMessageObject != null && (playingMessageObject.isMusic() || playingMessageObject.isVoice() || playingMessageObject.isRoundVideo()) && !playingMessageObject.isVoiceOnce() && !playingMessageObject.isRoundOnce();
     }
     
@@ -4234,7 +4246,15 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         return videoPlayer == player || audioPlayer == player;
     }
 
+    void cancelPendingAudioResume() {
+        wasPlayingAudioBeforePause = false;
+        resumeAudioOnFocusGain = false;
+    }
+
     public void tryResumePausedAudio() {
+        if (MusicPlayerService.getVideoPlayer() != null) {
+            return;
+        }
         MessageObject message = getPlayingMessageObject();
         if (message!= null && isMessagePaused() && wasPlayingAudioBeforePause && (message.isVoice() || message.isMusic())) {
             playMessage(message);
@@ -4250,6 +4270,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         if (audioPlayer == null && videoPlayer == null || messageObject == null || playingMessageObject == null || !isSamePlayingMessage(messageObject)) {
             return false;
         }
+        cancelPendingAudioResume();
         stopProgressTimer();
         try {
             if (audioPlayer != null) {
@@ -6896,6 +6917,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         messageObject.audioProgress = state.progress;
         messageObject.audioProgressMs = state.progressMs;
         messageObject.audioProgressSec = state.progressSec;
+        if (MusicPlayerService.getVideoPlayer() != null) {
+            return playMessage(messageObject, false, true);
+        }
         playMessage(messageObject);
         pauseMessage(messageObject, false);
 

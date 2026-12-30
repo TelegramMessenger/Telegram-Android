@@ -13,10 +13,13 @@ import android.content.Context;
 import android.content.Intent;
 import android.view.KeyEvent;
 
+import org.telegram.ui.Components.VideoPlayer;
+
 public class MusicPlayerReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        VideoPlayer video = MusicPlayerService.getVideoPlayer();
         if (intent.getAction().equals(Intent.ACTION_MEDIA_BUTTON)) {
             if (intent.getExtras() == null) {
                 return;
@@ -28,6 +31,16 @@ public class MusicPlayerReceiver extends BroadcastReceiver {
             if (keyEvent.getAction() != KeyEvent.ACTION_DOWN)
                 return;
 
+            if (video != null) {
+                int key = keyEvent.getKeyCode();
+                if (key == KeyEvent.KEYCODE_HEADSETHOOK || key == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
+                    key = video.isPlaying() ? KeyEvent.KEYCODE_MEDIA_PAUSE : KeyEvent.KEYCODE_MEDIA_PLAY;
+                }
+                if (key == KeyEvent.KEYCODE_MEDIA_PLAY) video.play();
+                else if (key == KeyEvent.KEYCODE_MEDIA_PAUSE) video.pause();
+                else if (key == KeyEvent.KEYCODE_MEDIA_STOP) MusicPlayerService.stopVideo();
+                return;
+            }
             switch (keyEvent.getKeyCode()) {
                 case KeyEvent.KEYCODE_HEADSETHOOK:
                 case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
@@ -53,6 +66,18 @@ public class MusicPlayerReceiver extends BroadcastReceiver {
                     break;
             }
         } else {
+            String action = intent.getAction();
+            boolean noisy = android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(action);
+            if (!noisy && !MusicPlayerService.isCurrentCommand(intent)) {
+                return;
+            }
+            if (video != null) {
+                if (noisy) MediaController.getInstance().cancelPendingAudioResume();
+                if (MusicPlayerService.NOTIFY_PLAY.equals(action)) video.play();
+                else if (MusicPlayerService.NOTIFY_CLOSE.equals(action)) MusicPlayerService.stopVideo();
+                else if (noisy || MusicPlayerService.NOTIFY_PAUSE.equals(action)) video.pause();
+                return;
+            }
             switch (intent.getAction()) {
                 case MusicPlayerService.NOTIFY_PLAY:
                     MediaController.getInstance().playMessage(MediaController.getInstance().getPlayingMessageObject());
