@@ -8565,6 +8565,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                     SendMessagesHelper.SendingMediaInfo info = new SendMessagesHelper.SendingMediaInfo();
                     if (!photoEntry.isVideo && photoEntry.imagePath != null) {
                         info.path = photoEntry.imagePath;
+                        if (photoEntry.isHighQuality()) {
+                            info.originalPhotoEntry = photoEntry.clone();
+                        }
                     } else if (photoEntry.path != null) {
                         info.path = photoEntry.path;
                     }
@@ -8580,6 +8583,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     info.ttl = photoEntry.ttl;
                     info.videoEditedInfo = videoEditedInfo;
                     info.canDeleteAfter = true;
+                    info.highQuality = photoEntry.isHighQuality();
                     photos.add(info);
                     photoEntry.reset();
                     sending = true;
