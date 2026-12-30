@@ -69,7 +69,7 @@ public class SegmentTree {
             return Math.max(leftMin, rightMin);
         }
 
-        return 0;
+        return Long.MIN_VALUE;
     }
 
     public long rMinQ(int from, int to) {
@@ -104,7 +104,7 @@ public class SegmentTree {
             return Math.min(leftMin, rightMin);
         }
 
-        return Integer.MAX_VALUE;
+        return Long.MAX_VALUE;
     }
 
     private void propagate(int v) {
