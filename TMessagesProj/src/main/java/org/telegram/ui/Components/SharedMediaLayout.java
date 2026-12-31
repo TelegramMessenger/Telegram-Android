@@ -3750,11 +3750,6 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             }
 
             @Override
-            public boolean canReorder(int page) {
-                return false;
-            }
-
-            @Override
             public boolean showOptions(int page, View view) {
                 if (profileActivity == null) return false;
                 final boolean isChannel = isBroadcastChannelProfile();
@@ -4241,16 +4236,8 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         profileActivity.getMediaDataController().loadMedia(dialog_id, 50, 0, sharedMediaData[selectedType].min_id, type, topicId, 1, profileActivity.getClassGuid(), sharedMediaData[selectedType].requestIndex, null, null);
     }
 
-    public ActionBarMenuItem getSearchItem() {
-        return searchItem;
-    }
-
     public RLottieImageView getSearchOptionsItem() {
         return optionsSearchImageView;
-    }
-
-    public TextView getSaveItem() {
-        return saveItem;
     }
 
     /** The id the header's confirm button reports to the fragment's menu listener while reordering. */
@@ -6282,12 +6269,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         }
     }
 
-    public void setMergeDialogId(long did) {
-        mergeDialogId = did;
-    }
-
     private long giftsLastHash;
-    private boolean wasReordering;
     private int firstTab = -1;
     public void updateTabs(boolean animated) {
         if (scrollSlidingTextTabStrip == null) {
@@ -6306,9 +6288,6 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         boolean hasGifts = giftsContainer != null && (userInfo != null && userInfo.stargifts_count > 0 || info != null && info.stargifts_count > 0);
         final TLGen_ProfileTab main_tab = info != null ? info.main_tab : userInfo != null ? userInfo.main_tab : null;
         int changed = 0;
-        if (wasReordering != scrollSlidingTextTabStrip.isReordering()) {
-            changed++;
-        }
         if ((hasStories || hasBotPreviews) != scrollSlidingTextTabStrip.hasTab(TAB_STORIES)) {
             changed++;
         }
@@ -6493,21 +6472,6 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                     tabs.add(new Pair(TAB_RECOMMENDED_CHANNELS, getString(dialog_id > 0 ? R.string.SimilarBotsTab : R.string.SimilarChannelsTab)));
                 }
             }
-            if (scrollSlidingTextTabStrip.isReordering()) {
-                final Utilities.CallbackReturn<Integer, Boolean> has = id -> {
-                    for (int i = 0; i < tabs.size(); ++i) {
-                        if (tabs.get(i).first == id)
-                            return true;
-                    }
-                    return false;
-                };
-                final boolean isChannel = isBroadcastChannelProfile();
-                for (int i = 0; i < 15; ++i) {
-                    if (getTab(i, isChannel) != null && !has.run(i)) {
-                        tabs.add(new Pair<>(i, getTabName(i)));
-                    }
-                }
-            }
             if (main_tab != null) {
                 final int main_tab_id = getTabId(main_tab);
                 int index = -1;
@@ -6535,7 +6499,6 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         if (id >= 0) {
             mediaPages[0].selectedType = id;
         }
-        wasReordering = scrollSlidingTextTabStrip.isReordering();
         scrollSlidingTextTabStrip.finishAddingTabs();
         onSelectedTabChanged();
         checkStoriesTabsPosition();
@@ -11643,25 +11606,6 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
     private int pagesPaddingBottom;
 
-    public void setPagesPaddingBottom(int pagesPaddingBottom) {
-        if (this.pagesPaddingBottom != pagesPaddingBottom) {
-            this.pagesPaddingBottom = pagesPaddingBottom;
-
-            if (mediaPages != null) {
-                for (MediaPage page : mediaPages) {
-                    if (page != null) {
-                        page.listView.setPadding(
-                            page.listView.getPaddingLeft(),
-                            page.listView.topPadding,
-                            page.listView.getPaddingRight(),
-                            page.listView.hintPaddingBottom = getPagePaddingBottom(isStoriesView())
-                        );
-                    }
-                }
-            }
-        }
-    }
-
     private int getPagePaddingBottom(boolean hasButtonPadding) {
         return pagesPaddingBottom + pagesOverscanBottom + (hasButtonPadding ? dp(44 + 8) : 0);
     }
@@ -12338,20 +12282,6 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         return null;
     }
 
-    public static String getTabName(int id) {
-        switch (id) {
-            case TAB_STORIES:    return getString(R.string.ProfileStories);
-            case TAB_PHOTOVIDEO: return getString(R.string.SharedMediaTabFull2);
-            case TAB_GIFTS:      return getString(R.string.ProfileGifts);
-            case TAB_AUDIO:      return getString(R.string.SharedMusicTab2);
-            case TAB_VOICE:      return getString(R.string.SharedVoiceTab2);
-            case TAB_LINKS:      return getString(R.string.SharedLinksTab2);
-            case TAB_FILES:      return getString(R.string.SharedFilesTab2);
-            case TAB_GIF:        return getString(R.string.SharedGIFsTab2);
-        }
-        return null;
-    }
-
     public static int getTabId(TLGen_ProfileTab tab) {
         if (tab == TLGen_ProfileTab.profileTabPosts) return TAB_STORIES;
         if (tab == TLGen_ProfileTab.profileTabMedia) return TAB_PHOTOVIDEO;
@@ -12362,42 +12292,6 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         if (tab == TLGen_ProfileTab.profileTabFiles) return TAB_FILES;
         if (tab == TLGen_ProfileTab.profileTabGifs)  return TAB_GIF;
         return -1;
-    }
-
-    public void sendTabsOrder() {
-        if (profileActivity == null || scrollSlidingTextTabStrip == null) return;
-
-        final boolean isChannel = isBroadcastChannelProfile();
-        final ArrayList<TLGen_ProfileTab> order = new ArrayList<>();
-        for (int id : scrollSlidingTextTabStrip.getTabIds()) {
-            final TLGen_ProfileTab tab = getTab(id, isChannel);
-            if (tab != null) {
-                order.add(tab);
-            }
-        }
-
-//        final TLObject req;
-//        if (info != null) {
-//            final TLRPC.TL_channels_reorderProfileTabs r = new TLRPC.TL_channels_reorderProfileTabs();
-//            r.channel = profileActivity.getMessagesController().getInputChannel(info.id);
-//            r.order = order;
-//            req = r;
-//
-//            info.flags |= TLObject.FLAG_22;
-//            info.tabs_order = order;
-//        } else {
-//            final TLRPC.TL_account_reorderProfileTabs r = new TLRPC.TL_account_reorderProfileTabs();
-//            r.order = order;
-//            req = r;
-//
-//            if (userInfo != null) {
-//                userInfo.flags |= TLObject.FLAG_20;
-//                userInfo.tabs_order = order;
-//                profileActivity.getMessagesStorage().updateUserInfo(userInfo, false);
-//            }
-//        }
-//
-//        profileActivity.getConnectionsManager().sendRequest(req, null);
     }
 
     private int topLayoutPadding;

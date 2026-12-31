@@ -717,7 +717,6 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
             }
         }
 
-        final float expandRight = getExpandRight();
         if (expandProgress > 0 && segmentsAlpha < 1) {
             float ix = 0;
             w = 0;
@@ -1015,9 +1014,7 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
     }
 
     private float left, right, cy;
-    private float expandRight, expandY;
-    private boolean expandRightPad;
-    private final AnimatedFloat expandRightPadAnimated = new AnimatedFloat(this, 0, 350, CubicBezierInterpolator.EASE_OUT_QUINT);
+    private float expandY;
     private final AnimatedFloat rightAnimated = new AnimatedFloat(this, 0, 350, CubicBezierInterpolator.EASE_OUT_QUINT);
 
     public void setBounds(float left, float right, float cy, boolean animated) {
@@ -1033,9 +1030,7 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
         }
     }
 
-    public void setExpandCoords(float right, boolean rightPadded, float y) {
-        this.expandRight = right;
-        this.expandRightPad = rightPadded;
+    public void setExpandCoords(float y) {
         this.expandY = y;
         invalidate();
     }
@@ -1159,10 +1154,6 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
 
     private long tapTime;
     private float tapX, tapY;
-
-    private float getExpandRight() {
-        return expandRight - expandRightPadAnimated.set(expandRightPad) * dp(71);
-    }
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {

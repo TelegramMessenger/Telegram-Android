@@ -607,13 +607,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                     }
                                 }
                                 break;
-                            case "settings": {
-                                args.putLong("user_id", UserConfig.getInstance(currentAccount).clientUserId);
-                                ProfileActivity settings = new ProfileActivity(args);
-                                actionBarLayout.addFragmentToStack(settings);
-                                settings.restoreSelfArgs(savedInstanceState);
-                                break;
-                            }
                             case "settings2": {
                                 actionBarLayout.addFragmentToStack(new SettingsActivity());
                                 break;
@@ -7709,14 +7702,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         } else if (id == NotificationCenter.didSetPasscode) {
             flagSecureReason.invalidate();
         } else if (id == NotificationCenter.reloadInterface) {
-            boolean last = mainFragmentsStack.size() > 1 && mainFragmentsStack.get(mainFragmentsStack.size() - 1) instanceof ProfileActivity;
-            if (last) {
-                ProfileActivity profileActivity = (ProfileActivity) mainFragmentsStack.get(mainFragmentsStack.size() - 1);
-                if (!profileActivity.isSettings()) {
-                    last = false;
-                }
-            }
-            rebuildAllFragments(last);
+            rebuildAllFragments(false);
         } else if (id == NotificationCenter.suggestedLangpack) {
             showLanguageAlert(false);
         } else if (id == NotificationCenter.openArticle) {
@@ -8706,9 +8692,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     outState.putString("fragment", "wallpapers");
                 } else if (lastFragment instanceof ProfileActivity) {
                     ProfileActivity profileActivity = (ProfileActivity) lastFragment;
-                    if (profileActivity.isSettings()) {
-                        outState.putString("fragment", "settings");
-                    } else if (profileActivity.isChat() && args != null) {
+                    if (profileActivity.isChat() && args != null) {
                         outState.putBundle("args", args);
                         outState.putString("fragment", "chat_profile");
                     }
