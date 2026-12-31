@@ -2152,6 +2152,14 @@ public class LocaleController {
         return "LOC_ERR: formatDateChat";
     }
 
+    static boolean isYesterday(Calendar date, int todayYear, int todayDayOfYear) {
+        if (todayDayOfYear == 1) {
+            return date.get(Calendar.YEAR) == todayYear - 1
+                    && date.get(Calendar.DAY_OF_YEAR) == date.getActualMaximum(Calendar.DAY_OF_YEAR);
+        }
+        return date.get(Calendar.YEAR) == todayYear && date.get(Calendar.DAY_OF_YEAR) == todayDayOfYear - 1;
+    }
+
     public static String formatDate(long date) {
         return formatDate(date, false);
     }
@@ -2170,7 +2178,7 @@ public class LocaleController {
                     return getString(R.string.ShortToday);
                 }
                 return getInstance().getFormatterDay().format(new Date(date));
-            } else if (dateDay + 1 == day && year == dateYear) {
+            } else if (isYesterday(rightNow, year, day)) {
                 return getString("Yesterday", R.string.Yesterday);
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
                 return getInstance().getFormatterDayMonth().format(new Date(date));
@@ -2199,7 +2207,7 @@ public class LocaleController {
                 } else {
                     return LocaleController.formatString(R.string.TodayAtFormattedWithToday, getInstance().getFormatterDay().format(new Date(date)));
                 }
-            } else if (dateDay + 1 == day && year == dateYear) {
+            } else if (isYesterday(rightNow, year, day)) {
                 return LocaleController.formatString(R.string.YesterdayAtFormatted, getInstance().getFormatterDay().format(new Date(date)));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
                 return LocaleController.formatString(R.string.formatDateAtTime, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
@@ -2224,7 +2232,7 @@ public class LocaleController {
 
             if (dateDay == day && year == dateYear) {
                 return LocaleController.formatString(R.string.TodayAtFormattedWithToday, getInstance().getFormatterDay().format(new Date(date)));
-            } else if (dateDay + 1 == day && year == dateYear) {
+            } else if (isYesterday(rightNow, year, day)) {
                 return LocaleController.formatString(R.string.YesterdayAtFormatted, getInstance().getFormatterDay().format(new Date(date)));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
                 return LocaleController.formatString(R.string.formatDateAtTime, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
@@ -2249,7 +2257,7 @@ public class LocaleController {
 
             if (dateDay == day && year == dateYear) {
                 return LocaleController.formatString(R.string.PmReadTodayAt, getInstance().getFormatterDay().format(new Date(date)));
-            } else if (dateDay + 1 == day && year == dateYear) {
+            } else if (isYesterday(rightNow, year, day)) {
                 return LocaleController.formatString(R.string.PmReadYesterdayAt, getInstance().getFormatterDay().format(new Date(date)));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
                 return LocaleController.formatString(R.string.PmReadDateTimeAt, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
@@ -2274,7 +2282,7 @@ public class LocaleController {
 
             if (dateDay == day && year == dateYear) {
                 return LocaleController.formatString(R.string.TodoCompletedTodayAt, getInstance().getFormatterDay().format(new Date(date)));
-            } else if (dateDay + 1 == day && year == dateYear) {
+            } else if (isYesterday(rightNow, year, day)) {
                 return LocaleController.formatString(R.string.TodoCompletedYesterdayAt, getInstance().getFormatterDay().format(new Date(date)));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
                 return LocaleController.formatString(R.string.TodoCompletedDateTimeAt, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
@@ -2300,7 +2308,7 @@ public class LocaleController {
 
             if (dateDay == day && year == dateYear) {
                 return LocaleController.formatString(R.string.PmSentTodayAt, getInstance().getFormatterDay().format(new Date(date)));
-            } else if (dateDay + 1 == day && year == dateYear) {
+            } else if (isYesterday(rightNow, year, day)) {
                 return LocaleController.formatString(R.string.PmSentYesterdayAt, getInstance().getFormatterDay().format(new Date(date)));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
                 return LocaleController.formatString(R.string.PmSentDateTimeAt, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
@@ -2325,7 +2333,7 @@ public class LocaleController {
 
             if (dateDay == day && year == dateYear) {
                 return LocaleController.formatString(R.string.PmEditedTodayAt, getInstance().getFormatterDay().format(new Date(date)));
-            } else if (dateDay + 1 == day && year == dateYear) {
+            } else if (isYesterday(rightNow, year, day)) {
                 return LocaleController.formatString(R.string.PmEditedYesterdayAt, getInstance().getFormatterDay().format(new Date(date)));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
                 return LocaleController.formatString(R.string.PmEditedDateTimeAt, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
@@ -2350,7 +2358,7 @@ public class LocaleController {
 
             if (dateDay == day && year == dateYear) {
                 return LocaleController.formatString(R.string.PmFwdOriginalTodayAt, getInstance().getFormatterDay().format(new Date(date)));
-            } else if (dateDay + 1 == day && year == dateYear) {
+            } else if (isYesterday(rightNow, year, day)) {
                 return LocaleController.formatString(R.string.PmFwdOriginalYesterdayAt, getInstance().getFormatterDay().format(new Date(date)));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
                 return LocaleController.formatString(R.string.PmFwdOriginalDateTimeAt, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
@@ -2405,7 +2413,7 @@ public class LocaleController {
                 } else {
                     return LocaleController.getString(R.string.ShortToday);
                 }
-            } else if (dateDay + 1 == day && year == dateYear) {
+            } else if (isYesterday(rightNow, year, day)) {
                 return LocaleController.getString(R.string.ShortYesterday);
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
                 return getInstance().getFormatterDayMonth().format(new Date(date));
@@ -2436,7 +2444,7 @@ public class LocaleController {
                 return LocaleController.formatPluralString("MinutesAgo", minutesAgo, minutesAgo);
             } else if (dateDay == day && year == dateYear) {
                 return LocaleController.formatString(R.string.TodayAtFormattedWithToday, getInstance().getFormatterDay().format(new Date(date)));
-            } else if (dateDay + 1 == day && year == dateYear) {
+            } else if (isYesterday(rightNow, year, day)) {
                 return LocaleController.formatString(R.string.YesterdayAtFormatted, getInstance().getFormatterDay().format(new Date(date)));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
                 return LocaleController.formatString(R.string.formatDateAtTime, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
@@ -2508,7 +2516,7 @@ public class LocaleController {
 
             if (dateDay == day && year == dateYear) {
                 return getInstance().getFormatterDay().format(new Date(date));
-            } else if (dateDay + 1 == day && year == dateYear) {
+            } else if (isYesterday(rightNow, year, day)) {
                 return LocaleController.formatString(R.string.YesterdayAtFormatted, getInstance().getFormatterDay().format(new Date(date)));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
                 return LocaleController.formatString(R.string.formatDateAtTime, getInstance().getChatDateShort().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
@@ -2556,7 +2564,7 @@ public class LocaleController {
 
             if (dateDay == day && year == dateYear && useToday) {
                 return LocaleController.formatString(R.string.TodayAtFormattedWithToday, getInstance().getFormatterDay().format(new Date(date)));
-            } else if (dateDay + 1 == day && year == dateYear && useToday) {
+            } else if (isYesterday(rightNow, year, day) && useToday) {
                 return LocaleController.formatString(R.string.YesterdayAtFormatted, getInstance().getFormatterDay().format(new Date(date)));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
                 return LocaleController.formatString(R.string.formatDateAtTime, getInstance().getChatDate().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
@@ -2601,7 +2609,7 @@ public class LocaleController {
                     return LocaleController.formatPluralString("UpdatedMinutes", diff);
                 }
                 return LocaleController.formatString(R.string.LocationUpdatedFormatted, LocaleController.formatString("TodayAtFormatted", R.string.TodayAtFormatted, getInstance().getFormatterDay().format(new Date(date))));
-            } else if (dateDay + 1 == day && year == dateYear) {
+            } else if (isYesterday(rightNow, year, day)) {
                 return LocaleController.formatString(R.string.LocationUpdatedFormatted, LocaleController.formatString("YesterdayAtFormatted", R.string.YesterdayAtFormatted, getInstance().getFormatterDay().format(new Date(date))));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
                 String format = LocaleController.formatString(R.string.formatDateAtTime, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
@@ -2654,7 +2662,7 @@ public class LocaleController {
                 } else {
                     return LocaleController.formatPluralString("LastSeenHours", (int) Math.ceil(diff / 60.0f));
                 }*/
-            } else if (dateDay + 1 == day && year == dateYear) {
+            } else if (isYesterday(rightNow, year, day)) {
                 if (madeShorter != null) {
                     madeShorter[0] = true;
                     if (hour <= 6 && dateHour > 18 && is24HourFormat) {
