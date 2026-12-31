@@ -1356,10 +1356,6 @@ public class ProfileGalleryView extends CircularViewPager implements Notificatio
         }
     }
 
-    public void setData(long dialogId) {
-        setData(dialogId, false);
-    }
-
     public void setData(long dialogId, boolean forceReset) {
         if (this.dialogId == dialogId && !forceReset) {
             resetCurrentItem();

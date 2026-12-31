@@ -317,9 +317,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         otherItem.setContentDescription(getString(R.string.AccDescrMoreOptions));
         otherItem.addSubItem(2, R.drawable.msg_leave, getString(R.string.LogOut));
 
-        search = new ProfileActivity.SearchAdapter(this, context) {
+        search = new ProfileActivity.SearchAdapter(this) {
             @Override
-            public void notifyDataSetChanged() {
+            protected void notifyDataSetChanged() {
                 listView.adapter.update(true);
             }
         };

@@ -1530,10 +1530,6 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         tabsView.setAlpha(alpha * hasTabs());
     }
 
-    public float getTabsVisibility() {
-        return tabsView != null ? tabsView.getAlpha() : 0;
-    }
-
     protected void updatedReordering(boolean reordering) {
 
     }
@@ -1713,15 +1709,6 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         return Math.max(0, (int) ((rootLocation[1] + root.getHeight() - buttonLocation[1]) * buttonContainer.getAlpha()));
     }
 
-    public int getBottomOffset() {
-        float ty = buttonContainer.getTranslationY();
-        ty -= -buttonContainer.getTop() + Math.max(dp(240), visibleHeight) - dp(buttonContainerHeightDp) - 1;
-        if (visibleHeight < dp(240)) {
-            ty += Math.min(dp(240) - visibleHeight, dp(buttonContainerHeightDp));
-        }
-        return (int) (dp(buttonContainerHeightDp) - ty);
-    }
-
     public boolean canFilter() {
         return true;
     }
@@ -1814,14 +1801,6 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         if (collections != null) {
             collections.shown = false;
         }
-    }
-
-    public StarsController.GiftsList getCurrentList() {
-        Page currentPage = getCurrentPage();
-        if (currentPage != null) {
-            return currentPage.list;
-        }
-        return list;
     }
 
     public int getGiftsCount() {

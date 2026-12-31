@@ -81,11 +81,6 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private final ProfileActivity.AvatarImageView avatarImage;
     private final Theme.ResourcesProvider resourcesProvider;
 
-    private boolean active = true;
-    public void setActive(boolean f) {
-        this.active = f;
-    }
-
     public ProfileGiftsView(Context context, int currentAccount, long dialogId, @NonNull View avatarContainer, ProfileActivity.AvatarImageView avatarImage, Theme.ResourcesProvider resourcesProvider) {
         super(context);
 
@@ -1023,7 +1018,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     /** Whether a touch at (x, y) of this view is the drops': on one, or a horizontal swipe round the avatar. */
     public boolean isInSpinArea(float x, float y) {
-        if (!bubbles || !active || !bubblesVisible || getVisibility() != VISIBLE || getAlpha() < 1f || expandProgress > 0f || collapseProgress < 1f || y > expandY) {
+        if (!bubbles || !bubblesVisible || getVisibility() != VISIBLE || getAlpha() < 1f || expandProgress > 0f || collapseProgress < 1f || y > expandY) {
             return false;
         }
         return Math.abs(x - spinAreaCX) <= spinAreaHalfW && Math.abs(y - spinAreaCY) <= spinAreaHalfH;
@@ -1138,7 +1133,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (!active || bubbles) return false;
+        if (bubbles) return false;
         final Gift hit = getGiftUnder(event.getX(), event.getY());
         if (event.getAction() == MotionEvent.ACTION_DOWN) {
             pressedGift = hit;

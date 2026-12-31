@@ -59,7 +59,6 @@ public class ProfileActionsView extends View {
     private final Paint shaderPaint = new Paint();
     private float parentExpanded;
 
-    public boolean isAnimatingCallAction = false;
     public boolean isOpeningLayout = true;
     public float clipHeight = -1;
 
@@ -403,20 +402,18 @@ public class ProfileActionsView extends View {
         if (action.iconScale != 1f) {
             canvas.scale(action.iconScale, action.iconScale, action.bounds.centerX(), action.bounds.centerY());
         }
-        if (!isAnimatingCallAction || action.key != KEY_CALL) {
-            final float outlineAlpha = (1f - useFilledWhiteIcon) * alpha;
-            final float filledAlpha = useFilledWhiteIcon * alpha;
-            if (action.drawableAnimated != null) {
-                if (action.key == KEY_NOTIFICATION) {
-                    drawActionDrawable(canvas, action.drawableOutline, outlineAlpha);
-                    drawActionDrawable(canvas, action.drawableAnimated, filledAlpha);
-                } else {
-                    drawActionDrawable(canvas, action.drawableAnimated, alpha);
-                }
-            } else {
+        final float outlineAlpha = (1f - useFilledWhiteIcon) * alpha;
+        final float filledAlpha = useFilledWhiteIcon * alpha;
+        if (action.drawableAnimated != null) {
+            if (action.key == KEY_NOTIFICATION) {
                 drawActionDrawable(canvas, action.drawableOutline, outlineAlpha);
-                drawActionDrawable(canvas, action.drawableFilled, filledAlpha);
+                drawActionDrawable(canvas, action.drawableAnimated, filledAlpha);
+            } else {
+                drawActionDrawable(canvas, action.drawableAnimated, alpha);
             }
+        } else {
+            drawActionDrawable(canvas, action.drawableOutline, outlineAlpha);
+            drawActionDrawable(canvas, action.drawableFilled, filledAlpha);
         }
 
         canvas.restore();
@@ -631,10 +628,6 @@ public class ProfileActionsView extends View {
         if (camera != null && camera.drawableAnimated != null) {
             camera.drawableAnimated.start();
         }
-    }
-
-    public boolean canHaveJoinAction() {
-        return mode == MODE_CHANNEL || mode == MODE_GROUP;
     }
 
     private void updateNotification(Action notificationAction, boolean animated) {
@@ -878,72 +871,6 @@ public class ProfileActionsView extends View {
 
     public boolean hasCall() {
         return allAvailableActions.contains(KEY_CALL) && callAction != null;
-    }
-
-    private boolean callAnimationStateLoaded = false;
-    private float callBackwardAnimateFromX = -1;
-    private float callBackwardAnimateFromY = -1;
-
-    public void applyCallTransition(
-            View callView,
-            boolean isOpen,
-            float maxBottom,
-            float fraction
-    ) {
-        if (callView == null || getMeasuredWidth() <= 0f) {
-            return;
-        }
-
-        float callAnimateFromX = callView.getLeft();
-        float callAnimateFromY = callView.getTop();
-        if (isOpen) {
-            int c = actions.size();
-            final float betweenPadding = xpadding / 2f;
-            final float width = getItemWidth();
-            float left = xpadding;
-
-            for (int i = 0; i < c; i++) {
-                Action action = actions.get(i);
-                if (action.isDeleted) continue;
-                if (action.key == KEY_CALL) {
-                    callAction.rect.set(left, top, left + width, top + targetHeight);
-                    break;
-                }
-                left += width + betweenPadding;
-            }
-
-            updateBounds(callAction);
-
-            float callAnimateEndY = maxBottom - targetHeight - ypadding - top
-                    + callAction.bounds.centerY()
-                    - callView.getMeasuredHeight() / 2f
-                    - callAnimateFromY;
-            float callAnimateEndX = callAction.bounds.centerX()
-                    - callView.getMeasuredWidth() / 2f
-                    - callAnimateFromX;
-
-            callView.setTranslationX(AndroidUtilities.lerp(0f, callAnimateEndX, fraction));
-            callView.setTranslationY(AndroidUtilities.lerp(0f, callAnimateEndY, fraction));
-        } else {
-            if (!callAnimationStateLoaded) {
-                callAnimationStateLoaded = true;
-                callBackwardAnimateFromY = getTranslationY()
-                        + callAction.bounds.centerY()
-                        - callView.getMeasuredHeight() / 2f
-                        - callAnimateFromY;
-
-                callBackwardAnimateFromX = callAction.bounds.centerX()
-                        - callView.getMeasuredWidth() / 2f
-                        - callAnimateFromX;
-            }
-
-            callView.setTranslationX(AndroidUtilities.lerp(0f, callBackwardAnimateFromX, fraction));
-            callView.setTranslationY(AndroidUtilities.lerp(0f, callBackwardAnimateFromY, fraction));
-        }
-
-        if (callView.getVisibility() != View.VISIBLE) {
-            callView.setVisibility(View.VISIBLE);
-        }
     }
 
     public interface OnActionClickListener {

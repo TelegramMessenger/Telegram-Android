@@ -34,7 +34,6 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
 
 public class ProfileGooeyView extends FrameLayout {
-    private static final float AVATAR_SIZE_DP = 100;
     private static final float BLACK_KING_BAR = 32;
 
     private final Paint blackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -61,28 +60,6 @@ public class ProfileGooeyView extends FrameLayout {
         setIntensity(15f);
         setBlurIntensity(0f);
         setWillNotDraw(false);
-    }
-
-    public float getEndOffset(boolean occupyStatusBar, float avatarScale) {
-        if (notchInfo != null) {
-            return -(dp(16) + (notchInfo.isLikelyCircle ? notchInfo.bounds.width() + notchInfo.bounds.width() * getAvatarEndScale() : notchInfo.bounds.height() - notchInfo.bounds.top));
-        }
-
-        return -((occupyStatusBar ? AndroidUtilities.statusBarHeight : 0) + dp(16) + dp(AVATAR_SIZE_DP));
-    }
-
-    public float getAvatarEndScale() {
-        if (notchInfo != null) {
-            float f;
-            if (notchInfo.isLikelyCircle) {
-                f = (notchInfo.bounds.width() - dp(2)) / dp(AVATAR_SIZE_DP);
-            } else {
-                f = Math.min(notchInfo.bounds.width(), notchInfo.bounds.height()) / dp(AVATAR_SIZE_DP);
-            }
-            return Math.min(0.8f, f);
-        }
-
-        return 0.8f;
     }
 
     public boolean hasNotchInfo() {
