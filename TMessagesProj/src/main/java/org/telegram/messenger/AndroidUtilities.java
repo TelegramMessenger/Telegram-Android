@@ -4196,7 +4196,7 @@ public class AndroidUtilities {
         if (v == 0) {
             return "0";
         }
-        float num_ = v;
+        int divisor = 1;
         int count = 0;
         if (dif == 0) dif = v;
         if (dif < 1000) {
@@ -4204,18 +4204,18 @@ public class AndroidUtilities {
         }
         while (dif >= 1000 && count < numbersSignatureArray.length - 1) {
             dif /= 1000;
-            num_ /= 1000;
+            divisor *= 1000;
             count++;
         }
-        if (num_ < 0.1) {
+        if (v < divisor / 10) {
             return "0";
-        } else {
-            if ((num_ * 10) == (int) (num_ * 10)) {
-                return String.format(Locale.ENGLISH, "%s%s", AndroidUtilities.formatCount((int) num_), numbersSignatureArray[count]);
-            } else {
-                return String.format(Locale.ENGLISH, "%.1f%s", (int) (num_ * 10) / 10f, numbersSignatureArray[count]);
-            }
         }
+        int whole = v / divisor;
+        int remainder = v % divisor;
+        if (remainder == 0) {
+            return AndroidUtilities.formatCount(whole) + numbersSignatureArray[count];
+        }
+        return String.format(Locale.ENGLISH, "%d.%d%s", whole, remainder / (divisor / 10), numbersSignatureArray[count]);
     }
 
     public static byte[] decodeQuotedPrintable(final byte[] bytes) {
