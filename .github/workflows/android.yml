@@ -16,27 +16,36 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
           submodules: recursive
           fetch-depth: 1
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
+      - uses: android-actions/setup-android@v3
       - name: Install Android dependencies
         run: |
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          sdk="$(command -v sdkmanager || echo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")"
+          if [[ ! -x "$sdk" ]]; then
+            echo "::error::Missing $sdk"
+            exit 1
+          fi
+          JAVA_HOME="$JAVA_HOME_21_X64" "$sdk" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
           df -h .
 
       - name: Assemble ARM64 debug APK
         run: |
+          set -eo pipefail
+          trap 'grep -A15 -E "What went wrong|^e: |error:|^Caused by:|^FAILURE|^CMake Error" build.log | head -c 3500 | while IFS= read -r line; do echo "::error::$line"; done' ERR
           ./gradlew :TMessagesProj_App:assembleAfatDebug --stacktrace --no-daemon --no-parallel --max-workers=2 \
             -Pandroid.injected.build.abi=arm64-v8a \
-            -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+            -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" 2>&1 | tee build.log
 
       - name: Verify APK and checksum
         shell: bash
@@ -55,7 +64,7 @@ jobs:
           grep -E "^native-code:.*'arm64-v8a'" badging.txt
           sha256sum ChaosGram-debug.apk | tee SHA256SUMS
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: ChaosGram-debug-${{ github.run_number }}
           path: |
