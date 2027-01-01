@@ -63,7 +63,17 @@ jobs:
           trap 'echo "::error::APK collection failed at $LINENO ($BASH_COMMAND)"' ERR
           tools="$ANDROID_HOME/build-tools/36.0.0"
           find TMessagesProj_App -name '*.apk'
-          mapfile -t apks < <(find TMessagesProj_App/build/outputs/apk -type f -name '*.apk')
+          apks=()
+          while IFS= read -r -d '' file; do
+            if "$tools/apksigner" verify "$file" && unzip -Z1 "$file" | grep '^lib/arm64-v8a/.*\.so$' >/dev/null; then
+              apks+=("$file")
+              echo "::notice::Signed ARM64 APK at $file"
+            fi
+          done < <(find TMessagesProj_App -type f -name '*.apk' -print0)
+          if (( ${#apks[@]} > 1 )); then
+            for apk in "${apks[@]}"; do cmp "${apks[0]}" "$apk"; done
+            apks=("${apks[0]}")
+          fi
           test "${#apks[@]}" -eq 1
           mkdir dist
           cp "${apks[0]}" dist/ChaosGram-debug.apk
