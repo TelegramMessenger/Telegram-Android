@@ -6,11 +6,15 @@ import static org.telegram.messenger.AndroidUtilities.lerp;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Shader;
 import android.graphics.Path;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewConfiguration;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -320,22 +324,48 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
-        if (drawCustomSelector) {
-            final float x = animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
-            final float sWidth = getInterpolatedWidthByX(x, this);
-            final float sHeight = getHeight() - getPaddingTop() - getPaddingBottom();
+        final float selectorX = animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
+        final float selectorWidth = getInterpolatedWidthByX(selectorX, this);
+        final float selectorHeight = getHeight() - getPaddingTop() - getPaddingBottom();
+        final float selectorInset = dp(2);
+        final float selectorLeft = selectorX - selectorWidth / 2f + selectorInset;
+        final float selectorRight = selectorX + selectorWidth / 2f - selectorInset;
+        final float selectorTop = (getHeight() - selectorHeight) / 2f + selectorInset;
+        final float selectorBottom = (getHeight() + selectorHeight) / 2f - selectorInset;
+        final float selectorRadius = Math.max(0, (selectorBottom - selectorTop) / 2f);
 
-            canvas.drawRoundRect(
-                    x - sWidth / 2f, (getHeight() - sHeight) / 2f,
-                    x + sWidth / 2f, (getHeight() + sHeight) / 2f,
-                    sHeight / 2f, sHeight / 2f, selectorPaint);
+        if (drawCustomSelector && selectorRight > selectorLeft && selectorBottom > selectorTop) {
+            selectorPaint.setColor(Theme.multAlpha(Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider), 0.16f));
+            if (selectorShaderHeight != getHeight()) {
+                selectorShaderHeight = getHeight();
+                selectorHighlightPaint.setShader(new LinearGradient(
+                        0, selectorTop, 0, selectorBottom,
+                        new int[] { Theme.multAlpha(Color.WHITE, 0.24f), Theme.multAlpha(Color.WHITE, 0.035f), Theme.multAlpha(Color.WHITE, 0.075f) },
+                        new float[] { 0f, 0.58f, 1f },
+                        Shader.TileMode.CLAMP
+                ));
+            }
+            canvas.drawRoundRect(selectorLeft, selectorTop, selectorRight, selectorBottom, selectorRadius, selectorRadius, selectorPaint);
+            canvas.drawRoundRect(selectorLeft, selectorTop, selectorRight, selectorBottom, selectorRadius, selectorRadius, selectorHighlightPaint);
         }
 
         super.dispatchDraw(canvas);
+
+        if (drawCustomSelector && selectorRight > selectorLeft && selectorBottom > selectorTop) {
+            selectorStrokePaint.setColor(Theme.multAlpha(Color.WHITE, 0.34f));
+            canvas.drawRoundRect(selectorLeft, selectorTop, selectorRight, selectorBottom, selectorRadius, selectorRadius, selectorStrokePaint);
+        }
     }
 
 
     final Paint selectorPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint selectorHighlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private int selectorShaderHeight = -1;
+    final Paint selectorStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    {
+        selectorStrokePaint.setStyle(Paint.Style.STROKE);
+        selectorStrokePaint.setStrokeWidth(dp(0.8f));
+    }
     final SpringAnimation scaleX = new SpringAnimation(this, DynamicAnimation.SCALE_X, 1f);
     final SpringAnimation scaleY = new SpringAnimation(this, DynamicAnimation.SCALE_Y, 1f);
 
@@ -383,6 +413,11 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private float animatedLongSelectedViewOffsetX;
 
     private boolean isInLongPress;
+    private boolean isDirectDrag;
+    private boolean directDragEligible;
+    private float directDownX;
+    private float directDownY;
+    private int touchSlop;
     private float lastLongSelectedViewCenterX;
     private float lastLongSelectedViewWidth;
     private View lastLongSelectedView;
@@ -413,9 +448,6 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 animatedLongSelectedViewCenterX = selected.getX() + selected.getWidth() / 2f;
                 animatedLongSelectedViewOffsetX = animatedLongSelectedViewCenterX - x;
                 selectedTabPositionOffsetX.animateToFinalPosition(0);
-                if (selected != found && found != null) {
-                    found.performClick();
-                }
             }
             selectedTabPositionX.cancel();
         }
@@ -507,7 +539,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             }
             lastLongSelectedView = null;
             invalidate();
-            longTouchEnd();
+            animatorIsScaled.setValue(false, true);
         }
 
         @Override
@@ -572,6 +604,9 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
 
     private void checkPivot(View view, float x, float y) {
+        if (view == null) {
+            return;
+        }
         float w = view.getWidth();
         float h = view.getHeight();
 
@@ -615,8 +650,83 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     }
 
     @Override
+    public boolean onInterceptTouchEvent(MotionEvent ev) {
+        final int action = ev.getActionMasked();
+        if (touchSlop == 0) {
+            touchSlop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+        }
+
+        if (action == MotionEvent.ACTION_DOWN) {
+            directDownX = ev.getX();
+            directDownY = ev.getY();
+            directDragEligible = findChildUnder(this, directDownX, directDownY) != null;
+            isDirectDrag = false;
+            return false;
+        }
+
+        if (action == MotionEvent.ACTION_MOVE && directDragEligible && !isDirectDrag) {
+            float dx = ev.getX() - directDownX;
+            float dy = ev.getY() - directDownY;
+            if (Math.abs(dx) > touchSlop && Math.abs(dx) > Math.abs(dy) * 1.15f) {
+                isDirectDrag = true;
+                isInLongPress = true;
+                AndroidUtilities.cancelRunOnUIThread(restoreDrawSelector);
+                setSkipDrawSelector(true);
+                checkPivot(findChildUnder(this, directDownX, directDownY), directDownX, directDownY);
+                checkLongMove(directDownX, directDownY, true, false);
+                animatorIsScaled.setValue(true, true);
+                checkLongMove(ev.getX(), ev.getY(), false, false);
+                return true;
+            }
+        }
+
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            directDragEligible = false;
+        }
+        return isDirectDrag;
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        if (isDirectDrag) {
+            final int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_MOVE) {
+                View under = findNearestVisibleChildByX(event.getX(), this);
+                if (under != null) checkPivot(under, event.getX() - under.getLeft(), event.getY() - under.getTop());
+                checkLongMove(event.getX(), event.getY(), false, false);
+                return true;
+            } else if (action == MotionEvent.ACTION_UP) {
+                checkLongMove(event.getX(), event.getY(), false, true);
+                finishDirectDrag(true);
+                return true;
+            } else if (action == MotionEvent.ACTION_CANCEL) {
+                checkLongMove(event.getX(), event.getY(), false, true);
+                finishDirectDrag(false);
+                return true;
+            }
+            return true;
+        }
+        return super.onTouchEvent(event);
+    }
+
+    private void finishDirectDrag(boolean performClick) {
+        isDirectDrag = false;
+        isInLongPress = false;
+        AndroidUtilities.runOnUIThread(restoreDrawSelector, 450);
+        if (performClick && lastLongSelectedView != null) {
+            lastLongSelectedView.performClick();
+        }
+        lastLongSelectedView = null;
+        directDragEligible = false;
+        invalidate();
+        animatorIsScaled.setValue(false, true);
+    }
+
+    @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
-        clickHelper.onTouchEvent(this, ev);
+        if (!isDirectDrag) {
+            clickHelper.onTouchEvent(this, ev);
+        }
         return super.dispatchTouchEvent(ev);
     }
 

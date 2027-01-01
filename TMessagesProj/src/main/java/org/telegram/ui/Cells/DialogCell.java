@@ -4912,18 +4912,15 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
             if (rightFragmentOpenedProgress != 1) {
                 int alpha = Theme.dividerPaint.getAlpha();
-                if (rightFragmentOpenedProgress != 0) {
-                    Theme.dividerPaint.setAlpha((int) (alpha * (1f - rightFragmentOpenedProgress)));
-                }
+                // Keep dialog separators understated so rows feel lighter without reducing their separation.
+                Theme.dividerPaint.setAlpha((int) (alpha * 0.62f * (1f - rightFragmentOpenedProgress)));
                 float y = getMeasuredHeight() - 1 - rightFragmentOffset * rightFragmentOpenedProgress;
                 if (LocaleController.isRTL) {
                     canvas.drawLine(0, y, getMeasuredWidth() - left, y, Theme.dividerPaint);
                 } else {
                     canvas.drawLine(left, y, getMeasuredWidth(), y, Theme.dividerPaint);
                 }
-                if (rightFragmentOpenedProgress != 0) {
-                    Theme.dividerPaint.setAlpha(alpha);
-                }
+                Theme.dividerPaint.setAlpha(alpha);
             }
         }
 

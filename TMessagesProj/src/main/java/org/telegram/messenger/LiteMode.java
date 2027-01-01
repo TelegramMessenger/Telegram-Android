@@ -81,6 +81,7 @@ public class LiteMode {
         FLAG_CHAT_FORUM_TWOCOLUMN |
         FLAG_CHAT_SPOILER |
         FLAG_CHAT_BLUR |
+        FLAG_LIQUID_GLASS |
         FLAG_CHAT_SCALE |
         FLAG_CHAT_THANOS |
         FLAG_CALLS_ANIMATIONS |
@@ -279,7 +280,7 @@ public class LiteMode {
         if (!preferences.contains("lite_mode6")) {
             if (preferences.contains("lite_mode5")) {
                 defaultValue = preferences.getInt("lite_mode5", defaultValue);
-                defaultValue &=~ FLAG_LIQUID_GLASS;
+                defaultValue |= FLAG_LIQUID_GLASS;
                 preferences.edit().putInt("lite_mode6", defaultValue).apply();
             } else if (preferences.contains("lite_mode4")) {
                 defaultValue = preferences.getInt("lite_mode4", defaultValue);
@@ -344,6 +345,15 @@ public class LiteMode {
 
         int prevValue = value;
         value = preferences.getInt("lite_mode6", defaultValue);
+        // Enable the real liquid-glass renderer once for existing installations of this redesign.
+        // The user can still turn it off later through Lite Mode settings.
+        if (Build.VERSION.SDK_INT >= 33 && !preferences.getBoolean("liquid_glass_initialized", false)) {
+            value |= FLAG_LIQUID_GLASS;
+            preferences.edit()
+                .putBoolean("liquid_glass_initialized", true)
+                .putInt("lite_mode6", value)
+                .apply();
+        }
         if (loaded) {
             onFlagsUpdate(prevValue, value);
         }

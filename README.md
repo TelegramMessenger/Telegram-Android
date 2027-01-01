@@ -1,3 +1,11 @@
+# Telegram Android — Liquid Glass edition
+
+An unofficial visual redesign of the Telegram Android client, focused on an adaptive iOS 26-inspired Liquid Glass interface while preserving Telegram's core messaging functionality.
+
+The redesign work is tracked in [LIQUID_GLASS_PLAN.md](LIQUID_GLASS_PLAN.md). Development is taking place on the `liquid-glass-redesign` branch; the upstream Telegram build and licensing requirements below still apply.
+
+---
+
 ## Telegram messenger for Android
 
 [Telegram](https://telegram.org) is a messaging app with a focus on speed and security. It’s superfast, simple and free.
