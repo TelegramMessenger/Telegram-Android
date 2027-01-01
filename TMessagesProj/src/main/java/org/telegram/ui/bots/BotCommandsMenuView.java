@@ -64,6 +64,7 @@ public class BotCommandsMenuView extends View implements Theme.Colorable {
     private String menuText = getString(R.string.BotsMenuTitle);
     StaticLayout menuTextLayout;
     private float menuTextWidth;
+    private float menuTextLeft;
     boolean isOpened;
 
     public boolean isWebView;
@@ -145,6 +146,7 @@ public class BotCommandsMenuView extends View implements Theme.Colorable {
             int w = (int) (AndroidUtilities.displaySize.x * .6f);
             menuTextLayout = StaticLayoutEx.createStaticLayout(c, textPaint, w, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0f, false, TextUtils.TruncateAt.END, w, 1);
             menuTextWidth = menuTextLayout.getLineCount() > 0 ? menuTextLayout.getLineWidth(0) : 0;
+            menuTextLeft = menuTextLayout.getLineCount() > 0 ? menuTextLayout.getLineLeft(0) : 0;
         }
         onTranslationChanged((menuTextWidth + AndroidUtilities.dp(4)) * expandProgress);
         int width = AndroidUtilities.dp(40);
@@ -214,7 +216,7 @@ public class BotCommandsMenuView extends View implements Theme.Colorable {
 
             if (expandProgress > 0) {
                 canvas.save();
-                canvas.translate(AndroidUtilities.dp(34), (getMeasuredHeight() - menuTextLayout.getHeight()) / 2f);
+                canvas.translate(AndroidUtilities.dp(34) - menuTextLeft, (getMeasuredHeight() - menuTextLayout.getHeight()) / 2f);
                 menuTextLayout.draw(canvas);
                 canvas.restore();
             }
