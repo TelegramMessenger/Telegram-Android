@@ -56,28 +56,38 @@ jobs:
             -Pandroid.injected.build.abi=arm64-v8a \
             -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" 2>&1 | tee build.log
 
-      - name: Verify APK and checksum
+      - name: Collect signed APK
         shell: bash
         run: |
           set -euo pipefail
+          trap 'echo "::error::APK collection failed at $LINENO ($BASH_COMMAND)"' ERR
           tools="$ANDROID_HOME/build-tools/36.0.0"
-          mapfile -t files < <(find TMessagesProj_App/build/outputs/apk -type f -name '*.apk')
-          test "${#files[@]}" -eq 1
+          find TMessagesProj_App -name '*.apk'
+          mapfile -t apks < <(find TMessagesProj_App/build/outputs/apk -type f -name '*.apk')
+          test "${#apks[@]}" -eq 1
           mkdir dist
-          cp "${files[0]}" dist/ChaosGram-debug.apk
+          cp "${apks[0]}" dist/ChaosGram-debug.apk
           cd dist
           "$tools/apksigner" verify --verbose ChaosGram-debug.apk
-          "$tools/aapt" dump badging ChaosGram-debug.apk > badging.txt
-          grep -F "package: name='com.chaosgram.messenger'" badging.txt
-          grep -F "application-label:'ChaosGram'" badging.txt
-          grep -E "^native-code:.*'arm64-v8a'" badging.txt
           sha256sum ChaosGram-debug.apk | tee SHA256SUMS
+          echo "::notice::$(cat SHA256SUMS)"
 
       - uses: actions/upload-artifact@v6
         with:
           name: ChaosGram-debug-${{ github.run_number }}
-          path: |
-            dist/ChaosGram-debug.apk
-            dist/SHA256SUMS
+          path: dist/
           if-no-files-found: error
           retention-days: 7
+
+      - name: Check package, label and ABI
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'echo "::error::Metadata check failed at $LINENO ($BASH_COMMAND)"' ERR
+          apk=dist/ChaosGram-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$apk" > badging.txt
+          grep -E "^(package:|application:|application-label:|native-code:|launchable-activity:)" badging.txt | while read -r line; do echo "::notice::$line"; done
+          grep -F "package: name='com.chaosgram.messenger'" badging.txt
+          grep -E "(application-label:|label=)'ChaosGram'" badging.txt
+          unzip -Z1 "$apk" > entries.txt
+          grep '^lib/arm64-v8a/.*\.so$' entries.txt
