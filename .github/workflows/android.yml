@@ -1,0 +1,103 @@
+name: ChaosGram Android
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, chaosgram/android]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'echo "::error::Failed line $LINENO"; tail -n 8 /tmp/sdk.log | tr "\r" "\n" | tail -n 6 | while read -r line; do echo "::error::$line"; done' ERR
+          touch /tmp/sdk.log
+          sdkroot="${ANDROID_HOME:-$RUNNER_TEMP/sdk}"
+          echo "ANDROID_HOME=$sdkroot" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdkroot" >> "$GITHUB_ENV"
+          sdk="$sdkroot/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$sdk" ]]; then
+            curl -fLsS --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip -o "$RUNNER_TEMP/cli.zip"
+            unzip -q "$RUNNER_TEMP/cli.zip" -d "$RUNNER_TEMP/cli"
+            sdk="$RUNNER_TEMP/cli/cmdline-tools/bin/sdkmanager"
+          fi
+          export JAVA_HOME="${JAVA_HOME_21_X64:-$JAVA_HOME}"
+          "$sdk" --sdk_root="$sdkroot" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1" "platform-tools" 2>&1 | tee /tmp/sdk.log
+          test -x "$sdkroot/build-tools/36.0.0/apksigner"
+          test -d "$sdkroot/ndk/27.2.12479018"
+          df -h .
+
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Assemble ARM64 debug APK
+        run: |
+          set -eo pipefail
+          trap 'grep -A15 -E "What went wrong|^e: |error:|^Caused by:|^FAILURE|^CMake Error" build.log | head -c 3500 | while IFS= read -r line; do echo "::error::$line"; done' ERR
+          ./gradlew :TMessagesProj_App:assembleAfatDebug --stacktrace --no-daemon --no-parallel --max-workers=2 \
+            -Pandroid.injected.build.abi=arm64-v8a \
+            -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" 2>&1 | tee build.log
+
+      - name: Collect signed APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'echo "::error::APK collection failed at $LINENO ($BASH_COMMAND)"' ERR
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          find TMessagesProj_App -name '*.apk'
+          apks=()
+          while IFS= read -r -d '' file; do
+            if "$tools/apksigner" verify "$file" && unzip -Z1 "$file" | grep '^lib/arm64-v8a/.*\.so$' >/dev/null; then
+              apks+=("$file")
+              echo "::notice::Signed ARM64 APK at $file"
+            fi
+          done < <(find TMessagesProj_App -type f -name '*.apk' -print0)
+          if (( ${#apks[@]} > 1 )); then
+            for apk in "${apks[@]}"; do cmp "${apks[0]}" "$apk"; done
+            apks=("${apks[0]}")
+          fi
+          test "${#apks[@]}" -eq 1
+          mkdir dist
+          cp "${apks[0]}" dist/ChaosGram-debug.apk
+          cd dist
+          "$tools/apksigner" verify --verbose ChaosGram-debug.apk
+          sha256sum ChaosGram-debug.apk | tee SHA256SUMS
+          echo "::notice::$(cat SHA256SUMS)"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ChaosGram-debug-${{ github.run_number }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Check package, label and ABI
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'echo "::error::Metadata check failed at $LINENO ($BASH_COMMAND)"' ERR
+          apk=dist/ChaosGram-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$apk" > badging.txt
+          grep -E "^(package:|application:|application-label:|native-code:|launchable-activity:)" badging.txt | while read -r line; do echo "::notice::$line"; done
+          grep -F "package: name='com.chaosgram.messenger'" badging.txt
+          grep -E "(application-label:|label=)'ChaosGram'" badging.txt
+          unzip -Z1 "$apk" > entries.txt
+          grep '^lib/arm64-v8a/.*\.so$' entries.txt
